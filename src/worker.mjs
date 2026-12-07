@@ -21,6 +21,7 @@ const ndjson=(text,model)=>new Response([{type:'status',model},{type:'delta',tex
 async function handle(r,e){const u=new URL(r.url),p=u.pathname,m=r.method;
  if(!p.startsWith('/api/')){const pages={'/':'/portal-assets/index.html','/conversar':'/assistente.html','/assistente':'/assistente.html','/servicos':'/portal-assets/servicos.html','/projetos':'/portal-assets/projetos.html','/contato':'/portal-assets/contato.html','/neural':'/neural.html'};return e.ASSETS.fetch(pages[p]?new Request(new URL(pages[p],u),r):r);}
  if(m!=='GET'&&m!=='HEAD'&&((r.headers.get('origin')&&r.headers.get('origin')!==u.origin)||r.headers.get('sec-fetch-site')==='cross-site'))return err(403,'Origem não permitida.');
+ if(e.LIA_PREVIEW==='true'){if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-multiuser-rc1',preview:true,database:false,registration_open:false,ai_configured:false,inference_verified:false});return err(503,'Esta é uma prévia visual. Cadastro e dados privados estão disponíveis somente na produção.','preview_only');}
  await ensureSchema(e);
  if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-multiuser-rc1',database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),inference_verified:false});
  const accountResponse=await access(r,e,p,m);if(accountResponse)return accountResponse;

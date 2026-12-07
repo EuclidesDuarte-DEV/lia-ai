@@ -24,3 +24,15 @@ DAILY_MOTOR_REQUESTS = "80"
 OWNER_NAME = "Minha conta"
 [triggers]
 crons = ["17 4 * * *"]
+
+# Preview builds are visual-only until a separate staging database is configured.
+# Never bind previews to the production D1 or production inference engines.
+[previews.vars]
+LIA_PREVIEW = "true"
+LIA_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+DAILY_AI_REQUESTS = "0"
+DAILY_MOTOR_REQUESTS = "0"
+OWNER_NAME = "Prévia da LIA"
+CLOUD_AI_ENABLED = "false"
+OLLAMA_ENABLED = "false"
+NEURAL_SYNC_ENABLED = "false"
