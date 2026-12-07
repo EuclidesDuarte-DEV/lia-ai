@@ -25,5 +25,7 @@ with zipfile.ZipFile('LIA_AI_V2_0_CLOUD_RC1_PUBLIC.zip') as z:
 }
 execFileSync(process.execPath,['tools/verify-assets.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/cloud.test.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['tools/update-account-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--check','public/portal-assets/lia-access.js'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/app.js'],{stdio:'inherit'});
 console.log('LIA RC1 source ready. Production and real model readiness are not asserted.');
