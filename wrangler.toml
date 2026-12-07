@@ -18,6 +18,7 @@ migrations_dir = "migrations"
 binding = "AI"
 [vars]
 CLOUD_AI_ENABLED = "true"
+LIA_PUBLIC_TOOLS = "true"
 OLLAMA_ENABLED = "false"
 # Existing runtime motor flags are preserved with keep_vars; missing flags remain disabled.
 LIA_MODEL = "@cf/google/gemma-4-26b-a4b-it"
@@ -31,6 +32,7 @@ crons = ["17 4 * * *"]
 # Never bind previews to the production D1 or production inference engines.
 [previews.vars]
 LIA_PREVIEW = "true"
+LIA_PUBLIC_TOOLS = "false"
 LIA_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 DAILY_AI_REQUESTS = "0"
 DAILY_MOTOR_REQUESTS = "0"

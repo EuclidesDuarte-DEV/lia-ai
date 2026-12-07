@@ -56,3 +56,27 @@ test('account scoped history, attachments and document downloads',async()=>{
  assert.equal((await req(e,doc.download_url,'GET',undefined,a)).status,200);
  assert.equal((await req(e,'/api/neural/sync','POST',{},b)).status,403);
 });
+
+test('cloud image generation available to normal accounts; private output and daily quota',async()=>{
+ const {e}=fixture();e.LIA_PUBLIC_TOOLS='true';e.AI.run=async(model,args)=>{assert.equal(model,'@cf/black-forest-labs/flux-1-schnell');assert.equal(args.steps,4);return {image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))};};
+ const pass=crypto.randomUUID();const signup=async email=>{const r=await req(e,'/api/access/register','POST',{name:'Test person',email,password:pass});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const a=await signup('a@example.test'),b=await signup('b@example.test');
+ assert.equal((await req(e,'/api/workspace/image','POST',{prompt:'Uma flor amarela'})).status,403);
+ const status=await(await req(e,'/api/workspace/image/status','GET',undefined,a)).json();assert.equal(status.ready,true);
+ const created=await req(e,'/api/workspace/image','POST',{prompt:'Uma flor amarela'},a);assert.equal(created.status,200);const d=await created.json();
+ assert.equal(d.status,'done');assert.equal((await req(e,d.image_url,'GET',undefined,b)).status,404);assert.equal((await req(e,d.image_url,'GET',undefined,a)).headers.get('content-type'),'image/jpeg');
+ assert.equal((await req(e,'/api/workspace/image','POST',{prompt:'Uma flor azul'},a)).status,429);
+ assert.equal((await req(e,'/api/workspace/image','POST',{prompt:'Uma flor azul'},b)).status,200);
+ assert.equal(route('Você consegue gerar imagem').action,'capabilities');
+});
+test('public PDF conversion and image vision protect uploaded files by account',async()=>{
+ const {e}=fixture();e.LIA_PUBLIC_TOOLS='true';e.AI.toMarkdown=async()=>({format:'markdown',data:'Texto extraído do PDF'});
+ e.AI.run=async(model,args)=>{assert.ok(args.messages[1].content[1].image_url.url.startsWith('data:image/png;base64,'));return {response:'Descrição visual'};};
+ const pass=crypto.randomUUID();const signup=async email=>{const r=await req(e,'/api/access/register','POST',{name:'Test person',email,password:pass});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const a=await signup('a@example.test'),b=await signup('b@example.test');
+ const upload=async file=>{const form=new FormData();form.set('file',file);const res=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie:a},body:form}),e);assert.equal(res.status,200);return res.json();};
+ const doc=await upload(new File(['%PDF-test'],'test.pdf',{type:'application/pdf'}));assert.equal(doc.type,'document');
+ const photo=await upload(new File([Uint8Array.of(137,80,78,71,13,10,26,10,0)],'test.png',{type:'image/png'}));assert.equal(photo.type,'image');
+ assert.equal((await req(e,'/api/workspace/vision-stream','POST',{file_id:photo.id,question:'Descreva a foto'},b)).status,404);
+ const vis=await req(e,'/api/workspace/vision-stream','POST',{file_id:photo.id,question:'Descreva a foto'},a);assert.equal(vis.status,200);assert.ok((await vis.text()).includes('Descrição visual'));
+});

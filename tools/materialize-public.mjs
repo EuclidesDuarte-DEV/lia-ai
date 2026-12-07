@@ -30,6 +30,7 @@ execFileSync(process.execPath,['--check','public/portal-assets/lia-access.js'],{
 execFileSync(process.execPath,['tools/update-voice-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/fix-mobile-voice.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/fast-voice-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['tools/public-tools-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-paradee-wasm.js'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/chat-stream.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-browser-voice.mjs'],{stdio:'inherit'});
