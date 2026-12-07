@@ -1,0 +1,15 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const path=new URL('../public/static/js/app.js',import.meta.url);
+let s=readFileSync(path,'utf8');
+const imp="import { synthesize as synthesizeKokoro, prepare as prepareKokoro } from './lia-browser-voice.mjs';";
+if(!s.includes(imp))s=imp+'\n'+s;
+const a=s.indexOf("    const request = fetchOk('/api/voice',");
+const b=s.indexOf("    this.queue.push({ request, span });",a);
+if(a<0||b<0)throw Error('Unexpected voice client');
+s=s.slice(0,a)+"    const request = synthesizeKokoro(phrase).then(job => ({ job })).catch(error => ({ error }));\n"+s.slice(b);
+s=s.replace("        if (this.turn !== state.activeTurn) return;\n        let neural = null;","        if (this.turn !== state.activeTurn || this.controller.signal.aborted) { if(job.local) URL.revokeObjectURL(job.audio_url); return; }\n        let neural = null;");
+s=s.replace("if (dom.neuralToggle.checked && state.neuralReady) neural", "if (!job.local && dom.neuralToggle.checked && state.neuralReady) neural");
+s=s.replace("        if (!neuralPlayed) await this.playWav(job.audio_url, job.speech_activity, pending.span);","        try { if (!neuralPlayed) await this.playWav(job.audio_url, job.speech_activity, pending.span); } finally { if(job.local) URL.revokeObjectURL(job.audio_url); }");
+s=s.replace("pretty(d.tts.kokoro_installed)","d.tts.browser_kokoro ? 'Kokoro no navegador (carrega ao usar a voz)' : pretty(d.tts.kokoro_installed)");
+s=s.replace("void status();\n","void status();\n",1);
+writeFileSync(path,s);

@@ -27,5 +27,8 @@ execFileSync(process.execPath,['tools/verify-assets.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/cloud.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/update-account-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/portal-assets/lia-access.js'],{stdio:'inherit'});
+execFileSync(process.execPath,['tools/update-voice-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--check','public/static/js/lia-browser-voice.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--check','public/static/js/lia-kokoro-worker.js'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/app.js'],{stdio:'inherit'});
 console.log('LIA RC1 source ready. Production and real model readiness are not asserted.');
