@@ -33,3 +33,26 @@ test('registration and account isolation with randomly generated test credential
  assert.ok(saved.every(x=>x.password_hash!==secret&&x.password_hash.length===64&&x.salt.length===32));
  assert.notEqual(saved[0].password_hash,saved[1].password_hash);
 });
+
+test('account scoped history, attachments and document downloads',async()=>{
+ const {e}=fixture();const pass=crypto.randomUUID();
+ const signup=async email=>{const r=await req(e,'/api/access/register','POST',{name:'Pessoa teste',email,password:pass});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const a=await signup('a@example.test'),b=await signup('b@example.test');
+ assert.equal((await req(e,'/api/access/register','POST',{name:'Pessoa teste',email:'A@example.test',password:pass})).status,409);
+ assert.equal((await req(e,'/api/access/login','POST',{email:'a@example.test',password:pass})).status,200);
+ assert.equal((await req(e,'/api/chat','POST',{message:'Lembre que nota individual A'},a)).status,200);
+ assert.equal((await(await req(e,'/api/history','GET',undefined,b)).json()).turns.length,0);
+ await req(e,'/api/history','DELETE',undefined,b);
+ assert.equal((await(await req(e,'/api/history','GET',undefined,a)).json()).turns.length,1);
+ const form=new FormData();form.set('file',new File(['Texto individual A'],'individual.txt'));
+ const upload=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie:a},body:form}),e);
+ assert.equal(upload.status,200);const file=await upload.json();
+ assert.equal((await req(e,'/api/workspace/file/'+file.id,'GET',undefined,b)).status,404);
+ assert.equal((await req(e,'/api/workspace/file/'+file.id,'DELETE',undefined,b)).status,404);
+ assert.equal((await req(e,'/api/chat','POST',{message:'Leia este texto',file_ids:[file.id]},b)).status,422);
+ const output=await req(e,'/api/workspace/document','POST',{request:'Crie um PDF',format:'pdf',source_ids:[file.id]},a);
+ assert.equal(output.status,200);const doc=await output.json();
+ assert.equal((await req(e,doc.download_url,'GET',undefined,b)).status,404);
+ assert.equal((await req(e,doc.download_url,'GET',undefined,a)).status,200);
+ assert.equal((await req(e,'/api/neural/sync','POST',{},b)).status,403);
+});
