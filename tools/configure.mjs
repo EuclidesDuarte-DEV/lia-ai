@@ -1,0 +1,4 @@
+// Configure only the existing dedicated D1. No network mutations.
+import {execFileSync} from 'node:child_process';import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+const npx=process.platform==='win32'?'npx.cmd':'npx';
+const raw=execFileSync(npx,['--no-install','wrangler','d1','list','--json'],{encoding:'utf8',shell:process.platform==='win32'});const list=JSON.parse(raw);const match=list.filter(x=>x.name==='lia-ai');if(match.length!==1)throw Error('D1 lia-ai não localizado de modo inequívoco. Pare.');const id=match[0].uuid||match[0].id;if(!/^[0-9a-f-]{36}$/i.test(id))throw Error('ID inválido.');if(existsSync('wrangler.toml'))throw Error('wrangler.toml já existe; não sobrescrever.');writeFileSync('wrangler.toml',readFileSync('wrangler.toml.example','utf8').replace('REPLACE_WITH_LIA_AI_D1_ID',id),{flag:'wx'});console.log('Configuração local criada exclusivamente para lia-ai. Nenhum deploy realizado.');
