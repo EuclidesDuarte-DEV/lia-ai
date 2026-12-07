@@ -94,3 +94,23 @@ test('public accounts can create and download Excel; different account is denied
  assert.equal(route('Crie uma planilha Excel').format,'xlsx');assert.equal(route('Gere uma planilha CSV').format,'csv');
  for(const format of ['xlsx','csv']){const r=await req(e,'/api/workspace/document','POST',{request:'Crie uma planilha de orçamento',format},a);assert.equal(r.status,200);const data=await r.json();assert.ok(data.filename.endsWith('.'+format));assert.equal((await req(e,data.download_url,'GET',undefined,b)).status,404);const file=await req(e,data.download_url,'GET',undefined,a);assert.equal(file.status,200);assert.ok((await file.arrayBuffer()).byteLength>20);}
 });
+
+test('opt-in recall uses older relevant conversation only for the same user and stops after deletion',async()=>{
+ const {e,sql,calls}=fixture();const a=await login(e);const id='legacy-owner';
+ const n=Math.floor(Date.now()/1000);
+ sql.prepare('INSERT INTO lia3_turns(user_id,user,assistant,created_at) VALUES(?,?,?,?)').run(id,'Projeto Aurora','O projeto usa uma biblioteca especial.',n);
+ for(let i=0;i<9;i++)sql.prepare('INSERT INTO lia3_turns(user_id,user,assistant,created_at) VALUES(?,?,?,?)').run(id,'Teste '+i,'Resposta '+i,n);
+ let p=await(await req(e,'/api/neural/preferences','GET',undefined,a)).json();assert.equal(p.recall,false);
+ assert.equal((await req(e,'/api/neural/preferences','POST',{recall:true,openai:false},a)).status,200);
+ const r=await req(e,'/api/chat','POST',{message:'Como está o projeto Aurora?'},a);await r.text();assert.ok(calls.at(-1).args.messages[0].content.includes('biblioteca especial'));
+ const made=await req(e,'/api/access/register','POST',{email:'b@example.test',name:'Pessoa B',password:crypto.randomUUID()});assert.equal(made.status,200);const b=made.headers.get('set-cookie').split(';')[0];
+ await req(e,'/api/neural/preferences','POST',{recall:true,openai:false},b);
+ await(await req(e,'/api/chat','POST',{message:'Projeto Aurora'},b)).text();assert.ok(!calls.at(-1).args.messages[0].content.includes('biblioteca especial'));
+ await req(e,'/api/history','DELETE',undefined,a);p=await(await req(e,'/api/neural/preferences','GET',undefined,a)).json();assert.equal(p.turns,0);
+});
+test('graph includes only reviewed public endpoints and OpenAI requires explicit activation',async()=>{
+ const {e}=fixture(),a=await login(e);const g=await(await req(e,'/api/neural/graph','GET',undefined,a)).json();assert.equal(g.nodes.length,9);assert.equal(g.links.length,5);
+ await req(e,'/api/neural/preferences','POST',{recall:false,openai:true},a);
+ assert.equal((await req(e,'/api/chat','POST',{message:'Olá',provider:'openai'},a)).status,403);
+ assert.equal((await req(e,'/api/neural/preferences')).status,403);
+});

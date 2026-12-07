@@ -20,11 +20,12 @@ const statements=[
   "CREATE TABLE IF NOT EXISTS lia3_files (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS lia3_files_user ON lia3_files(user_id)",
   "CREATE TABLE IF NOT EXISTS lia3_outputs (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, format TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL)",
-  "CREATE INDEX IF NOT EXISTS lia3_outputs_user ON lia3_outputs(user_id)"
+  "CREATE INDEX IF NOT EXISTS lia3_outputs_user ON lia3_outputs(user_id)",
+  "CREATE TABLE IF NOT EXISTS lia4_preferences (user_id TEXT PRIMARY KEY, recall INTEGER NOT NULL DEFAULT 0, openai INTEGER NOT NULL DEFAULT 0)"
 ];
 export async function ensureSchema(env){
  if(!env.DB)throw Error('D1 binding missing');
- try{const row=await env.DB.prepare("SELECT value FROM lia3_meta WHERE key='schema_version'").bind().first();if(row?.value==='3')return;}catch{}
- const sql=[...statements,"CREATE TABLE IF NOT EXISTS lia3_meta (key TEXT PRIMARY KEY,value TEXT NOT NULL)","INSERT OR REPLACE INTO lia3_meta VALUES('schema_version','3')"];
+ try{const row=await env.DB.prepare("SELECT value FROM lia3_meta WHERE key='schema_version'").bind().first();if(row?.value==='4')return;}catch{}
+ const sql=[...statements,"CREATE TABLE IF NOT EXISTS lia3_meta (key TEXT PRIMARY KEY,value TEXT NOT NULL)","INSERT OR REPLACE INTO lia3_meta VALUES('schema_version','4')"];
  await env.DB.batch(sql.map(q=>env.DB.prepare(q)));
 }
