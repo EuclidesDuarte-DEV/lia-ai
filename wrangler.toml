@@ -1,4 +1,5 @@
 name = "lia-ai"
+account_id = "f05263aac47ff16838615bedc066edf8"
 main = "src/worker.mjs"
 compatibility_date = "2026-12-07"
 workers_dev = true

@@ -6,15 +6,17 @@ process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const placeholder='REPLACE_WITH_LIA_AI_D1_ID';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const template=readFileSync('wrangler.toml.example','utf8');
+const account='f05263aac47ff16838615bedc066edf8';
+if(process.env.CLOUDFLARE_ACCOUNT_ID&&process.env.CLOUDFLARE_ACCOUNT_ID!==account)throw Error('Build is authenticated to a different account.');
 let id;
 const cli='node_modules/wrangler/bin/wrangler.js';
 try {
-  const raw=execFileSync(process.execPath,[cli,'d1','list','--json'],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:45000});
+  const raw=execFileSync(process.execPath,[cli,'d1','list','--json'],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:45000,env:{...process.env,CLOUDFLARE_ACCOUNT_ID:account}});
   id=raw;
 } catch {
   // Explicitly configured ID from an authorized Cloudflare build variable only.
   id=process.env.LIA_D1_ID;
-  if(!id) throw Error('D1 lia-ai could not be resolved. Set LIA_D1_ID in Cloudflare Builds or grant the build token D1 read access.');
+  if(!id) throw Error('D1 lia-ai could not be resolved. Set LIA_D1_ID in Cloudflare Builds to the UUID of the existing lia-ai database, or grant this build token permission to list D1 databases.');
 }
 if(id && id!==process.env.LIA_D1_ID){
   const matches=JSON.parse(id).filter(x=>x.name==='lia-ai');
