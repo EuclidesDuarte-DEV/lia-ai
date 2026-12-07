@@ -1,0 +1,24 @@
+# LIA AI — plataforma completa, independente e multiusuário
+
+## Restrições permanentes
+- Repositório e Worker exclusivos lia-ai; Educa+ Digital somente referência técnica, sem alterações ou compartilhamento de dados.
+- Branch de produção v2-cloud-rc1. Previews não usam o D1 de produção.
+- Nenhuma contratação, ativação de cobrança ou compartilhamento de conta ChatGPT sem autorização explícita.
+- Dados pessoais, arquivos, histórico e memórias separados por usuário; não reutilizar tokens de sessão de terceiros.
+
+## Ferramentas existentes e próximas etapas
+- Chat e Neural: Workers AI + D1; validar latência, inferência real e isolamento.
+- Voz: Dora Paradee-8M no navegador, Kokoro preservado, alternativa local; validar áudio real em desktop e iOS.
+- Imagens, visão, leitura de PDF/DOCX: Workers AI. Verificar disponibilidade, quotas e formato real de retorno.
+- Arquivos: PDF, DOCX, XLSX e CSV com geração nativa; validar abertura em aplicativos Office. Próximos: PPTX, edição de arquivos existentes, gráficos, tabelas avançadas.
+- Pesquisa: Wikipédia com citações explícitas; ampliar com um provedor de busca autorizado.
+- Vídeos e edição de imagens: infraestrutura isolada e provedor com condições e custos confirmados.
+- Execução de Python, JavaScript e outros programas: serviço sandbox separado, sem acesso a credenciais, rede ou arquivos de outros usuários; limites de CPU, RAM, duração e armazenamento.
+- Agentes: roteamento por ferramentas tipadas, permissões por conta, confirmação de efeitos externos, trilha de auditoria e cancelamento.
+
+## OpenAI: duas rotas oficiais
+1. Sign in with ChatGPT + uso do plano. O site LIA é hospedado remotamente; solicitar elegibilidade pelo formulário https://openai.com/form/sign-in-with-chatgpt-interest/. Cada usuário concede a própria permissão; o plano de uma pessoa não é cota compartilhada para todos. Documentação: https://developers.openai.com/siwc/token-sharing-open-source .
+2. Responses API com faturamento separado, ferramentas oficiais (web search, image generation, code interpreter, file search). Documentação: https://developers.openai.com/api/docs/guides/tools . Somente habilitar após autorização de custos, configuração de limites e segredo próprio do projeto no Worker; por padrão, não há chamada nem cobrança OpenAI.
+
+## Critérios de aceite
+Cada capacidade deve declarar indisponibilidade, configuração, testes simulados ou execução real separadamente. Deploy verde não prova inferência real, voz audível, criação de arquivos válidos ou uso da cota gratuita. Testar conta pública, conta distinta, acesso não autorizado, cotas, cancelamento e erros do provedor. Não publicar dados privados do Neural ou tokens no GitHub.

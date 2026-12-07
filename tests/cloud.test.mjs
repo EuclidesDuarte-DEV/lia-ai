@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';import worker,{route,infer} from '../src/worker.mjs';import {rankNotes,importable,syncNeural} from '../src/neural.mjs';import {docx,pdf} from '../src/documents.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';import worker,{route,infer} from '../src/worker.mjs';import {rankNotes,importable,syncNeural} from '../src/neural.mjs';import {docx,pdf,xlsx,csv,parseSheet} from '../src/documents.mjs';
 const fixture=()=>{const sql=new DatabaseSync(':memory:');for(const f of ['0001_v2.sql','0002_reviewed_seed.sql'])sql.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));const DB={async batch(items){sql.exec('BEGIN');try{for(const item of items)sql.prepare(item.query).run();sql.exec('COMMIT');return [];}catch(e){sql.exec('ROLLBACK');throw e;}},prepare(q){return{query:q,bind(...a){return{first:async()=>sql.prepare(q).get(...a),all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>sql.prepare(q).run(...a)};}};}};const calls=[];const e={DB,AI:{run:async(model,args)=>{calls.push({model,args});return {response:'Relatório de energia\nEnergia elétrica e eficiência.\nConclusão: ação responsável.'};}},CLOUD_AI_ENABLED:'true',OWNER_EMAIL:'owner@example.com',OWNER_PASSWORD:crypto.randomUUID(),DAILY_AI_REQUESTS:'25',ASSETS:{fetch:r=>new Response(new URL(r.url).pathname)}};return {e,sql,calls};};
 const base='https://lia-ai.example.test';function req(e,path,method='GET',data,cookie='',extra={}){return worker.fetch(new Request(base+path,{method,headers:{...(data!==undefined?{'content-type':'application/json'}:{}),...(cookie?{cookie}:{}),...extra},...(data!==undefined?{body:JSON.stringify(data)}:{})}),e);}
 async function login(e){const r=await req(e,'/api/access/login','POST',{email:e.OWNER_EMAIL,password:e.OWNER_PASSWORD});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];}
@@ -79,4 +79,18 @@ test('public PDF conversion and image vision protect uploaded files by account',
  const photo=await upload(new File([Uint8Array.of(137,80,78,71,13,10,26,10,0)],'test.png',{type:'image/png'}));assert.equal(photo.type,'image');
  assert.equal((await req(e,'/api/workspace/vision-stream','POST',{file_id:photo.id,question:'Descreva a foto'},b)).status,404);
  const vis=await req(e,'/api/workspace/vision-stream','POST',{file_id:photo.id,question:'Descreva a foto'},a);assert.equal(vis.status,200);assert.ok((await vis.text()).includes('Descrição visual'));
+});
+
+test('native Excel/CSV generation: preserves numbers, escapes XML and neutralizes spreadsheet injection',()=>{
+ const sheet=parseSheet(JSON.stringify({title:'Teste',rows:[['Nome','Valor'],['A & B',10],['=1+1',true]]}));
+ const zip=xlsx(sheet);const raw=new TextDecoder().decode(zip);
+ assert.equal(zip[0],80);assert.equal(zip[1],75);assert.ok(raw.includes('xl/worksheets/sheet1.xml'));assert.ok(raw.includes('A &amp; B'));assert.ok(raw.includes('<v>10</v>'));assert.ok(raw.includes('t="inlineStr"'));assert.ok(!raw.includes('<f>'));
+ assert.ok(new TextDecoder().decode(csv(sheet)).includes("'=1+1"));assert.throws(()=>parseSheet('{"rows":[[{"bad":1}]]}'));
+});
+test('public accounts can create and download Excel; different account is denied',async()=>{
+ const {e}=fixture();e.AI.run=async()=>({response:JSON.stringify({title:'Orçamento',rows:[['Item','Valor'],['Exemplo',12]]})});
+ const password=crypto.randomUUID();const signup=async email=>{const r=await req(e,'/api/access/register','POST',{name:'Pessoa teste',email,password});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const a=await signup('a@example.test'),b=await signup('b@example.test');
+ assert.equal(route('Crie uma planilha Excel').format,'xlsx');assert.equal(route('Gere uma planilha CSV').format,'csv');
+ for(const format of ['xlsx','csv']){const r=await req(e,'/api/workspace/document','POST',{request:'Crie uma planilha de orçamento',format},a);assert.equal(r.status,200);const data=await r.json();assert.ok(data.filename.endsWith('.'+format));assert.equal((await req(e,data.download_url,'GET',undefined,b)).status,404);const file=await req(e,data.download_url,'GET',undefined,a);assert.equal(file.status,200);assert.ok((await file.arrayBuffer()).byteLength>20);}
 });

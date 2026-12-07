@@ -8,3 +8,44 @@ const lines=text=>String(text).replace(/\r/g,'').split('\n').map(x=>x.trim().rep
 export function docx(text){const p=lines(text).map((l,i)=>`<w:p><w:r>${i===0?'<w:rPr><w:b/><w:sz w:val="36"/></w:rPr>':''}<w:t xml:space="preserve">${xml(l)}</w:t></w:r></w:p>`).join('');return zip({'[Content_Types].xml':'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>','_rels/.rels':'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':`<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${p}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:bottom="1440" w:left="1440" w:right="1440"/></w:sectPr></w:body></w:document>`});}
 function pdfString(s){return [...s].map(c=>{let x=c.charCodeAt(0);if(x>255){const t={'“':'"','”':'"','’':"'",'–':'-','—':'-','•':'*'}[c]||'?';x=t.charCodeAt(0);}return x===40||x===41||x===92||x<32||x>126?'\\'+x.toString(8).padStart(3,'0'):String.fromCharCode(x);}).join('');}
 export function pdf(text){const rows=lines(text).flatMap(l=>{let out=[];while(l.length>83){let n=l.lastIndexOf(' ',83);if(n<20)n=83;out.push(l.slice(0,n));l=l.slice(n).trimStart();}return [...out,l];});const pages=[];for(let i=0;i<rows.length;i+=44)pages.push(rows.slice(i,i+44));const objects=['<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];let kids=[];for(const p of pages){let page=objects.length+1,stream=page+1;kids.push(page+' 0 R');let c='BT /F1 11 Tf 15 TL 48 790 Td\n'+p.map((r,i)=>`${i?'T* ':''}(${pdfString(r)}) Tj`).join('\n')+'\nET\n';objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${stream} 0 R >>`,`<< /Length ${b(c).length} >>\nstream\n${c}endstream`);}objects[1]=`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;let out='%PDF-1.4\n',offsets=[0];objects.forEach((s,i)=>{offsets.push(b(out).length);out+=`${i+1} 0 obj\n${s}\nendobj\n`;});let start=b(out).length;out+=`xref\n0 ${offsets.length}\n0000000000 65535 f \n`+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;return b(out);}
+
+// Native spreadsheet generation: no formula execution and no external service.
+export function parseSheet(text){
+ let source=String(text).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+ const d=JSON.parse(source);if(!d||!Array.isArray(d.rows)||d.rows.length<1||d.rows.length>200)throw Error('SHEET_ROWS');
+ let width=0;
+ const rows=d.rows.map(row=>{if(!Array.isArray(row)||row.length>20)throw Error('SHEET_COLS');width=Math.max(width,row.length);
+ return row.map(v=>{if(v===null)return '';if(typeof v==='number'&&Number.isFinite(v))return v;if(typeof v==='boolean')return v;if(typeof v==='string')return v.slice(0,1000);throw Error('SHEET_CELL');});});
+ if(!width)throw Error('SHEET_EMPTY');
+ const title=typeof d.title==='string'?d.title.trim().slice(0,100)||'Planilha LIA':'Planilha LIA';
+ return {title,rows};
+}
+function colName(i){let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;}
+export function xlsx(sheet){
+ const rows=sheet.rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{
+ const ref=colName(j)+(i+1),style=i===0?' s="1"':'';
+ if(typeof v==='number')return '<c r="'+ref+'"'+style+'><v>'+v+'</v></c>';
+ if(typeof v==='boolean')return '<c r="'+ref+'" t="b"'+style+'><v>'+(v?1:0)+'</v></c>';
+ return '<c r="'+ref+'" t="inlineStr"'+style+'><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+ }).join('')+'</row>').join('');
+ const n='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+ const pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+ const types='http://schemas.openxmlformats.org/package/2006/content-types';
+ const declaration='<?xml version="1.0" encoding="UTF-8"?>';
+ const width=Math.max(...sheet.rows.map(r=>r.length));
+ const columns=Array.from({length:width},(_,i)=>{const max=Math.max(10,...sheet.rows.map(r=>String(r[i]??'').length));return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(55,max+3)+'" customWidth="1"/>';}).join('');
+ return zip({
+ '[Content_Types].xml':declaration+'<Types xmlns="'+types+'"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+ '_rels/.rels':declaration+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'officeDocument" Target="xl/workbook.xml"/></Relationships>',
+ 'xl/workbook.xml':declaration+'<workbook xmlns="'+n+'" xmlns:r="'+rel.slice(0,-1)+'"><sheets><sheet name="Planilha" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':declaration+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'styles" Target="styles.xml"/></Relationships>',
+ 'xl/styles.xml':declaration+'<styleSheet xmlns="'+n+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF354477"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+ 'xl/worksheets/sheet1.xml':declaration+'<worksheet xmlns="'+n+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+columns+'</cols><sheetData>'+rows+'</sheetData></worksheet>'
+ });
+}
+export function csv(sheet){
+ // Neutralize CSV formulas in user/model-controlled strings; numeric cells remain numeric.
+ const cell=v=>{let s=String(v??'');if(typeof v==='string'&&/^[\s]*[=+@\-\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+ return b('\uFEFF'+sheet.rows.map(r=>r.map(cell).join(';')).join('\r\n')+'\r\n');
+}
