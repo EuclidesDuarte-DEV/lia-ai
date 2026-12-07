@@ -34,6 +34,8 @@ execFileSync(process.execPath,['tools/public-tools-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/office-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/learning-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/provider-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['tools/image-routing-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--check','public/static/js/lia-image-intent.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-learning-panel.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-provider-choice.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-paradee-wasm.js'],{stdio:'inherit'});

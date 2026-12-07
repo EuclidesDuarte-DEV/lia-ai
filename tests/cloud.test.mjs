@@ -156,3 +156,12 @@ test('session-derived grant permits image generation without public or admin pri
  assert.equal(cloudCapabilities({...e,LIA_IMAGE_BOOTSTRAP_DISABLED:'true'}).images.unlimited_internal,false);
  assert.equal(cloudCapabilities({...e,account:{id:'common',imageQuotaExempt:false}}).images.unlimited_internal,false);
 });
+
+test('natural Portuguese image requests do not go to the text motor',async()=>{
+ const {isImageRequest,expandImageFollowup}=await import('../public/static/js/lia-image-intent.mjs');
+ for(const q of ['uma imagem de um homem correndo','Uma foto de um gato','crie uma mulher sorrindo','Imagem de um parque','pode gerar uma imagem de uma flor']){assert.equal(isImageRequest(q),true,q);assert.equal(route(q).action,'image',q);}
+ for(const q of ['Como gerar uma imagem?','O que é uma imagem de satélite?','Você consegue gerar imagem','Crie um PDF com imagem','Analise esta foto'])assert.equal(isImageRequest(q),false,q);
+ assert.equal(route('Você consegue gerar imagem').action,'capabilities');assert.equal(route('Crie um PDF com imagem').action,'document');assert.equal(route('uma imagem de um homem correndo',true).action,'chat');
+ const follow=expandImageFollowup('correndo','uma imagem de um homem');assert.ok(follow.includes('homem'));assert.ok(follow.includes('correndo'));assert.equal(route(follow).action,'image');
+ assert.equal(expandImageFollowup('quanto é 4+4','uma imagem de um homem'),null);assert.equal(expandImageFollowup('correndo',''),null);
+});
