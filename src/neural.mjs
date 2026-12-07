@@ -15,7 +15,7 @@ export async function syncNeural(env,fetcher=fetch){
  const known=(await db(env,'SELECT id,revision FROM lia2_kb').all()).results;const versions=new Map(known.map(n=>[n.id,n.revision]));let imported=0;
  for(const n of eligible.filter(n=>versions.get(n.id)!==String(n.updated_at||'')).slice(0,8)){
   const {node}=await get('/nodes/'+encodeURIComponent(n.id));if(!importable(node)||node.id!==n.id)continue;
-  await db(env,"INSERT INTO lia2_kb VALUES(?,?,?,?,?,?, 'published') ON CONFLICT(id) DO UPDATE SET title=excluded.title,content=excluded.content,keywords=excluded.keywords,source=excluded.source,revision=excluded.revision,status='published'",node.id,String(node.title).slice(0,120),String(node.summary||node.content).slice(0,4000),String(node.keywords||'').slice(0,500),node.source,String(n.updated_at||'')).run();imported++;
+  await db(env,`INSERT INTO lia2_kb VALUES(?,?,?,?,?,?, 'published') ON CONFLICT(id) DO UPDATE SET title=excluded.title,content=excluded.content,keywords=excluded.keywords,source=excluded.source,revision=excluded.revision,status='published'`,node.id,String(node.title).slice(0,120),String(node.summary||node.content).slice(0,4000),String(node.keywords||'').slice(0,500),node.source,String(n.updated_at||'')).run();imported++;
  }
  // Never silently remove local records when the source listing is paginated.
  if(nodes.length<350){const ids=new Set(eligible.map(n=>n.id));for(const row of known.filter(r=>!r.revision.startsWith('educa-code-')&&!ids.has(r.id)).slice(0,8)){await db(env,"UPDATE lia2_kb SET status='archived' WHERE id=?",row.id).run();}}
