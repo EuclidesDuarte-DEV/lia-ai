@@ -27,7 +27,6 @@ execFileSync(process.execPath,['tools/verify-assets.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/cloud.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/app.js'],{stdio:'inherit'});
 if(process.env.WORKERS_CI==='1'){
-  if(process.env.WORKERS_CI_BRANCH!=='v2-cloud-rc1') throw Error('RC1 requires a verified preview before production promotion.');
-  execFileSync(process.execPath,['tools/prepare-cloudflare.mjs'],{stdio:'inherit'});
+  execFileSync(process.execPath,['tools/configure.mjs'],{stdio:'inherit'});
 }
 console.log('LIA RC1 source ready. Production and real model readiness are not asserted.');

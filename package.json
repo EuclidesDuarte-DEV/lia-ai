@@ -10,9 +10,13 @@
     "build": "node tools/materialize-public.mjs",
     "predeploy": "npm run build",
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "prepare:cloudflare": "node tools/materialize-public.mjs && node tools/configure.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4.136.0"
+    "wrangler": "4.136.3"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
