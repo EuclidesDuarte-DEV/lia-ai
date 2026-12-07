@@ -1,0 +1,31 @@
+name: Restaurar vídeo original RC1 (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: lia-media-restore
+  cancel-in-progress: false
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v2-cloud-rc1
+      - name: Reconstruir e verificar vídeo original
+        run: |
+          set -eu
+          file=public/static/videos/lia-lovable-referencia.mp4
+          cat .lia-media-parts/*.part > "$file"
+          test "$(wc -c < "$file")" -eq 3761976
+          echo 'e18122af1b8d8901b4f7e84446ac032b1e22bffdde768f0935fde7e1f1ba0a5b  public/static/videos/lia-lovable-referencia.mp4' | sha256sum -c -
+          test "$(git hash-object "$file")" = 'aeb123b1bd382e46fb751124663ff672ebd76fc8'
+      - name: Registrar somente na candidata
+        run: |
+          git config user.name 'lia-ai-media[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/static/videos/lia-lovable-referencia.mp4
+          git commit -m 'Restore verified original LIA avatar video'
+          git push origin HEAD:refs/heads/v2-cloud-rc1
