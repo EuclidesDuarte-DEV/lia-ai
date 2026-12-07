@@ -24,10 +24,10 @@ export async function speakLocal(text,signal,onStart){
  if(!voice)throw Error('Nenhuma voz portuguesa local está instalada. Use o Kokoro ou instale uma voz pt-BR no dispositivo.');
  await new Promise((resolve,reject)=>{
   const utterance=new SpeechSynthesisUtterance(text);utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=1;
-  let finished=false;const timer=setTimeout(()=>{speech.cancel();finish(Error('Tempo limite da voz local.'));},45000);
-  function abort(){speech.cancel();finish();}
-  function finish(error){if(finished)return;finished=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);error?reject(error):resolve();}
-  utterance.onstart=()=>onStart?.();utterance.onend=()=>finish();utterance.onerror=e=>finish(Error('Voz local: '+e.error));
+  let finished=false,started=false;const timer=setTimeout(()=>{finish(Error('Tempo limite da voz local.'));speech.cancel();},45000);const startTimer=setTimeout(()=>{finish(Error('O navegador não iniciou a voz. Toque em Ouvir última resposta.'));speech.cancel();},5000);
+  function abort(){finish();speech.cancel();}
+  function finish(error){if(finished)return;finished=true;clearTimeout(timer);clearTimeout(startTimer);signal?.removeEventListener('abort',abort);error?reject(error):resolve();}
+  utterance.onstart=()=>{if(finished)return;started=true;clearTimeout(startTimer);onStart?.();};utterance.onend=()=>finish(started?undefined:Error('A voz terminou sem iniciar. Toque em Ouvir última resposta.'));utterance.onerror=e=>finish(Error('Voz local: '+e.error));
   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}speech.speak(utterance);
  });
 }
@@ -38,3 +38,29 @@ export async function voiceJob(text){
  catch{return {fallback:true,phrase:text};}finally{clearTimeout(timer);}
  try{return await synthesize(text);}catch{return {fallback:true,phrase:text};}
 }
+
+// Reuse one media element on iOS: a new Audio() per sentence can lose autoplay permission.
+// Unlock only during a trusted tap/keypress. The silent WAV contains no user data.
+let player,unlocked=false,unlocking=null;
+export function audioPlayer(){
+ if(!player){player=new Audio();player.preload='auto';player.playsInline=true;player.setAttribute('playsinline','');}
+ return player;
+}
+export function markAudioBlocked(){unlocked=false;}
+export function unlockAudio(){
+ try{
+  // Optional Safari Audio Session: playback rather than ambient, when supported.
+  if(navigator.audioSession)navigator.audioSession.type='playback';
+ }catch{}
+ if(unlocked)return Promise.resolve(true);
+ if(unlocking)return unlocking;
+ const a=audioPlayer();
+ if(!a.paused&&!a.ended)return Promise.resolve(true);
+ const buffer=new ArrayBuffer(44+1600),v=new DataView(buffer);
+ for(const [i,s] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])for(let j=0;j<s.length;j++)v.setUint8(i+j,s.charCodeAt(j));
+ v.setUint32(4,1636,true);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);v.setUint32(40,1600,true);
+ const url=URL.createObjectURL(new Blob([buffer],{type:'audio/wav'}));a.src=url;a.muted=false;a.volume=1;
+ unlocking=Promise.resolve(a.play()).then(()=>{unlocked=true;return true;},()=>false).finally(()=>{if(a.src===url){a.pause();a.removeAttribute('src');}URL.revokeObjectURL(url);unlocking=null;});
+ return unlocking;
+}
+export async function waitForUnlock(){if(unlocking)await unlocking;}
