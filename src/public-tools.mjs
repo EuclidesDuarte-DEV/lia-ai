@@ -10,7 +10,7 @@ const err=(s,detail)=>json({ok:false,detail},s);
 const ready=e=>e.CLOUD_AI_ENABLED==='true'&&typeof e.AI?.run==='function'&&e.LIA_PUBLIC_TOOLS==='true';
 const id=()=>crypto.randomUUID().replaceAll('-','');
 // Set the immutable account ID in the production Worker dashboard, never a password or email in Git.
-const unlimitedImages=e=>e.LIA_PREVIEW!=='true'&&typeof e.LIA_UNLIMITED_IMAGE_USER_ID==='string'&&/^(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|legacy-owner)$/i.test(e.LIA_UNLIMITED_IMAGE_USER_ID)&&e.account?.id===e.LIA_UNLIMITED_IMAGE_USER_ID;
+const unlimitedImages=e=>e.LIA_PREVIEW!=='true'&&!!e.account&&(e.LIA_UNLIMITED_IMAGE_USER_ID?typeof e.LIA_UNLIMITED_IMAGE_USER_ID==='string'&&/^(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|legacy-owner)$/i.test(e.LIA_UNLIMITED_IMAGE_USER_ID)&&e.account.id===e.LIA_UNLIMITED_IMAGE_USER_ID:e.LIA_IMAGE_BOOTSTRAP_DISABLED!=='true'&&e.account.imageQuotaExempt===true);
 const to64=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);};
 function imageType(bytes){if(bytes.length>=8&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71&&bytes[4]===13&&bytes[5]===10&&bytes[6]===26&&bytes[7]===10)return 'png';if(bytes.length>=4&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217)return 'jpeg';return null;}
 function decode(s){if(typeof s!=='string'||s.length>1600000||!s.length)throw Error('IMAGE_SIZE');return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}

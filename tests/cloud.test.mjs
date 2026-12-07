@@ -130,3 +130,29 @@ test('configured immutable account bypasses image quotas only; public accounts r
  e.AI.run=async()=>{throw Object.assign(Error('provider quota'),{status:429});};
  const limited=await generate(a);assert.equal(limited.status,429);assert.match((await limited.json()).detail,/externo à LIA/);
 });
+
+test('existing-account image grant excludes later signups and unrelated identities',async()=>{
+ const {accountFingerprint,existingAccountMatches,bootstrapImageGrant}=await import('../src/image-entitlement.mjs');
+ const t=1700000000,account={id:crypto.randomUUID(),email:'premium@example.test',created_at:t-1};
+ const fingerprint=await accountFingerprint(account.email);
+ assert.equal(await existingAccountMatches(account,fingerprint,t),true);
+ assert.equal(await existingAccountMatches({...account,email:' PREMIUM@example.test '},fingerprint,t),true);
+ assert.equal(await existingAccountMatches({...account,email:'other@example.test'},fingerprint,t),false);
+ assert.equal(await existingAccountMatches({...account,created_at:t+1},fingerprint,t),false);
+ assert.equal(await existingAccountMatches({...account,created_at:undefined},fingerprint,t),false);
+ assert.equal(await existingAccountMatches(null,fingerprint,t),false);
+ assert.equal(await bootstrapImageGrant(account,{LIA_PREVIEW:'true'}),false);
+ assert.equal(await bootstrapImageGrant(account,{LIA_IMAGE_BOOTSTRAP_DISABLED:'true'}),false);
+ assert.equal(await bootstrapImageGrant(account,{LIA_UNLIMITED_IMAGE_USER_ID:'other'}),false);
+});
+test('session-derived grant permits image generation without public or admin privilege',async()=>{
+ const {publicTools,cloudCapabilities}=await import('../src/public-tools.mjs');
+ const {e}=fixture();await login(e);e.LIA_PUBLIC_TOOLS='true';e.account={id:'existing-test-account',name:'Teste',imageQuotaExempt:true};
+ e.AI.run=async()=>({image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))});
+ const path='/api/workspace/image';const make=()=>new Request(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:'Uma flor amarela'})});
+ for(let i=0;i<4;i++)assert.equal((await publicTools(make(),e,path,'POST')).status,200);
+ assert.equal(cloudCapabilities(e).images.unlimited_internal,true);
+ assert.equal(cloudCapabilities({...e,LIA_PREVIEW:'true'}).images.unlimited_internal,false);
+ assert.equal(cloudCapabilities({...e,LIA_IMAGE_BOOTSTRAP_DISABLED:'true'}).images.unlimited_internal,false);
+ assert.equal(cloudCapabilities({...e,account:{id:'common',imageQuotaExempt:false}}).images.unlimited_internal,false);
+});

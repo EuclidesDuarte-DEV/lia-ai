@@ -1,3 +1,4 @@
+import {bootstrapImageGrant} from './image-entitlement.mjs';
 import {ensureSchema} from './schema.mjs';
 const db=(e,q,...a)=>e.DB.prepare(q).bind(...a);
 const now=()=>Math.floor(Date.now()/1000);
@@ -9,7 +10,7 @@ async function derive(password,salt){const k=await crypto.subtle.importKey('raw'
 const json=(v,status=200,headers={})=>Response.json(v,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff',...headers}});
 const fail=(status,detail,code)=>json({ok:false,detail,code},status);
 const cookie=r=>r.headers.get('cookie')?.match(/(?:^|;\s*)lia3_session=([a-f0-9]{64})(?:;|$)/)?.[1]||'';
-export async function accountSession(r,e){const token=cookie(r);return token?await db(e,'SELECT u.id,u.name FROM lia3_sessions s JOIN lia3_users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',await sha(token),now()).first():null;}
+export async function accountSession(r,e){const token=cookie(r);if(!token)return null;const a=await db(e,'SELECT u.id,u.name,u.email,u.created_at FROM lia3_sessions s JOIN lia3_users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',await sha(token),now()).first();if(!a)return null;return {id:a.id,name:a.name,imageQuotaExempt:await bootstrapImageGrant(a,e)};}
 export const isOwner=e=>e.account?.id==='legacy-owner';
 async function throttle(e,key,max,seconds){const bucket=Math.floor(now()/seconds);const r=await db(e,'INSERT INTO lia3_auth_limits(key,hits,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits',key+':'+bucket,(bucket+1)*seconds).first();return r.hits<=max;}
 export const accountQuota=(e,kind,max)=>throttle(e,kind+':'+e.account.id,max,86400);
