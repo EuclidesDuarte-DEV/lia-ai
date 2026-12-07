@@ -1,0 +1,50 @@
+name: Importar pacote LIA V2.0
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['LIA_AI_V2_0_CLOUD_RC1.zip']
+permissions:
+  contents: write
+concurrency:
+  group: lia-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Extrair e validar pacote
+        run: |
+          python - <<'PY'
+          import zipfile, pathlib, shutil
+          archive = pathlib.Path('LIA_AI_V2_0_CLOUD_RC1.zip')
+          root = pathlib.Path('LIA_AI_V2_0_CLOUD')
+          allowed = {'public','src','original','tests','tools','migrations','README.md','TESTES.txt','package.json','wrangler.toml.example','.gitignore'}
+          with zipfile.ZipFile(archive) as z:
+              for member in z.infolist():
+                  p = pathlib.PurePosixPath(member.filename)
+                  if p.is_absolute() or '..' in p.parts or len(p.parts)<2 or p.parts[0] != root.name or p.parts[1] not in allowed or '.git' in p.parts:
+                      raise ValueError('Caminho inesperado no pacote: '+member.filename)
+              z.extractall('.lia-import')
+          for p in (pathlib.Path('.lia-import') / root).iterdir():
+              if p.is_dir(): shutil.copytree(p, p.name, dirs_exist_ok=True)
+              else: shutil.copy2(p, p.name)
+          shutil.rmtree('.lia-import')
+          PY
+          test -f src/worker.mjs
+          test -f public/assistente.html
+          test -f wrangler.toml.example
+          npm test
+      - name: Registrar código validado
+        run: |
+          git config user.name 'lia-ai-import[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm LIA_AI_V2_0_CLOUD_RC1.zip
+          git add README.md TESTES.txt .gitignore package.json wrangler.toml.example public src original tests tools migrations
+          git commit -m 'Import LIA AI V2.0 Cloud RC1 after tests'
+          git push origin HEAD:main
