@@ -10,14 +10,16 @@ let id;
 const cli='node_modules/wrangler/bin/wrangler.js';
 try {
   const raw=execFileSync(process.execPath,[cli,'d1','list','--json'],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:45000});
-  const data=JSON.parse(raw);
-  const matches=data.filter(x=>x.name==='lia-ai');
-  if(matches.length!==1) throw Error('D1 lia-ai not uniquely found');
-  id=matches[0].uuid||matches[0].id;
+  id=raw;
 } catch {
   // Explicitly configured ID from an authorized Cloudflare build variable only.
   id=process.env.LIA_D1_ID;
   if(!id) throw Error('D1 lia-ai could not be resolved. Set LIA_D1_ID in Cloudflare Builds or grant the build token D1 read access.');
+}
+if(id && id!==process.env.LIA_D1_ID){
+  const matches=JSON.parse(id).filter(x=>x.name==='lia-ai');
+  if(matches.length!==1) throw Error('D1 lia-ai not uniquely found');
+  id=matches[0].uuid||matches[0].id;
 }
 if(!uuid.test(id||'')||/^00000000-0000-0000-0000-000000000000$/.test(id)) throw Error('Invalid dedicated LIA D1 UUID');
 if(process.env.LIA_D1_ID && process.env.LIA_D1_ID.toLowerCase()!==id.toLowerCase()) throw Error('Configured D1 ID does not match discovered lia-ai database');

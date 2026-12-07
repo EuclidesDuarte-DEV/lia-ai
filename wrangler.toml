@@ -16,10 +16,7 @@ migrations_dir = "migrations"
 [ai]
 binding = "AI"
 [vars]
-# Enable only after verifying account plan and free quota. No paid plan change.
-CLOUD_AI_ENABLED = "false"
-OLLAMA_ENABLED = "false"
-NEURAL_SYNC_ENABLED = "false"
+# Existing runtime motor flags are preserved with keep_vars; missing flags remain disabled.
 LIA_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 DAILY_AI_REQUESTS = "25"
 DAILY_MOTOR_REQUESTS = "80"
