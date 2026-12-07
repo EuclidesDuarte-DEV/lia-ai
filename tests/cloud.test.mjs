@@ -165,3 +165,20 @@ test('natural Portuguese image requests do not go to the text motor',async()=>{
  const follow=expandImageFollowup('correndo','uma imagem de um homem');assert.ok(follow.includes('homem'));assert.ok(follow.includes('correndo'));assert.equal(route(follow).action,'image');
  assert.equal(expandImageFollowup('quanto é 4+4','uma imagem de um homem'),null);assert.equal(expandImageFollowup('correndo',''),null);
 });
+
+test('premium account can chat and create documents even when both normal AI quotas are exhausted',async()=>{
+ const {e,sql,calls}=fixture();e.DAILY_AI_REQUESTS='1';
+ const signup=async email=>{const r=await req(e,'/api/access/register','POST',{name:'Pessoa teste',email,password:crypto.randomUUID()});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const premium=await signup('premium-ai@example.test'),regular=await signup('regular-ai@example.test');
+ e.LIA_UNLIMITED_IMAGE_USER_ID=sql.prepare('SELECT id FROM lia3_users WHERE email=?').get('premium-ai@example.test').id;
+ const send=c=>req(e,'/api/chat','POST',{message:'Como você está LIA?',unlimited_internal:true},c);
+ let r=await send(regular);assert.equal(r.status,200);await r.text();
+ assert.equal((await send(regular)).status,429);
+ for(let i=0;i<12;i++){r=await send(premium);assert.equal(r.status,200);assert.equal((await r.text()).trim().split('\n').map(JSON.parse).at(-1).type,'done');}
+ for(let i=0;i<3;i++){r=await req(e,'/api/workspace/document','POST',{format:'pdf',request:'Crie um resumo de energia solar'},premium);assert.equal(r.status,200);assert.ok((await r.json()).download_url);}
+ assert.equal((await req(e,'/api/workspace/document','POST',{format:'pdf',request:'Crie um resumo de energia solar'},regular)).status,429);
+ assert.equal((await(await req(e,'/api/assistant/capabilities','GET',undefined,premium)).json()).conversation.unlimited_internal,true);
+ assert.equal((await(await req(e,'/api/assistant/capabilities','GET',undefined,regular)).json()).conversation.unlimited_internal,false);
+ assert.equal((await send('')).status,403);
+ assert.equal((await req(e,'/api/neural/sync','POST',{},premium)).status,403);
+});

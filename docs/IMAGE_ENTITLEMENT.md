@@ -3,3 +3,7 @@ Configurar exclusivamente no Worker de produção lia-ai a variável LIA_UNLIMIT
 
 ## Ativação sem acesso ao painel
 O código reconhece uma conta existente previamente autorizada mediante impressão SHA-256 do identificador de e-mail normalizado, com data-limite anterior à implantação. O identificador não é uma senha; a sessão continua exigindo autenticação normal. Não há e-mail em texto claro nem senha no repositório. Cadastros posteriores não recebem o benefício. A configuração explícita LIA_UNLIMITED_IMAGE_USER_ID tem prioridade. LIA_IMAGE_BOOTSTRAP_DISABLED=true desativa a regra automática. O benefício não confere privilégios administrativos nem remove cotas do provedor.
+
+
+## Premium 9
+A mesma autorização individual existente isenta as cotas internas diárias de conversa e geração de documentos, inclusive se a cota global das contas comuns estiver esgotada. Cotas próprias da OpenAI, autenticação, segurança, armazenamento, anexos, voz e limites reais do provedor permanecem independentes. A regra não concede administração nem altera planos ou cobrança.
