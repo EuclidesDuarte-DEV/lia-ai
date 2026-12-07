@@ -114,3 +114,19 @@ test('graph includes only reviewed public endpoints and OpenAI requires explicit
  assert.equal((await req(e,'/api/chat','POST',{message:'Olá',provider:'openai'},a)).status,403);
  assert.equal((await req(e,'/api/neural/preferences')).status,403);
 });
+
+test('configured immutable account bypasses image quotas only; public accounts remain limited',async()=>{
+ const {e,sql}=fixture();e.LIA_PUBLIC_TOOLS='true';e.AI.run=async()=>({image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))});
+ const signup=async email=>{const r=await req(e,'/api/access/register','POST',{name:'Pessoa teste',email,password:crypto.randomUUID()});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const a=await signup('premium@example.test'),b=await signup('common@example.test'),c=await signup('other@example.test');
+ e.LIA_UNLIMITED_IMAGE_USER_ID=sql.prepare('SELECT id FROM lia3_users WHERE email=?').get('premium@example.test').id;
+ const status=async cookie=>(await req(e,'/api/workspace/image/status','GET',undefined,cookie)).json();
+ assert.equal((await status(a)).unlimited_internal,true);assert.equal((await status(b)).unlimited_internal,false);
+ const generate=cookie=>req(e,'/api/workspace/image','POST',{prompt:'Uma flor amarela',unlimited_internal:true},cookie);
+ assert.equal((await generate(b)).status,200);assert.equal((await generate(b)).status,429);assert.equal((await generate(c)).status,200);
+ for(let i=0;i<4;i++)assert.equal((await generate(a)).status,200);
+ const caps=await(await req(e,'/api/assistant/capabilities','GET',undefined,a)).json();assert.equal(caps.images.daily_per_account,null);assert.equal(caps.images.provider_quota_applies,true);
+ assert.equal((await req(e,'/api/neural/sync','POST',{},a)).status,403);
+ e.AI.run=async()=>{throw Object.assign(Error('provider quota'),{status:429});};
+ const limited=await generate(a);assert.equal(limited.status,429);assert.match((await limited.json()).detail,/externo à LIA/);
+});
