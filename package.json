@@ -10,7 +10,7 @@
     "predeploy": "npm run prepare:cloudflare",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "prepare:cloudflare": "node tools/materialize-public.mjs && node tools/configure.mjs"
+    "prepare:cloudflare": "node tools/materialize-public.mjs && node tools/configure.mjs && node tools/migrate-d1.mjs"
   },
   "devDependencies": {
     "wrangler": "4.136.3"
