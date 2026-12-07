@@ -1,0 +1,21 @@
+{
+  "name": "lia-ai-cloud",
+  "version": "2.0.0-rc.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "verify:assets": "node tools/verify-assets.mjs",
+    "build": "node tools/materialize-public.mjs",
+    "predeploy": "npm run prepare:cloudflare",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "prepare:cloudflare": "node tools/materialize-public.mjs && node tools/configure.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.136.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

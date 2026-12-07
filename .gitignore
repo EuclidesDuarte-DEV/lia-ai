@@ -1,0 +1,15 @@
+node_modules/
+.wrangler/
+.dev.vars*
+.env
+**/.env
+__pycache__/
+*.pyc
+.pytest_cache/
+original/lia_motor/generated/
+original/workspace_data/
+original/portal_data/
+original/access_data/
+original/lia_data/
+*.sqlite3
+*.sqlite
