@@ -28,3 +28,6 @@ Busca opcional em Openverse e Wikimedia Commons: títulos/metadados públicos en
 
 ## Video 15
 Pedidos de vídeo seguem o fluxo temporal real FLUX 3 Video quando habilitado pelo operador e confirmado por geração; sem autorização, a interface declara indisponibilidade e oferece link para demonstração externa Wan 2.2 (sem integração automática ou garantia de cota). Clipe de foto/zoom somente por solicitação explícita. Nenhum plano ou cobrança alterado. Motor local Wan 2.2 exigirá GPU e serviço independente.
+
+## Video 16
+LTX-Video 13B Distilled via API pública Gradio, texto para vídeo de 3 segundos, sem token ou fallback pago. Consentimento antes de enviar prompt. Cota local conservadora 1 por conta/dia e 2 no projeto, além da cota compartilhada do provedor. Proxy de reprodução e download autenticado, URL de origem restrita ao Space, temporária. Testes simulados não comprovam disponibilidade da GPU. Nenhuma alteração no Educa+.

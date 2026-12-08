@@ -209,3 +209,23 @@ test('real video calls a temporal model only after premium configuration and exp
  assert.equal(calls.length,1);assert.equal(calls[0].model,'black-forest-labs/flux-3-video');assert.equal(calls[0].args.mode,'t2v');assert.equal(calls[0].args.prompt,prompt);
  assert.equal((await req(e,'/api/workspace/video/generative','POST',{prompt,confirm_paid:true},a)).status,429);assert.equal(calls.length,1);
 });
+
+test('free temporal video API uses fixed provider, validates result URLs and preserves real MP4',async()=>{
+ const {freeVideo,validVideoUrl,serveFreeVideo}=await import('../src/free-video.mjs');
+ const video='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abcd/output_12345.mp4';
+ let calls=[];const mock=async(url,opts)=>{calls.push({url,opts});return calls.length===1?Response.json({event_id:'job12345678'}):new Response('event: heartbeat\ndata: null\n\nevent: complete\ndata: '+JSON.stringify([{video:{url:video}},42])+'\n\n');};
+ assert.equal(await freeVideo('Um homem correndo no parque',mock),video);
+ const data=JSON.parse(calls[0].opts.body).data;assert.equal(data[6],'text-to-video');assert.equal(data[7],3);assert.equal(calls.length,2);
+ assert.equal(validVideoUrl('https://evil.test/file=/x.mp4'),null);assert.equal(validVideoUrl('/gradio_api/file=/tmp/x.png'),null);
+ const file=await serveFreeVideo(video,'bytes=0-10',async(url,opts)=>{assert.equal(opts.headers.Range,'bytes=0-10');return new Response('mp4',{status:206,headers:{'content-type':'video/mp4','content-range':'bytes 0-2/3'}});});assert.equal(file.status,206);assert.equal(file.headers.get('content-type'),'video/mp4');
+ await assert.rejects(freeVideo('Um teste',async()=>new Response('',{status:429})),/FREE_VIDEO_QUOTA/);
+});
+test('free video route requires consent and private media cannot be retrieved by other users',async()=>{
+ const {e,sql}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ assert.equal((await req(e,'/api/workspace/video/free','POST',{prompt:'Uma pessoa correndo'},a)).status,422);
+ const status=await(await req(e,'/api/workspace/video/status','GET',undefined,a)).json();assert.equal(status.generative,true);assert.equal(status.cost_usd,0);
+ const key='a'.repeat(32);sql.prepare('INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)').run(key,'legacy-owner','Video','video-link','https://example.test/evil.mp4',Math.floor(Date.now()/1000));
+ const b=await req(e,'/api/access/register','POST',{name:'Outra pessoa',email:'video-other@example.test',password:crypto.randomUUID()});const cookie=b.headers.get('set-cookie').split(';')[0];
+ assert.equal((await req(e,'/api/workspace/video/free/'+key,'GET',undefined,cookie)).status,404);
+ assert.equal((await req(e,'/api/workspace/video/free/'+key,'GET',undefined,a)).status,404);
+});
