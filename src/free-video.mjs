@@ -14,6 +14,15 @@ export function providerFailure(status,body=''){
  if(status===503||status===502||/overloaded|capacity|sleeping|starting|queue full/i.test(message))return 'FREE_VIDEO_OFFLINE';
  return 'FREE_VIDEO_FAILED';
 }
+// Workers before fetch_redirect_error do not support redirect:"error".
+// Reject redirects manually so credentials cannot escape the fixed origin.
+async function fixedFetch(fetcher,url,options){
+ const u=new URL(url);
+ if(u.origin!==HOST||u.username||u.password)throw Error('FREE_VIDEO_REDIRECT');
+ const r=await fetcher(u.href,{...options,redirect:'manual'});
+ if([301,302,303,307,308].includes(r.status)){if(r.body)void r.body.cancel().catch(()=>{});throw Error('FREE_VIDEO_REDIRECT');}
+ return r;
+}
 async function checkResponse(r){
  if(r.ok)return;
  let body='';try{body=(await r.text()).slice(0,2000);}catch{}
@@ -33,25 +42,25 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  let stage='submit';
  const mark=value=>{stage=value;onStage(value);};
  try{
- const deadline=AbortSignal.timeout(300000),requestSignal=signal?AbortSignal.any([signal,deadline]):deadline;
+ const deadline=AbortSignal.timeout(300000),requestSignal=signal&&typeof AbortSignal.any==='function'?AbortSignal.any([signal,deadline]):deadline;
  const headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'LIA-AI/2.0',...hfAuthorization(token)};
  mark('submit');
- const r=await fetcher(API,{method:'POST',headers,redirect:'error',signal:requestSignal,body:JSON.stringify({data:[prompt,'worst quality, blurry, distorted, inconsistent motion, watermark',null,null,320,448,'text-to-video',3,9,42,true,1,false]})});
+ const r=await fixedFetch(fetcher,API,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data:[prompt,'worst quality, blurry, distorted, inconsistent motion, watermark',null,null,320,448,'text-to-video',3,9,42,true,1,false]})});
  await checkResponse(r);
  const event=(await r.json()).event_id;if(!/^[a-zA-Z0-9_-]{8,100}$/.test(event||''))throw Error('FREE_VIDEO_RESULT');
  mark('queue');
- const result=await fetcher(API+'/'+event,{headers:{Accept:'text/event-stream',...hfAuthorization(token)},redirect:'error',signal:requestSignal});
+ const result=await fixedFetch(fetcher,API+'/'+event,{headers:{Accept:'text/event-stream',...hfAuthorization(token)},signal:requestSignal});
  await checkResponse(result);if(!result.body)throw Error('FREE_VIDEO_OFFLINE');
  mark('render');
  const reader=result.body.getReader(),decoder=new TextDecoder();let raw='';
  try{while(true){const item=await reader.read();if(item.done)break;raw+=decoder.decode(item.value,{stream:true});if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');const boundary=raw.lastIndexOf('\n\n'),crlf=raw.lastIndexOf('\r\n\r\n');const end=Math.max(boundary>=0?boundary+2:0,crlf>=0?crlf+4:0);if(end){const url=parseVideoSSE(raw.slice(0,end));if(url)return url;raw=raw.slice(end);}}raw+=decoder.decode();const url=parseVideoSSE(raw);if(url)return url;throw Error('FREE_VIDEO_FAILED');}
  finally{void reader.cancel().catch(()=>{});}
- }catch(error){if(error?.name==='TimeoutError'||/timeout/i.test(String(error?.cause?.code||'')))throw Error('FREE_VIDEO_TIMEOUT_'+stage.toUpperCase());throw error;}
+ }catch(error){if(error?.name==='TimeoutError'||/timeout/i.test(String(error?.cause?.code||'')))throw Error('FREE_VIDEO_TIMEOUT_'+stage.toUpperCase());if(error instanceof TypeError)throw Error('FREE_VIDEO_NETWORK_'+stage.toUpperCase());throw error;}
 }
 export async function serveFreeVideo(url,range,fetcher=fetch,token){
  const safe=validVideoUrl(url);if(!safe)return new Response('Vídeo inválido.',{status:404});
  const headers=hfAuthorization(token);if(range&&/^bytes=\d*-\d*$/.test(range))headers.Range=range;
- const r=await fetcher(safe,{headers,redirect:'error',signal:AbortSignal.timeout(90000)});
+ const r=await fixedFetch(fetcher,safe,{headers,signal:AbortSignal.timeout(90000)});
  if(![200,206].includes(r.status)||!r.body||!/^video\/mp4(?:;|$)/i.test(r.headers.get('content-type')||'')){if(r.body)void r.body.cancel();return new Response('Vídeo expirado ou indisponível.',{status:410});}
  const h=new Headers({'Content-Type':'video/mp4','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'inline; filename="LIA_video.mp4"'});
  for(const k of ['content-length','content-range','accept-ranges'])if(r.headers.has(k))h.set(k,r.headers.get(k));

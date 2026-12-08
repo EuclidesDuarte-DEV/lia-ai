@@ -34,3 +34,6 @@ LTX-Video 13B Distilled via API pública Gradio, texto para vídeo de 3 segundos
 
 ## Video 18
 Diagnóstico real V17: TimeoutError. Autenticação HF opcional via segredo `LIA_HF_FREE_VIDEO_TOKEN` exclusivo da conta Premium; usar somente conta gratuita e sem créditos pagos. Nenhum token é incluído no GitHub, frontend ou logs. O token é enviado somente ao host fixo LTX, sem redirecionamentos; as cotas oficiais continuam válidas. Diagnóstico separa envio, fila, render e download. Sem credencial, acesso anônimo permanece experimental. Não há garantia de disponibilidade nem de geração sem custo fora do plano gratuito do provedor.
+
+## Video 19
+Corrige incompatibilidade confirmada: Workers com compatibility_date 2026-12-07 não aceita redirect:error por padrão. Transporte usa redirect:manual e rejeita redirecionamentos sem encaminhar credenciais. Erros de rede são separados por etapa e falhas D1 têm diagnóstico próprio. Testes locais não comprovam GPU nem download real. Referência https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch
