@@ -15,3 +15,6 @@ html,body.lia-floating{margin:0!important;padding:0!important;width:100%;height:
 .lia-float-buttons button:first-child{flex:1;background:#6554cd}
 .lia-float-form input{width:0;flex:1;min-width:0}
 .lia-float-feedback{font-size:11px;color:#bfc8dd;min-height:1.2em;max-height:3em;overflow:auto;margin:0}
+
+.lia-float-avatar{display:block;width:100%;height:clamp(90px,calc(100vh - 155px),275px);object-fit:cover;object-position:center 35%;border-radius:14px;background:#171e30}
+.lia-float-state{margin:0;text-align:center;font-weight:600;color:#e7e3ff;font-size:12px}
