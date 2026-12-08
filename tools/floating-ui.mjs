@@ -1,0 +1,12 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const file=new URL('../public/static/js/app.js',import.meta.url);
+let s=readFileSync(file,'utf8');
+s="import {setupFloatingLia} from './lia-floating.mjs';\n"+s;
+s+="\nsetupFloatingLia({\n button:$('liaFloatingButton'),notice:$('liaFloatingNotice'),portrait:$('portrait'),\n micLabel:dom.micLabel,stopButton:dom.stop,readout:dom.readout,\n onMic:()=>{void unlockAudio();toggleMicrophone();},\n onStop:()=>abortCurrent(),\n onClose:()=>{disableMicrophone();abortCurrent();},\n onSend:text=>{\n  if(pendingUploads>0||selectedImageId||selectedFileIds.length){readout('Envie ou remova os anexos na conversa principal antes de usar o texto flutuante.');return false;}\n  $('cloudVoiceToggle').checked=true;void unlockAudio();void prepareKokoro().catch(()=>{});void sendMessage(text);return true;\n }\n});\n";
+writeFileSync(file,s);
+const h=new URL('../public/assistente.html',import.meta.url);
+let html=readFileSync(h,'utf8');
+const anchor='<div class="readout" id="readout"';
+if(!html.includes(anchor)||!html.includes('app.js?v=router8'))throw Error('Floating LIA insertion point missing');
+html=html.replace(anchor,'<button type="button" class="secondary control" id="liaFloatingButton" aria-pressed="false" style="width:100%;margin:8px 0">▣ Abrir LIA flutuante</button><p id="liaFloatingNotice" role="status" style="font-size:12px;margin:4px 0">Abra uma vez para continuar conversando enquanto navega em outras abas.</p>'+anchor);
+writeFileSync(h,html.replace('app.js?v=router8','app.js?v=floating10'));

@@ -1,0 +1,17 @@
+html,body.lia-floating{margin:0!important;padding:0!important;width:100%;height:100%;min-height:0!important;background:#101521!important;color:#f3f4ff;font:14px system-ui,sans-serif;overflow:auto!important}
+.lia-float-root{display:flex;flex-direction:column;gap:9px;padding:10px;min-height:100%;box-sizing:border-box}
+.lia-float-head{display:flex;align-items:center;justify-content:space-between}
+.lia-float-root .portrait{position:relative;min-height:150px!important;height:auto!important;aspect-ratio:4/3;flex:1;max-height:calc(100vh - 165px);overflow:hidden;border-radius:14px;background:#171e30}
+.lia-float-root .portrait img,.lia-float-root .portrait video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.lia-float-root .portrait .poster{opacity:1}
+.lia-float-root .portrait video{opacity:0}
+.lia-float-root .portrait video.is-visible{opacity:1}
+.lia-float-root .portrait .speech-state{position:absolute;bottom:8px;left:0;right:0;text-align:center;z-index:4}
+.lia-float-root .portrait .portrait-head{display:none}
+.lia-float-buttons,.lia-float-form{display:flex;gap:6px}
+.lia-float-root button,.lia-float-root input{font:inherit;border:1px solid #515b79;border-radius:9px;padding:8px;background:#242e47;color:#fff}
+.lia-float-root button{cursor:pointer}.lia-float-root button:disabled{opacity:.45;cursor:default}
+.lia-float-head button{font-size:20px;line-height:1;padding:5px 9px}
+.lia-float-buttons button:first-child{flex:1;background:#6554cd}
+.lia-float-form input{width:0;flex:1;min-width:0}
+.lia-float-feedback{font-size:11px;color:#bfc8dd;min-height:1.2em;max-height:3em;overflow:auto;margin:0}
