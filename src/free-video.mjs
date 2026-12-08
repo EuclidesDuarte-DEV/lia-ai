@@ -1,4 +1,4 @@
-// Official public Gradio endpoint. No token, paid fallback, or quota bypass.
+// Official Gradio endpoint. Optional operator-authorized HF token; no paid fallback or quota bypass.
 const HOST='https://lightricks-ltx-video-distilled.hf.space';
 const API=HOST+'/gradio_api/call/text_to_video';
 export const FREE_VIDEO_MODEL='LTX-Video 13B Distilled (Hugging Face ZeroGPU)';
@@ -28,21 +28,29 @@ export function parseVideoSSE(raw){
  }
  return null;
 }
-export async function freeVideo(prompt,fetcher=fetch,signal){
+export function hfAuthorization(token){return typeof token==='string'&&/^hf_[A-Za-z0-9]{12,200}$/.test(token)?{Authorization:'Bearer '+token}:{};}
+export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{}}={}){
+ let stage='submit';
+ const mark=value=>{stage=value;onStage(value);};
+ try{
  const deadline=AbortSignal.timeout(300000),requestSignal=signal?AbortSignal.any([signal,deadline]):deadline;
- const headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'LIA-AI/2.0'};
+ const headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'LIA-AI/2.0',...hfAuthorization(token)};
+ mark('submit');
  const r=await fetcher(API,{method:'POST',headers,redirect:'error',signal:requestSignal,body:JSON.stringify({data:[prompt,'worst quality, blurry, distorted, inconsistent motion, watermark',null,null,320,448,'text-to-video',3,9,42,true,1,false]})});
  await checkResponse(r);
  const event=(await r.json()).event_id;if(!/^[a-zA-Z0-9_-]{8,100}$/.test(event||''))throw Error('FREE_VIDEO_RESULT');
- const result=await fetcher(API+'/'+event,{headers:{Accept:'text/event-stream'},redirect:'error',signal:requestSignal});
+ mark('queue');
+ const result=await fetcher(API+'/'+event,{headers:{Accept:'text/event-stream',...hfAuthorization(token)},redirect:'error',signal:requestSignal});
  await checkResponse(result);if(!result.body)throw Error('FREE_VIDEO_OFFLINE');
+ mark('render');
  const reader=result.body.getReader(),decoder=new TextDecoder();let raw='';
  try{while(true){const item=await reader.read();if(item.done)break;raw+=decoder.decode(item.value,{stream:true});if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');const boundary=raw.lastIndexOf('\n\n'),crlf=raw.lastIndexOf('\r\n\r\n');const end=Math.max(boundary>=0?boundary+2:0,crlf>=0?crlf+4:0);if(end){const url=parseVideoSSE(raw.slice(0,end));if(url)return url;raw=raw.slice(end);}}raw+=decoder.decode();const url=parseVideoSSE(raw);if(url)return url;throw Error('FREE_VIDEO_FAILED');}
  finally{void reader.cancel().catch(()=>{});}
+ }catch(error){if(error?.name==='TimeoutError'||/timeout/i.test(String(error?.cause?.code||'')))throw Error('FREE_VIDEO_TIMEOUT_'+stage.toUpperCase());throw error;}
 }
-export async function serveFreeVideo(url,range,fetcher=fetch){
+export async function serveFreeVideo(url,range,fetcher=fetch,token){
  const safe=validVideoUrl(url);if(!safe)return new Response('Vídeo inválido.',{status:404});
- const headers={};if(range&&/^bytes=\d*-\d*$/.test(range))headers.Range=range;
+ const headers=hfAuthorization(token);if(range&&/^bytes=\d*-\d*$/.test(range))headers.Range=range;
  const r=await fetcher(safe,{headers,redirect:'error',signal:AbortSignal.timeout(90000)});
  if(![200,206].includes(r.status)||!r.body||!/^video\/mp4(?:;|$)/i.test(r.headers.get('content-type')||'')){if(r.body)void r.body.cancel();return new Response('Vídeo expirado ou indisponível.',{status:410});}
  const h=new Headers({'Content-Type':'video/mp4','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'inline; filename="LIA_video.mp4"'});

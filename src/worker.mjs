@@ -53,7 +53,7 @@ async function handle(r,e){const u=new URL(r.url),p=u.pathname,m=r.method;
  if(m==='GET'&&p.startsWith('/api/lia-free-model/'))return freeVoiceModel(p.slice('/api/lia-free-model/'.length));
  if(m==='GET'&&p.startsWith('/api/lia-model/'))return voiceModel(p.slice('/api/lia-model/'.length));
  await ensureSchema(e);
- if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-video17',database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),inference_verified:false});
+ if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-video18',database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),inference_verified:false});
  const accountResponse=await access(r,e,p,m);if(accountResponse)return accountResponse;
  const account=await accountSession(r,e);if(!account)return err(403,'Entre ou crie sua conta na LIA.','signup_required');e={...e,account};
  const cloudToolResponse=await publicTools(r,e,p,m);if(cloudToolResponse)return cloudToolResponse;

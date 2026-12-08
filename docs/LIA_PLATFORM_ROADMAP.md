@@ -31,3 +31,6 @@ Pedidos de vídeo seguem o fluxo temporal real FLUX 3 Video quando habilitado pe
 
 ## Video 16
 LTX-Video 13B Distilled via API pública Gradio, texto para vídeo de 3 segundos, sem token ou fallback pago. Consentimento antes de enviar prompt. Cota local conservadora 1 por conta/dia e 2 no projeto, além da cota compartilhada do provedor. Proxy de reprodução e download autenticado, URL de origem restrita ao Space, temporária. Testes simulados não comprovam disponibilidade da GPU. Nenhuma alteração no Educa+.
+
+## Video 18
+Diagnóstico real V17: TimeoutError. Autenticação HF opcional via segredo `LIA_HF_FREE_VIDEO_TOKEN` exclusivo da conta Premium; usar somente conta gratuita e sem créditos pagos. Nenhum token é incluído no GitHub, frontend ou logs. O token é enviado somente ao host fixo LTX, sem redirecionamentos; as cotas oficiais continuam válidas. Diagnóstico separa envio, fila, render e download. Sem credencial, acesso anônimo permanece experimental. Não há garantia de disponibilidade nem de geração sem custo fora do plano gratuito do provedor.

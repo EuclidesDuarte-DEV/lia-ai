@@ -1,6 +1,7 @@
 import {freeVideo,serveFreeVideo} from '../src/free-video.mjs';
 try{
- const url=await freeVideo('A smiling adult person laughing naturally, shoulders and face moving, neutral daylight, continuous shot.');
+ const url=await freeVideo('A smiling adult person laughing naturally, shoulders and face moving, neutral daylight, continuous shot.',fetch,undefined,{onStage:s=>console.log('LIVE_VIDEO_STAGE',s)});
+ console.log('LIVE_VIDEO_STAGE','download');
  const r=await serveFreeVideo(url,'bytes=0-65535');
  if(!r.ok)throw Error('VIDEO_DOWNLOAD_'+r.status);
  const bytes=new Uint8Array(await r.arrayBuffer());

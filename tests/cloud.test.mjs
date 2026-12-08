@@ -245,3 +245,22 @@ test('video failures distinguish quota, auth, parameter and endpoint errors',asy
  assert.throws(()=>parseVideoSSE('event: error\ndata: "GPU quota exhausted"\n\n'),/FREE_VIDEO_QUOTA/);
  await assert.rejects(freeVideo('test prompt',async()=>new Response('login required',{status:403})),/FREE_VIDEO_AUTH/);
 });
+
+test('video optional authorization stays on the fixed provider and identifies timeout stage',async()=>{
+ const {freeVideo,serveFreeVideo,hfAuthorization}=await import('../src/free-video.mjs');
+ const token='hf_TestTokenForUnitTestsOnly123';const stages=[],requests=[];
+ const video='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abcd/output.mp4';
+ const result=await freeVideo('Uma pessoa correndo',async(url,opts)=>{requests.push({url,opts});return requests.length===1?Response.json({event_id:'job12345678'}):new Response('event: complete\ndata: '+JSON.stringify([{video:{url:video}}])+'\n\n');},undefined,{token,onStage:s=>stages.push(s)});
+ assert.equal(result,video);assert.deepEqual(stages,['submit','queue','render']);
+ for(const r of requests){assert.equal(new URL(r.url).hostname,'lightricks-ltx-video-distilled.hf.space');assert.equal(r.opts.headers.Authorization,'Bearer '+token);assert.equal(r.opts.redirect,'error');}
+ assert.deepEqual(hfAuthorization('not-a-token'),{});
+ await assert.rejects(freeVideo('test prompt',async()=>{throw new DOMException('Timed out','TimeoutError')}),/FREE_VIDEO_TIMEOUT_SUBMIT/);
+ let n=0;await assert.rejects(freeVideo('test prompt',async()=>{if(++n===1)return Response.json({event_id:'job12345678'});throw new DOMException('Timed out','TimeoutError')}),/FREE_VIDEO_TIMEOUT_QUEUE/);
+ const result2=await serveFreeVideo('https://evil.test/file=/tmp/out.mp4','',()=>assert.fail('untrusted host'),token);assert.equal(result2.status,404);
+});
+test('configured HF token is advertised only to premium account',async()=>{
+ const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';e.LIA_HF_FREE_VIDEO_TOKEN='hf_TestTokenForUnitTestsOnly123';
+ const x=await(await req(e,'/api/workspace/video/status','GET',undefined,a)).json();assert.equal(x.authenticated,true);assert.ok(!JSON.stringify(x).includes(e.LIA_HF_FREE_VIDEO_TOKEN));
+ const b=await req(e,'/api/access/register','POST',{name:'Outra pessoa',email:'video-token-other@example.test',password:crypto.randomUUID()});const cookie=b.headers.get('set-cookie').split(';')[0];
+ assert.equal((await(await req(e,'/api/workspace/video/status','GET',undefined,cookie)).json()).authenticated,false);
+});
