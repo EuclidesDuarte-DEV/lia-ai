@@ -182,3 +182,19 @@ test('premium account can chat and create documents even when both normal AI quo
  assert.equal((await send('')).status,403);
  assert.equal((await req(e,'/api/neural/sync','POST',{},premium)).status,403);
 });
+
+test('image references require opt-in, avoid private prompts and preserve original description',async()=>{
+ const {referenceQuery,imageReferences,groundedPrompt}=await import('../src/image-references.mjs');
+ let calls=[];const mock=async u=>{calls.push(u.href);return Response.json(u.hostname==='api.openverse.org'?{results:[{title:'Capybara near water',foreign_landing_url:'https://example.org/photo',license:'cc0'}]}:{query:{pages:[{title:'File:Capybara.jpg',imageinfo:[{extmetadata:{LicenseShortName:{value:'CC BY'}}}]}]}});};
+ assert.equal(referenceQuery('Crie uma foto da minha casa'), '');assert.equal(referenceQuery('Crie uma imagem com meu CPF 123456789'), '');
+ assert.equal((await imageReferences('Crie uma imagem de capivara',false,mock)).status,'disabled');assert.equal(calls.length,0);
+ const r=await imageReferences('Crie uma imagem de capivara',true,mock);assert.equal(r.status,'found');assert.equal(r.sources.length,2);assert.equal(calls.length,2);assert.match(groundedPrompt('capivara',r.hints),/capivara/);
+ assert.equal((await imageReferences('capivara',true,mock)).status,'skipped_private_or_empty');
+ assert.equal((await imageReferences('uma imagem de capivara',true,async()=>{throw Error('offline')})).status,'unavailable');
+});
+test('real video remains disabled without explicit operator configuration',async()=>{
+ const {e,calls}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const r=await req(e,'/api/workspace/video/generative','POST',{prompt:'Uma rua arborizada',confirm_paid:true},a);
+ assert.equal(r.status,403);assert.equal(calls.length,0);
+ assert.equal(route('um vídeo de uma rua').action,'video');
+});

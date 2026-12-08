@@ -22,3 +22,6 @@
 
 ## Critérios de aceite
 Cada capacidade deve declarar indisponibilidade, configuração, testes simulados ou execução real separadamente. Deploy verde não prova inferência real, voz audível, criação de arquivos válidos ou uso da cota gratuita. Testar conta pública, conta distinta, acesso não autorizado, cotas, cancelamento e erros do provedor. Não publicar dados privados do Neural ou tokens no GitHub.
+
+## Media 14
+Busca opcional em Openverse e Wikimedia Commons: títulos/metadados públicos enriquecem a descrição FLUX; não é cópia visual nem garantia de identidade. Sem histórico/anexos enviados. Clipe WebM local de 5 s com zoom de uma imagem gerada, não vídeo generativo. Adaptador FLUX 3 Video preparado, desabilitado por padrão e sujeito a autorização de custos e cota separada; nenhuma cobrança ativada.

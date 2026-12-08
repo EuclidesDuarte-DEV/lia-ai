@@ -6,7 +6,7 @@ test('floating LIA requests native window before audio and leaves original avata
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  const pip=readFileSync(new URL('../public/static/js/lia-floating.mjs',import.meta.url),'utf8');
- assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=floating13/);
+ assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=media14/);
  assert.match(js,/if\(!state\.voiceWanted\)void floatingLia\?\.autoOpen\(\); void unlockAudio\(\); toggleMicrophone\(\)/);
  assert.match(js,/dom\.composer\.addEventListener\('submit', e => \{ e\.preventDefault\(\); if\(dom\.input\.value\.trim\(\) && pendingUploads===0\)void floatingLia\?\.autoOpen\(dom\.input\.value\)/);
  assert.match(js,/onClose:\(\)=>\{disableMicrophone\(\);abortCurrent\(\);\}/);

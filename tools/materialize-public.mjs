@@ -36,6 +36,8 @@ execFileSync(process.execPath,['tools/learning-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/provider-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/image-routing-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/floating-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['tools/media-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--check','public/static/js/lia-video-clip.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-floating.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-image-intent.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-learning-panel.mjs'],{stdio:'inherit'});

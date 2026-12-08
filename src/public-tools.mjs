@@ -1,3 +1,5 @@
+import {imageReferences,groundedPrompt} from './image-references.mjs';
+import {videoEnabled,generatePaidVideo,VIDEO_MODEL} from './video-tools.mjs';
 // Cloud-hosted public tools. Every generated asset and uploaded image is account scoped.
 // No forwarding to the single-user private motor, no external paid gateway.
 const MODEL='@cf/black-forest-labs/flux-1-schnell';
@@ -21,7 +23,7 @@ async function quota(e,kind,personal,global){
  return await hit('public:'+kind+':'+day+':'+e.account.id,personal)&&await hit('public:'+kind+':'+day,global);
 }
 async function readJson(r){const raw=await r.text();if(raw.length>12000)throw Error('BODY_LIMIT');return JSON.parse(raw||'{}');}
-export function cloudCapabilities(e){const on=ready(e);return {images:{ready:on,model:MODEL,provider:'Workers AI',daily_per_account:unlimitedImages(e)?null:1,daily_global:unlimitedImages(e)?null:2,unlimited_internal:unlimitedImages(e),provider_quota_applies:true},vision:{ready:on,model:VISION},documentsInput:{ready:on&&typeof e.AI?.toMarkdown==='function'},research:{ready:on,provider:'Wikipédia PT',scope:'pesquisa enciclopédica, não busca geral da web'}};}
+export function cloudCapabilities(e){const on=ready(e);return {images:{ready:on,model:MODEL,provider:'Workers AI',daily_per_account:unlimitedImages(e)?null:1,daily_global:unlimitedImages(e)?null:2,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,references:{available:on,providers:['Openverse','Wikimedia Commons'],mode:'opt-in textual metadata'}},videos:{ready:on,animation:true,generative:videoEnabled(e)&&unlimitedImages(e),model:VIDEO_MODEL},vision:{ready:on,model:VISION},documentsInput:{ready:on&&typeof e.AI?.toMarkdown==='function'},research:{ready:on,provider:'Wikipédia PT',scope:'pesquisa enciclopédica, não busca geral da web'}};}
 export async function publicUpload(e,f,name){
  if(!ready(e))return err(503,'Ferramentas de nuvem ainda indisponíveis.');
  const key=id();let kind='document',content='';
@@ -44,18 +46,27 @@ export async function publicUpload(e,f,name){
 }
 export async function publicTools(r,e,p,m){
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; 1 imagem por conta/dia, 2 para contas comuns.'):'Gerador ainda indisponível.'});
+ if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:videoEnabled(e)&&unlimitedImages(e),hint:'Clipe local de imagem animada; vídeo generativo real exige autorização de cobrança.'});
+ if(p==='/api/workspace/video/generative'&&m==='POST'){
+  if(!videoEnabled(e)||!unlimitedImages(e))return err(403,'Vídeo generativo pago não autorizado.');
+  const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
+  if(d.confirm_paid!==true||prompt.length<8||prompt.length>1500)return err(422,'Confirme o custo e descreva o vídeo.');
+  if(!await quota(e,'paid-video',1,1))return err(429,'Limite de segurança do vídeo pago atingido.');
+  try{return json({status:'done',url:await generatePaidVideo(e,prompt),provider:VIDEO_MODEL,expires:'URL temporária; baixe logo após gerar.'});}catch{return err(502,'Motor generativo não concluiu o vídeo. Consulte a cobrança antes de repetir.');}
+ }
  if(p==='/api/workspace/vision/status'&&m==='GET')return json({ready:ready(e),model:VISION,hint:'Análise visual em nuvem de PNG e JPEG.'});
  if(p==='/api/workspace/image'&&m==='POST'){
   if(!ready(e))return err(503,'Gerador de imagens em nuvem indisponível.');
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(prompt.length<8||prompt.length>1800)return err(422,'Descreva a imagem entre 8 e 1800 caracteres.');
   if(!unlimitedImages(e)&&!await quota(e,'image',1,2))return err(429,'Limite diário de imagens atingido. Tente após a renovação da cota.');
-  let result;try{result=await e.AI.run(MODEL,{prompt,steps:4});}catch(error){const code=Number(error?.status||error?.statusCode||0);if(code===429||/quota|rate limit|neurons|daily limit/i.test(String(error?.message||'')))return err(429,'O provedor Workers AI atingiu a cota ou capacidade disponível. Este limite é externo à LIA.');return err(503,'O gerador Workers AI está indisponível. Tente novamente.');}
+  const references=await imageReferences(prompt,d.research_references===true);
+  let result;try{result=await e.AI.run(MODEL,{prompt:groundedPrompt(prompt,references.hints),steps:4});}catch(error){const code=Number(error?.status||error?.statusCode||0);if(code===429||/quota|rate limit|neurons|daily limit/i.test(String(error?.message||'')))return err(429,'O provedor Workers AI atingiu a cota ou capacidade disponível. Este limite é externo à LIA.');return err(503,'O gerador Workers AI está indisponível. Tente novamente.');}
   let type;try{type=imageType(decode(result?.image));}catch{return err(502,'O modelo retornou imagem inválida ou grande demais.');}
   if(!type)return err(502,'O modelo não retornou imagem válida.');
   const key=id(),format=type==='jpeg'?'jpg':'png';
   await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Imagem criada pela LIA',format,result.image,now()).run();
-  return json({job_id:key,status:'done',image_url:mediaUrl(key),filename:'LIA_'+key.slice(0,8)+'.'+format,provider:'Workers AI'});
+  return json({job_id:key,status:'done',image_url:mediaUrl(key),filename:'LIA_'+key.slice(0,8)+'.'+format,provider:'Workers AI',references:{status:references.status,sources:references.sources}});
  }
  const im=p.match(/^\/api\/workspace\/image\/([a-f0-9]{32})(\/file)?$/);
  if(im&&m==='GET'){
