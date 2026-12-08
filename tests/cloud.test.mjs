@@ -189,7 +189,7 @@ test('image references require opt-in, avoid private prompts and preserve origin
  assert.equal(referenceQuery('Crie uma foto da minha casa'), '');assert.equal(referenceQuery('Crie uma imagem com meu CPF 123456789'), '');
  assert.equal((await imageReferences('Crie uma imagem de capivara',false,mock)).status,'disabled');assert.equal(calls.length,0);
  const r=await imageReferences('Crie uma imagem de capivara',true,mock);assert.equal(r.status,'found');assert.equal(r.sources.length,2);assert.equal(calls.length,2);assert.match(groundedPrompt('capivara',r.hints),/capivara/);
- assert.equal((await imageReferences('capivara',true,mock)).status,'skipped_private_or_empty');
+ assert.equal((await imageReferences('gato',true,mock)).status,'skipped_private_or_empty');
  assert.equal((await imageReferences('uma imagem de capivara',true,async()=>{throw Error('offline')})).status,'unavailable');
 });
 test('real video remains disabled without explicit operator configuration',async()=>{
