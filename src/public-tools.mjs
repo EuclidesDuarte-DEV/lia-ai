@@ -52,12 +52,17 @@ export async function publicTools(r,e,p,m){
   if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'Motor gratuito desativado.');
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(d.confirm_external!==true||prompt.length<8||prompt.length>1500)return err(422,'Autorize o envio da descrição e descreva o vídeo.');
-  if(!await quota(e,'free-video',1,2))return err(429,'Cota de segurança da GPU compartilhada atingida. Tente outro dia.');
+  if(!await quota(e,'free-video-v17',3,4))return err(429,'Cota de segurança da GPU compartilhada atingida. Tente outro dia.');
   try{
    const url=await freeVideo(prompt,fetch,r.signal),key=id();
    await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();
    return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,duration_seconds:3,temporary:true});
-  }catch(error){if(error?.message==='FREE_VIDEO_QUOTA')return err(429,'A GPU gratuita do Hugging Face atingiu a cota. Nenhuma cobrança foi ativada.');return err(503,'O motor gratuito não concluiu o vídeo (fila, indisponibilidade ou tempo limite). Nenhuma imagem estática foi criada como substituto.');}
+  }catch(error){
+   const code=error?.name==='TimeoutError'?'FREE_VIDEO_TIMEOUT':error?.message;
+   const errors={FREE_VIDEO_QUOTA:[429,'A cota externa da GPU gratuita foi atingida. Aguarde a renovação do provedor.'],FREE_VIDEO_AUTH:[503,'O Hugging Face exige autenticação para esta GPU. Uma conta gratuita autorizada é necessária.'],FREE_VIDEO_INPUT:[502,'O motor recusou os parâmetros de geração.'],FREE_VIDEO_ENDPOINT:[503,'A API pública de vídeo não está disponível neste endereço.'],FREE_VIDEO_OFFLINE:[503,'A GPU externa está offline ou com fila cheia.'],FREE_VIDEO_TIMEOUT:[504,'O motor excedeu o tempo de geração.'],FREE_VIDEO_RESULT:[502,'O motor retornou um resultado de vídeo inválido.'],FREE_VIDEO_FAILED:[502,'O motor externo interrompeu a geração sem informar a causa.']};
+   const [status,detail]=errors[code]||[503,'Falha de comunicação com o servidor de vídeo.'];
+   return json({ok:false,detail,code:errors[code]?code:'FREE_VIDEO_NETWORK'},status);
+  }
  }
  const freeFile=p.match(/^\/api\/workspace\/video\/free\/([a-f0-9]{32})$/);
  if(freeFile&&m==='GET'){
