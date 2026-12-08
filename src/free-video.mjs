@@ -23,7 +23,7 @@ export async function freeVideo(prompt,fetcher=fetch,signal){
  const result=await fetcher(API+'/'+event,{headers:{Accept:'text/event-stream'},redirect:'error',signal:requestSignal});
  if(result.status===429)throw Error('FREE_VIDEO_QUOTA');if(!result.ok||!result.body)throw Error('FREE_VIDEO_OFFLINE');
  const reader=result.body.getReader(),decoder=new TextDecoder();let raw='';
- try{while(true){const item=await reader.read();if(item.done)break;raw+=decoder.decode(item.value,{stream:true});if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');const url=parseVideoSSE(raw);if(url)return url;}raw+=decoder.decode();const url=parseVideoSSE(raw);if(url)return url;throw Error('FREE_VIDEO_FAILED');}
+ try{while(true){const item=await reader.read();if(item.done)break;raw+=decoder.decode(item.value,{stream:true});if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');const boundary=raw.lastIndexOf('\n\n'),crlf=raw.lastIndexOf('\r\n\r\n');const end=Math.max(boundary>=0?boundary+2:0,crlf>=0?crlf+4:0);if(end){const url=parseVideoSSE(raw.slice(0,end));if(url)return url;raw=raw.slice(end);}}raw+=decoder.decode();const url=parseVideoSSE(raw);if(url)return url;throw Error('FREE_VIDEO_FAILED');}
  finally{void reader.cancel().catch(()=>{});}
 }
 export async function serveFreeVideo(url,range,fetcher=fetch){

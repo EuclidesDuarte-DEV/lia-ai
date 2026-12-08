@@ -229,3 +229,11 @@ test('free video route requires consent and private media cannot be retrieved by
  assert.equal((await req(e,'/api/workspace/video/free/'+key,'GET',undefined,cookie)).status,404);
  assert.equal((await req(e,'/api/workspace/video/free/'+key,'GET',undefined,a)).status,404);
 });
+
+test('free video SSE tolerates a result split across network chunks',async()=>{
+ const {freeVideo}=await import('../src/free-video.mjs');
+ const url='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abc/output.mp4';
+ const chunks=['event: complete\ndata: [{"video":{"url":"',url,'"}},42]\n\n'];
+ const body=new ReadableStream({start(c){for(const part of chunks)c.enqueue(new TextEncoder().encode(part));c.close();}});
+ let n=0;assert.equal(await freeVideo('Uma pessoa correndo',async()=>++n===1?Response.json({event_id:'job12345678'}):new Response(body)),url);
+});
