@@ -41,4 +41,4 @@ jobs:
         run: npx --no-install wrangler deploy --config wrangler.toml
       - name: Verify public production release
         run: |
-          curl --fail --silent --show-error --retry 3 --max-time 20 'https://lia-ai.educamaisdigital.workers.dev/api/health' | node --input-type=module -e 'let s="";for await(const c of process.stdin)s+=c;const d=JSON.parse(s);if(d.version!=="2.0-cloud-floating10"||d.preview===true||d.database!==true||d.registration_open!==true)throw Error("Production release not verified");console.log("Production health verified:",d.version);'
+          curl --fail --silent --show-error --retry 3 --max-time 20 'https://lia-ai.educamaisdigital.workers.dev/api/health' | node --input-type=module -e 'let s="";for await(const c of process.stdin)s+=c;const d=JSON.parse(s);if(d.version!=="2.0-cloud-floating11"||d.preview===true||d.database!==true||d.registration_open!==true)throw Error("Production release not verified");console.log("Production health verified:",d.version);'
