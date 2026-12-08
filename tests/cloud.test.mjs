@@ -215,7 +215,7 @@ test('free temporal video API uses fixed provider, validates result URLs and pre
  const video='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abcd/output_12345.mp4';
  let calls=[];const mock=async(url,opts)=>{calls.push({url,opts});return calls.length===1?Response.json({event_id:'job12345678'}):new Response('event: heartbeat\ndata: null\n\nevent: complete\ndata: '+JSON.stringify([{video:{url:video}},42])+'\n\n');};
  assert.equal(await freeVideo('Um homem correndo no parque',mock),video);
- const data=JSON.parse(calls[0].opts.body).data;assert.equal(data[2],null);assert.equal(data[3],null);assert.equal(data[4],320);assert.equal(data[5],448);assert.equal(data[6],'text-to-video');assert.equal(data[7],3);assert.equal(calls.length,2);
+ const data=JSON.parse(calls[0].opts.body).data;assert.equal(data[2],null);assert.equal(data[3],null);assert.equal(data[4],320);assert.equal(data[5],448);assert.equal(data[6],'text-to-video');assert.equal(data[7],6);assert.equal(calls.length,2);
  assert.equal(validVideoUrl('https://evil.test/file=/x.mp4'),null);assert.equal(validVideoUrl('/gradio_api/file=/tmp/x.png'),null);
  const file=await serveFreeVideo(video,'bytes=0-10',async(url,opts)=>{assert.equal(opts.headers.Range,'bytes=0-10');return new Response('mp4',{status:206,headers:{'content-type':'video/mp4','content-range':'bytes 0-2/3'}});});assert.equal(file.status,206);assert.equal(file.headers.get('content-type'),'video/mp4');
  await assert.rejects(freeVideo('Um teste',async()=>new Response('',{status:429})),/FREE_VIDEO_QUOTA/);
@@ -275,4 +275,34 @@ test('video transport works in Workers without fetch redirect:error and refuses 
  await assert.rejects(freeVideo('test prompt',redirect,undefined,{token}),/FREE_VIDEO_REDIRECT/);assert.equal(redirects,1);
  await assert.rejects(serveFreeVideo(video,'',redirect,token),/FREE_VIDEO_REDIRECT/);assert.equal(redirects,2);
  await assert.rejects(freeVideo('test prompt',async()=>{throw new TypeError('fetch failed')}),/FREE_VIDEO_NETWORK_SUBMIT/);
+});
+
+test('video durations respect provider range and natural-language longer requests',async()=>{
+ const {videoDurationRequest,validVideoDuration}=await import('../public/static/js/lia-video-duration.mjs');
+ assert.equal(videoDurationRequest('vídeo longo de uma pessoa correndo').seconds,8.5);
+ assert.equal(videoDurationRequest('vídeo de 5 segundos').seconds,5);
+ assert.equal(videoDurationRequest('vídeo de 8,5 segundos').seconds,8.5);
+ assert.equal(videoDurationRequest('vídeo de 1 minuto').limited,true);
+ assert.equal(videoDurationRequest('vídeo de 1 minuto').seconds,8.5);
+ assert.equal(validVideoDuration(8.6),false);assert.equal(validVideoDuration('6'),false);assert.equal(validVideoDuration(8.5),true);
+ const {freeVideo}=await import('../src/free-video.mjs');let count=0;
+ const url='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abc/output.mp4';
+ const mock=async(u,o)=>{if(++count===1){assert.equal(JSON.parse(o.body).data[7],8.5);return Response.json({event_id:'job12345678'});}return new Response('event: complete\ndata: '+JSON.stringify([{video:{url}}])+'\n\n');};
+ assert.equal(await freeVideo('Pessoa correndo',mock,undefined,{duration:8.5}),url);
+ await assert.rejects(freeVideo('Pessoa correndo',()=>assert.fail('invalid duration reached provider'),undefined,{duration:10}),/FREE_VIDEO_DURATION/);
+});
+test('authenticated Premium video skips only internal counters; other accounts retain quotas and provider limits',async()=>{
+ const {e,sql}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';e.LIA_HF_FREE_VIDEO_TOKEN='hf_TestTokenForUnitTestsOnly123';
+ const day=Math.floor(Date.now()/86400000);
+ for(const k of ['public:free-video-v17:'+day,'public:free-video-v17:'+day+':legacy-owner'])sql.prepare('INSERT INTO lia2_limits(key,hits) VALUES(?,?)').run(k,100);
+ const status=await(await req(e,'/api/workspace/video/status','GET',undefined,a)).json();
+ assert.equal(status.unlimited_internal,true);assert.equal(status.provider_quota_applies,true);assert.equal(status.max_duration_seconds,8.5);
+ assert.equal((await req(e,'/api/workspace/video/free','POST',{prompt:'Uma pessoa correndo',confirm_external:true,duration_seconds:12},a)).status,422);
+ const original=globalThis.fetch;let called=0;
+ try{globalThis.fetch=async(u,o)=>{called++;assert.equal(o.headers.Authorization,'Bearer '+e.LIA_HF_FREE_VIDEO_TOKEN);assert.equal(JSON.parse(o.body).data[7],8.5);return new Response('GPU quota exhausted',{status:429});};
+ const r=await req(e,'/api/workspace/video/free','POST',{prompt:'Uma pessoa correndo',confirm_external:true,duration_seconds:8.5},a);assert.equal(r.status,429);assert.equal((await r.json()).code,'FREE_VIDEO_QUOTA');assert.equal(called,1);
+ const b=await req(e,'/api/access/register','POST',{name:'Outra pessoa',email:'other-video20@example.test',password:crypto.randomUUID()});const cookie=b.headers.get('set-cookie').split(';')[0];
+ const other=await(await req(e,'/api/workspace/video/status','GET',undefined,cookie)).json();assert.equal(other.unlimited_internal,false);
+ const blocked=await req(e,'/api/workspace/video/free','POST',{prompt:'Pessoa correndo no parque',confirm_external:true,duration_seconds:6},cookie);assert.equal(blocked.status,429);assert.equal((await blocked.json()).code,'FREE_VIDEO_INTERNAL_QUOTA');assert.equal(called,1);
+ }finally{globalThis.fetch=original;}
 });

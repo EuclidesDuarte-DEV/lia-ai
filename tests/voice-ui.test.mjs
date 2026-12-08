@@ -6,7 +6,7 @@ test('floating LIA requests native window before audio and leaves original avata
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  const pip=readFileSync(new URL('../public/static/js/lia-floating.mjs',import.meta.url),'utf8');
- assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=video19/);
+ assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=video20/);
  assert.match(js,/if\(!state\.voiceWanted\)void floatingLia\?\.autoOpen\(\); void unlockAudio\(\); toggleMicrophone\(\)/);
  assert.match(js,/dom\.composer\.addEventListener\('submit', e => \{ e\.preventDefault\(\); if\(dom\.input\.value\.trim\(\) && pendingUploads===0\)void floatingLia\?\.autoOpen\(dom\.input\.value\)/);
  assert.match(js,/onClose:\(\)=>\{disableMicrophone\(\);abortCurrent\(\);\}/);
@@ -48,4 +48,9 @@ test('video requests use actual video endpoint rather than automatic still-image
  assert.match(js,/confirm_external:true/);assert.match(js,/a\.download='LIA_video.mp4'/);assert.doesNotMatch(js,/Experimentar Wan 2\.2/);
  assert.match(js,/data\.kind!=='generative_video'/);
  assert.doesNotMatch(js,/await createLocalClip\(message,result\)/);
+});
+
+test('video UI exposes a duration selector and real metadata duration',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(js,/videoDurationRequest\(prompt\)/);assert.match(js,/duration_seconds:duration/);assert.match(js,/field\.max='8\.5'/);assert.match(js,/loadedmetadata/);
 });
