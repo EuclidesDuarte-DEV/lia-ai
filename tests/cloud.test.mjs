@@ -58,7 +58,7 @@ test('account scoped history, attachments and document downloads',async()=>{
 });
 
 test('cloud image generation available to normal accounts; private output and daily quota',async()=>{
- const {e}=fixture();e.LIA_PUBLIC_TOOLS='true';e.AI.run=async(model,args)=>{assert.equal(model,'@cf/black-forest-labs/flux-1-schnell');assert.equal(args.steps,4);return {image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))};};
+ const {e}=fixture();e.LIA_PUBLIC_TOOLS='true';e.AI.run=async(model,args)=>{assert.equal(model,'@cf/black-forest-labs/flux-1-schnell');assert.equal(args.steps,8);return {image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))};};
  const pass=crypto.randomUUID();const signup=async email=>{const r=await req(e,'/api/access/register','POST',{name:'Test person',email,password:pass});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
  const a=await signup('a@example.test'),b=await signup('b@example.test');
  assert.equal((await req(e,'/api/workspace/image','POST',{prompt:'Uma flor amarela'})).status,403);
@@ -305,4 +305,23 @@ test('authenticated Premium video skips only internal counters; other accounts r
  const other=await(await req(e,'/api/workspace/video/status','GET',undefined,cookie)).json();assert.equal(other.unlimited_internal,false);
  const blocked=await req(e,'/api/workspace/video/free','POST',{prompt:'Pessoa correndo no parque',confirm_external:true,duration_seconds:6},cookie);assert.equal(blocked.status,429);assert.equal((await blocked.json()).code,'FREE_VIDEO_INTERNAL_QUOTA');assert.equal(called,1);
  }finally{globalThis.fetch=original;}
+});
+
+test('studio media quality preserves style and improves requested action',async()=>{
+ const {visualPrompt,videoProfile}=await import('../src/media-quality.mjs');
+ assert.match(visualPrompt('Uma mulher rindo bastante','video'),/visibly laughs/);
+ assert.match(visualPrompt('Um homem correndo','video'),/running gait/);
+ assert.match(visualPrompt('Um gato em aquarela','image'),/exact requested visual style/);
+ assert.equal(visualPrompt('x'.repeat(2048),'image').length,2048);
+ assert.deepEqual(videoProfile('quality','portrait'),{height:704,width:512,texture:true,quality:'quality'});
+ const {freeVideo}=await import('../src/free-video.mjs');let n=0;
+ const url='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abc/output.mp4';
+ const result=await freeVideo('Uma mulher rindo',async(u,o)=>{if(++n===1){const d=JSON.parse(o.body).data;assert.equal(d[4],512);assert.equal(d[5],704);assert.equal(d[12],true);assert.match(d[0],/visibly laughs/);return Response.json({event_id:'job12345678'});}return new Response('event: complete\ndata: '+JSON.stringify([{video:{url}}])+'\n\n');},undefined,{quality:'quality'});
+ assert.equal(result,url);
+});
+test('studio documents have styled headings, pagination and spreadsheet filters',()=>{
+ const d=new TextDecoder().decode(docx('Título\n## Seção\nTexto & <teste>'));
+ assert.match(d,/w:keepNext/);assert.match(d,/w:footerReference/);assert.match(d,/Texto &amp; &lt;teste&gt;/);
+ const p=new TextDecoder().decode(pdf('Título\n## Seção\nTexto'));assert.match(p,/Helvetica-Bold/);assert.match(p,/\/Count 1/);assert.match(p,/1 \/ 1/);
+ const x=new TextDecoder().decode(xlsx({title:'Teste',rows:[['Item','Valor'],['A',12],['B',34]]}));assert.match(x,/autoFilter ref="A1:B3"/);assert.match(x,/s="2"/);
 });

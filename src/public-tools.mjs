@@ -1,3 +1,4 @@
+import {visualPrompt,videoProfile} from './media-quality.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 import {freeVideo,serveFreeVideo,FREE_VIDEO_MODEL,hfAuthorization} from './free-video.mjs';
 import {imageReferences,groundedPrompt} from './image-references.mjs';
@@ -50,20 +51,21 @@ export async function publicUpload(e,f,name){
 }
 export async function publicTools(r,e,p,m){
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; 1 imagem por conta/dia, 2 para contas comuns.'):'Gerador ainda indisponível.'});
- if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,unlimited_internal:!!videoToken(e),provider_quota_applies:true,hint:'LTX-Video por GPU pública compartilhada; cota e disponibilidade externas. Sem fallback pago.'});
+ if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality'],unlimited_internal:!!videoToken(e),provider_quota_applies:true,hint:'LTX-Video por GPU pública compartilhada; cota e disponibilidade externas. Sem fallback pago.'});
  if(p==='/api/workspace/video/free'&&m==='POST'){
   if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'Motor gratuito desativado.');
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(d.confirm_external!==true||prompt.length<8||prompt.length>1500)return err(422,'Autorize o envio da descrição e descreva o vídeo.');
   const duration=d.duration_seconds===undefined?DEFAULT_VIDEO_SECONDS:d.duration_seconds;
+  const quality=d.quality==='fast'?'fast':'quality',aspect=['landscape','portrait','square'].includes(d.aspect)?d.aspect:'landscape';
   if(!validVideoDuration(duration))return err(422,'A duração deve estar entre 0,3 e 8,5 segundos, em décimos de segundo.');
   // Only the authorized Premium account with its own configured HF token skips LIA daily counters.
   // Hugging Face still enforces its own quota; do not switch tokens or retry quota failures.
   if(!videoToken(e)&&!await quota(e,'free-video-v17',3,4))return json({ok:false,detail:'Limite diário interno da LIA atingido para esta conta.',code:'FREE_VIDEO_INTERNAL_QUOTA'},429);
   try{
-   const url=await freeVideo(prompt,fetch,r.signal,{token:videoToken(e),duration}),key=id();
+   const url=await freeVideo(prompt,fetch,r.signal,{token:videoToken(e),duration,quality,aspect}),key=id();
    try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
-   return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,duration_seconds:duration,temporary:true});
+   return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,duration_seconds:duration,quality,...videoProfile(quality,aspect),temporary:true});
   }catch(error){
    const code=error?.name==='TimeoutError'?'FREE_VIDEO_TIMEOUT':error?.message;
    const errors={FREE_VIDEO_QUOTA:[429,'A cota externa da GPU gratuita foi atingida. Aguarde a renovação do provedor.'],FREE_VIDEO_AUTH:[503,'O Hugging Face exige autenticação para esta GPU. Uma conta gratuita autorizada é necessária.'],FREE_VIDEO_INPUT:[502,'O motor recusou os parâmetros de geração.'],FREE_VIDEO_ENDPOINT:[503,'A API pública de vídeo não está disponível neste endereço.'],FREE_VIDEO_OFFLINE:[503,'A GPU externa está offline ou com fila cheia.'],FREE_VIDEO_TIMEOUT:[504,'O motor excedeu o tempo de geração.'],FREE_VIDEO_TIMEOUT_SUBMIT:[504,'O servidor Hugging Face não aceitou a solicitação a tempo.'],FREE_VIDEO_TIMEOUT_QUEUE:[504,'O servidor não abriu a fila de geração a tempo.'],FREE_VIDEO_TIMEOUT_RENDER:[504,'O motor não concluiu a geração a tempo.'],FREE_VIDEO_RESULT:[502,'O motor retornou um resultado de vídeo inválido.'],FREE_VIDEO_FAILED:[502,'O motor externo interrompeu a geração sem informar a causa.'],FREE_VIDEO_REDIRECT:[502,'O servidor retornou um redirecionamento não autorizado.'],FREE_VIDEO_NETWORK_SUBMIT:[503,'Falha na conexão ao enviar o pedido de vídeo.'],FREE_VIDEO_NETWORK_QUEUE:[503,'Falha na conexão ao abrir a fila do vídeo.'],FREE_VIDEO_NETWORK_RENDER:[503,'A conexão caiu durante a geração.'],FREE_VIDEO_STORAGE:[500,'O motor retornou um vídeo, mas não foi possível registrar o arquivo na LIA.']};
@@ -91,7 +93,7 @@ export async function publicTools(r,e,p,m){
   if(prompt.length<8||prompt.length>1800)return err(422,'Descreva a imagem entre 8 e 1800 caracteres.');
   if(!unlimitedImages(e)&&!await quota(e,'image',1,2))return err(429,'Limite diário de imagens atingido. Tente após a renovação da cota.');
   const references=await imageReferences(prompt,d.research_references===true);
-  let result;try{result=await e.AI.run(MODEL,{prompt:groundedPrompt(prompt,references.hints),steps:4});}catch(error){const code=Number(error?.status||error?.statusCode||0);if(code===429||/quota|rate limit|neurons|daily limit/i.test(String(error?.message||'')))return err(429,'O provedor Workers AI atingiu a cota ou capacidade disponível. Este limite é externo à LIA.');return err(503,'O gerador Workers AI está indisponível. Tente novamente.');}
+  let result;try{result=await e.AI.run(MODEL,{prompt:visualPrompt(groundedPrompt(prompt,references.hints),'image'),steps:d.quality==='fast'?4:8});}catch(error){const code=Number(error?.status||error?.statusCode||0);if(code===429||/quota|rate limit|neurons|daily limit/i.test(String(error?.message||'')))return err(429,'O provedor Workers AI atingiu a cota ou capacidade disponível. Este limite é externo à LIA.');return err(503,'O gerador Workers AI está indisponível. Tente novamente.');}
   let type;try{type=imageType(decode(result?.image));}catch{return err(502,'O modelo retornou imagem inválida ou grande demais.');}
   if(!type)return err(502,'O modelo não retornou imagem válida.');
   const key=id(),format=type==='jpeg'?'jpg':'png';

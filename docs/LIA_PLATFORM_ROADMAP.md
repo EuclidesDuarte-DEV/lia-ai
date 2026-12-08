@@ -40,3 +40,6 @@ Corrige incompatibilidade confirmada: Workers com compatibility_date 2026-12-07 
 
 ## Video 20
 A conta Premium autenticada com token HF próprio não consome os contadores diários internos de vídeo. Contas comuns continuam protegidas; cotas ZeroGPU oficiais permanecem e nenhum fallback pago ou rotação de credenciais ocorre. Duração selecionável de 0,3 a 8,5 s (padrão 6 s); pedidos longos sugerem 8,5 s, pedidos acima do limite exigem confirmação do ajuste. Duração efetiva lida do MP4. Fonte: https://huggingface.co/spaces/Lightricks/ltx-video-distilled/blob/main/app.py
+
+## Studio 21
+LTX quality mode 512×704 landscape, portrait/square options, multiscale texture; fast mode preserved. Original prompt retained with style-aware visual and motion instructions. FLUX 8 steps default, 4 for explicit fast. Professional PDF/Word headings, page numbers, paragraph spacing; Excel filters and alternating rows. No new paid model. Provider quotas apply. New output quality requires live visual validation.
