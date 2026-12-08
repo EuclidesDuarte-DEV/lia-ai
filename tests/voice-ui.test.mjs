@@ -6,8 +6,9 @@ test('floating LIA requests native window before audio and leaves original avata
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  const pip=readFileSync(new URL('../public/static/js/lia-floating.mjs',import.meta.url),'utf8');
- assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=floating12/);
- assert.match(js,/if\(!state\.voiceWanted\)void floatingLia\?\.open\(\); void unlockAudio\(\); toggleMicrophone\(\)/);
+ assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=floating13/);
+ assert.match(js,/if\(!state\.voiceWanted\)void floatingLia\?\.autoOpen\(\); void unlockAudio\(\); toggleMicrophone\(\)/);
+ assert.match(js,/dom\.composer\.addEventListener\('submit', e => \{ e\.preventDefault\(\); if\(dom\.input\.value\.trim\(\) && pendingUploads===0\)void floatingLia\?\.autoOpen\(dom\.input\.value\)/);
  assert.match(js,/onClose:\(\)=>\{disableMicrophone\(\);abortCurrent\(\);\}/);
  assert.match(pip,/api\.requestWindow\(/);assert.match(pip,/win\.addEventListener\('pagehide'/);
  assert.match(pip,/root\.append\(head,image,state/);assert.doesNotMatch(pip,/portrait\.before|root\.append\(head,portrait/);
@@ -25,10 +26,11 @@ test('floating native window lifecycle preserves original portrait and closes on
  try{
   const button=mk('button'),notice=mk('p'),portrait={querySelector(){return {src:'https://lia-ai.example.test/face.jpg'}}};
   const f=setupFloatingLia({button,notice,portrait,micLabel:mk('span'),stopButton:mk('button'),readout:mk('p'),stateLabel:mk('p'),onMic(){},onStop(){},onClose(){closeCount++},onSend(t){sent=t;return true}});
-  const opened=f.open();assert.equal(requests,1);assert.equal(await opened,true);assert.equal(f.isOpen(),true);assert.equal(await f.open(),true);assert.equal(requests,1);
+  assert.equal(await f.autoOpen('   '),false);assert.equal(requests,0);
+  const opened=f.autoOpen('Olá LIA');assert.equal(requests,1);assert.equal(await opened,true);assert.equal(f.isOpen(),true);assert.equal(await f.open(),true);assert.equal(requests,1);
   const root=doc.body.children[0];assert.equal(root.children[1].src,'https://lia-ai.example.test/face.jpg');assert.equal(button.attrs['aria-pressed'],'true');
   const form=root.children.at(-1);form.children[0].value='Olá';form.onsubmit({preventDefault(){}});assert.equal(sent,'Olá');
-  root.children[0].children[1].onclick();assert.equal(closeCount,1);assert.equal(f.isOpen(),false);assert.equal(button.attrs['aria-pressed'],'false');
+  root.children[0].children[1].onclick();assert.equal(closeCount,1);assert.equal(f.isOpen(),false);assert.equal(button.attrs['aria-pressed'],'false');assert.equal(await f.autoOpen('Outra mensagem'),false);assert.equal(requests,1);
  }finally{for(const k of Object.keys(prior)){if(prior[k]===undefined)delete globalThis[k];else globalThis[k]=prior[k]}}
 });
 test('unsupported browser leaves the existing conversation untouched',async()=>{

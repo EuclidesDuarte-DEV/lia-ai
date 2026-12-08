@@ -2,10 +2,13 @@
 export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false,micLabel,stopButton,onMic,onStop,onClose,onSend,readout,stateLabel}){
  if(!button||!notice||!portrait)return null;
  const api=window.documentPictureInPicture;
- let pip=null,opening=false,observer=null,closed=true,armed=false;
+ let pip=null,opening=false,observer=null,closed=true,armed=false,autoAttempted=false,dismissed=false;
+ // A user's dismissal persists for this tab, including reloads, until explicit reopening.
+ try{dismissed=window.sessionStorage?.getItem('lia-floating-dismissed')==='1';}catch{}
+ function rememberDismissal(value){dismissed=value;try{if(value)window.sessionStorage?.setItem('lia-floating-dismissed','1');else window.sessionStorage?.removeItem('lia-floating-dismissed');}catch{}}
  const tell=t=>{notice.textContent=t;};
  if(!api?.requestWindow){button.disabled=true;tell('Janela flutuante indisponível neste navegador. Use Chrome ou Edge para computador.');return null;}
- function finish(){if(closed)return;closed=true;armed=false;pip=null;observer?.disconnect();observer=null;button.textContent='Abrir LIA flutuante';button.setAttribute('aria-pressed','false');onClose();tell('Janela fechada. Escuta e áudio interrompidos.');}
+ function finish(){if(closed)return;closed=true;armed=false;rememberDismissal(true);pip=null;observer?.disconnect();observer=null;button.textContent='Abrir LIA flutuante';button.setAttribute('aria-pressed','false');onClose();tell('Janela fechada. Escuta e áudio interrompidos.');}
  function openFloating(){
   if(pip&&!pip.closed)return Promise.resolve(true);if(opening)return Promise.resolve(false);opening=true;armed=true;
   let request;
@@ -28,9 +31,14 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
    root.append(head,image,state,controls,feedback,form);d.body.append(root);sync();button.textContent='LIA flutuante aberta';button.setAttribute('aria-pressed','true');tell('Janela aberta. Troque de aba normalmente. Feche pelo X para encerrar a escuta.');return true;
   }).catch(error=>{armed=false;if(pip){try{pip.close();}catch{}finish();}tell('Não foi possível abrir a janela: '+(error?.name||'erro')+'. Clique em Abrir LIA flutuante.');return false;}).finally(()=>{opening=false;});
  }
- button.addEventListener('click',()=>{void openFloating();});
+ function autoOpen(message){
+  if(typeof message==='string'&&!message.trim())return Promise.resolve(false);
+  if(dismissed||autoAttempted||opening)return Promise.resolve(false);
+  autoAttempted=true;return openFloating();
+ }
+ button.addEventListener('click',()=>{rememberDismissal(false);void openFloating();});
  // Native media controls only. No extra capture or fake audio.
  try{navigator.mediaSession?.setActionHandler('enterpictureinpicture',()=>{if(armed&&isVoiceActive()&&!pip&&!opening)void openFloating();});}catch{}
  window.addEventListener('pagehide',()=>{if(pip){try{pip.close();}catch{}finish();}},{once:true});
- return {open:openFloating,isOpen:()=>!!pip&&!pip.closed};
+ return {open:openFloating,autoOpen,isOpen:()=>!!pip&&!pip.closed};
 }
