@@ -46,13 +46,13 @@ export async function publicUpload(e,f,name){
 }
 export async function publicTools(r,e,p,m){
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; 1 imagem por conta/dia, 2 para contas comuns.'):'Gerador ainda indisponível.'});
- if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:videoEnabled(e)&&unlimitedImages(e),hint:'Clipe local de imagem animada; vídeo generativo real exige autorização de cobrança.'});
+ if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0.15,duration_seconds:5,hint:'Vídeo real por FLUX 3 Video exige autorização. Zoom de foto é uma ferramenta separada.'});
  if(p==='/api/workspace/video/generative'&&m==='POST'){
   if(!videoEnabled(e)||!unlimitedImages(e))return err(403,'Vídeo generativo pago não autorizado.');
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(d.confirm_paid!==true||prompt.length<8||prompt.length>1500)return err(422,'Confirme o custo e descreva o vídeo.');
   if(!await quota(e,'paid-video',1,1))return err(429,'Limite de segurança do vídeo pago atingido.');
-  try{return json({status:'done',url:await generatePaidVideo(e,prompt),provider:VIDEO_MODEL,expires:'URL temporária; baixe logo após gerar.'});}catch{return err(502,'Motor generativo não concluiu o vídeo. Consulte a cobrança antes de repetir.');}
+  try{return json({status:'done',kind:'generative_video',format:'mp4',url:await generatePaidVideo(e,prompt),provider:VIDEO_MODEL,expires:'URL temporária; baixe logo após gerar.'});}catch{return err(502,'Motor generativo não concluiu o vídeo. Consulte a cobrança antes de repetir.');}
  }
  if(p==='/api/workspace/vision/status'&&m==='GET')return json({ready:ready(e),model:VISION,hint:'Análise visual em nuvem de PNG e JPEG.'});
  if(p==='/api/workspace/image'&&m==='POST'){

@@ -25,3 +25,6 @@ Cada capacidade deve declarar indisponibilidade, configuração, testes simulado
 
 ## Media 14
 Busca opcional em Openverse e Wikimedia Commons: títulos/metadados públicos enriquecem a descrição FLUX; não é cópia visual nem garantia de identidade. Sem histórico/anexos enviados. Clipe WebM local de 5 s com zoom de uma imagem gerada, não vídeo generativo. Adaptador FLUX 3 Video preparado, desabilitado por padrão e sujeito a autorização de custos e cota separada; nenhuma cobrança ativada.
+
+## Video 15
+Pedidos de vídeo seguem o fluxo temporal real FLUX 3 Video quando habilitado pelo operador e confirmado por geração; sem autorização, a interface declara indisponibilidade e oferece link para demonstração externa Wan 2.2 (sem integração automática ou garantia de cota). Clipe de foto/zoom somente por solicitação explícita. Nenhum plano ou cobrança alterado. Motor local Wan 2.2 exigirá GPU e serviço independente.

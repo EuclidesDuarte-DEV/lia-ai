@@ -198,3 +198,14 @@ test('real video remains disabled without explicit operator configuration',async
  assert.equal(r.status,403);assert.equal(calls.length,0);
  assert.equal(route('um vídeo de uma rua').action,'video');
 });
+
+test('real video calls a temporal model only after premium configuration and explicit confirmation',async()=>{
+ const {e,sql,calls}=fixture();const a=await login(e);e.LIA_PUBLIC_TOOLS='true';e.LIA_PAID_VIDEO_ENABLED='true';e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';
+ const original=e.AI.run;e.AI.run=async(model,args)=>{if(model==='black-forest-labs/flux-3-video'){calls.push({model,args});return {state:'Completed',result:{video:'https://example.test/generated.mp4'}};}return original(model,args);};
+ const prompt='Uma pessoa correndo em um parque';
+ assert.equal((await req(e,'/api/workspace/video/generative','POST',{prompt},a)).status,422);assert.equal(calls.length,0);
+ const r=await req(e,'/api/workspace/video/generative','POST',{prompt,confirm_paid:true},a);
+ assert.equal(r.status,200);const d=await r.json();assert.equal(d.kind,'generative_video');assert.equal(d.format,'mp4');assert.equal(d.url,'https://example.test/generated.mp4');
+ assert.equal(calls.length,1);assert.equal(calls[0].model,'black-forest-labs/flux-3-video');assert.equal(calls[0].args.mode,'t2v');assert.equal(calls[0].args.prompt,prompt);
+ assert.equal((await req(e,'/api/workspace/video/generative','POST',{prompt,confirm_paid:true},a)).status,429);assert.equal(calls.length,1);
+});
