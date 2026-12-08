@@ -325,3 +325,27 @@ test('studio documents have styled headings, pagination and spreadsheet filters'
  const p=new TextDecoder().decode(pdf('Título\n## Seção\nTexto'));assert.match(p,/Helvetica-Bold/);assert.match(p,/\/Count 1/);assert.match(p,/1 \/ 1/);
  const x=new TextDecoder().decode(xlsx({title:'Teste',rows:[['Item','Valor'],['A',12],['B',34]]}));assert.match(x,/autoFilter ref="A1:B3"/);assert.match(x,/s="2"/);
 });
+
+test('Neural 22 chooses reasoning for short hard questions and keeps casual chat concise',async()=>{
+ const {responsePlan,modelOptions,attachmentContext,exactCalculation}=await import('../src/brain.mjs');
+ assert.equal(responsePlan('Oi').mode,'quick');assert.equal(responsePlan('Resolva uma integral').mode,'deep');
+ assert.equal(responsePlan('continue',[],[{user:'Explique Python',assistant:'Exemplo de programação'}]).mode,'deep');
+ assert.equal(responsePlan('Leia o anexo',['f']).mode,'deep');
+ assert.equal(modelOptions('@cf/google/gemma-4-26b-a4b-it',responsePlan('Resolva uma equação'),[],true).chat_template_kwargs.enable_thinking,true);
+ assert.equal(modelOptions('@cf/google/gemma-4-26b-a4b-it',responsePlan('Oi'),[],true).chat_template_kwargs.enable_thinking,false);
+ const section=attachmentContext('a'.repeat(30000)+'\nResultado específico de calorimetria: 42 joules.\n'+'b'.repeat(35000),'calorimetria',12000);
+ assert.equal(section.truncated,true);assert.match(section.text,/42 joules/);assert.ok(section.text.length<12000);
+ assert.equal(exactCalculation('Quanto é (2+3)*4?').result,20);assert.equal(exactCalculation('calcule 2^3^2').result,512);assert.equal(exactCalculation('calcule -2^2').result,-4);
+ assert.equal(exactCalculation('calcule 1/0'),null);assert.equal(exactCalculation('calcule 2+process.exit()'),null);
+ assert.equal(route('Crie um código Python para gerar um vídeo').action,'chat');
+ assert.equal(route('Explique como criar uma imagem').action,'chat');
+});
+test('Neural 22 arithmetic is executed without inference and hard chat uses reasoning options',async()=>{
+ const {e,calls}=fixture(),a=await login(e);
+ const r=await req(e,'/api/chat','POST',{message:'Calcule (25+5)*3'},a);
+ assert.match(await r.text(),/Resultado/);assert.equal(calls.length,0);
+ const q=await req(e,'/api/chat','POST',{message:'Explique uma equação diferencial'},a);
+ assert.equal((await q.text()).trim().split('\n').map(JSON.parse).at(-1).type,'done');
+ assert.equal(calls[0].args.max_tokens,3600);assert.equal(calls[0].args.chat_template_kwargs.enable_thinking,true);
+ const status=await(await req(e,'/api/assistant/capabilities','GET',undefined,a)).json();assert.equal(status.conversation.calculator,true);assert.equal(status.conversation.recent_turns,16);
+});

@@ -43,3 +43,6 @@ A conta Premium autenticada com token HF próprio não consome os contadores di�
 
 ## Studio 21
 LTX quality mode 512×704 landscape, portrait/square options, multiscale texture; fast mode preserved. Original prompt retained with style-aware visual and motion instructions. FLUX 8 steps default, 4 for explicit fast. Professional PDF/Word headings, page numbers, paragraph spacing; Excel filters and alternating rows. No new paid model. Provider quotas apply. New output quality requires live visual validation.
+
+## Neural 22
+Gemma 4 preserved; adaptive reasoning, 200/1200/3600 token response plans, longer timeout for deep requests, 16 recent turns, query-ranked excerpts for long attachments (total up to 48k characters), deterministic bounded arithmetic with no eval. Better distinction between requests to write code/explain media and actual generation. No new provider, no paid plan activated, opt-in old memory recall unchanged, no weight training. Tests cover routing and simulated provider options, not model intelligence equivalence.

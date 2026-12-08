@@ -7,7 +7,7 @@ function providerError(e){
  const code=Number(e?.status||e?.statusCode||0),message=String(e?.message||'');
  if(code===429||/\b(?:429|quota|neurons|daily limit|rate limit|out of capacity|3040)\b/i.test(message))return {code:'AI_LIMIT',message:'Workers AI atingiu uma cota ou está sem capacidade. Tente novamente mais tarde.'};
  if(code===401||code===403||/\b(?:401|403|5035|permission|unauthorized)\b/i.test(message))return {code:'AI_ACCESS',message:'O provedor não autorizou o modelo de conversa. Verifique a configuração.'};
- if(message==='AI_TIMEOUT')return {code:'AI_TIMEOUT',message:'A IA demorou mais que 45 segundos. Tente novamente.'};
+ if(message==='AI_TIMEOUT')return {code:'AI_TIMEOUT',message:'A IA excedeu o tempo de resposta. Tente novamente.'};
  if(message==='EMPTY_MODEL')return {code:'AI_EMPTY',message:'O modelo não retornou texto. Tente reformular a pergunta.'};
  return {code:'AI_PROVIDER',message:'Não foi possível concluir a resposta do motor de IA. Tente novamente.'};
 }
@@ -18,7 +18,7 @@ function extract(value){
  if(Array.isArray(raw))return raw.map(p=>typeof p==='string'?p:p?.text||'').join('');
  return '';
 }
-export function streamChat({run,fallback,model,save,signal,started=Date.now()}){
+export function streamChat({run,fallback,model,save,signal,started=Date.now(),timeoutMs=45000}){
  const encoder=new TextEncoder();let reader,cancelled=false;
  const stream=new ReadableStream({
   async start(out){
@@ -26,7 +26,7 @@ export function streamChat({run,fallback,model,save,signal,started=Date.now()}){
    const active=()=>!cancelled&&!signal?.aborted;
    const send=x=>{if(active())out.enqueue(encoder.encode(JSON.stringify(x)+'\n'));};
    let timer;
-   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('AI_TIMEOUT')),45000);});
+   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('AI_TIMEOUT')),timeoutMs);});
    const bounded=p=>Promise.race([p,deadline]);
    const delta=t=>{if(typeof t!=='string'||!t)return;if(first===null){first=Date.now()-started;send({type:'first_token',latency_ms:first});}full+=t;send({type:'delta',text:t});};
    async function receive(response){

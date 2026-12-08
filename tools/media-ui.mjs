@@ -20,7 +20,7 @@ s=s.replace("Os recursos de nuvem estão sujeitos às cotas. Vídeo generativo e
 s=s.replace("planilha|excel|xlsx|csv|consegue|pode|sabe|pesquise|pesquisar","vídeo|video|clipe|animação|animacao|planilha|excel|xlsx|csv|consegue|pode|sabe|pesquise|pesquisar");
 writeFileSync(file,s);
 const h=new URL('../public/assistente.html',import.meta.url);let html=readFileSync(h,'utf8');
-html=html.replace('app.js?v=floating13','app.js?v=studio21').replace('V2.0 Floating 13','V2.0 Studio 21');
+html=html.replace('app.js?v=floating13','app.js?v=neural22').replace('V2.0 Floating 13','V2.0 Neural 22');
 html=html.replace('<div id="composerUploadStatus"','<label style="display:block;margin:8px 0;font-size:12px"><input id="liaReferenceSearch" type="checkbox"> Pesquisar referências públicas antes de gerar imagens (envia somente a descrição atual a Openverse e Wikimedia Commons; não inclua dados privados)</label><div id="composerUploadStatus"');
 html=html.replace('A geração é feita localmente pelo ComfyUI (porta 8188), sem créditos. O AINSFW não é o provedor deste botão.','A imagem é criada pelo Workers AI. Ative a pesquisa de referências na conversa para consultar fontes públicas.');
 html=html.replace(/Escolha o modo leve experimental \(AnimateDiff-Lightning\)[^<]+/,'Gere vídeo real de movimento com LTX-Video gratuito. Clipe de foto com zoom somente quando solicitado explicitamente.');
