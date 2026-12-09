@@ -1,5 +1,5 @@
 // Shared limits from the public LTX-Video Space; no quota circumvention.
-export const MIN_VIDEO_SECONDS=0.3,MAX_VIDEO_SECONDS=8.5,DEFAULT_VIDEO_SECONDS=6,SPORTS_VIDEO_SECONDS=5;
+export const MIN_VIDEO_SECONDS=0.3,MAX_VIDEO_SECONDS=8.5,DEFAULT_VIDEO_SECONDS=6,SPORTS_VIDEO_SECONDS=5,SHORT_TEXT_VIDEO_SECONDS=4;
 export function validVideoDuration(n){return typeof n==='number'&&Number.isFinite(n)&&n>=MIN_VIDEO_SECONDS&&n<=MAX_VIDEO_SECONDS&&Math.abs(n*10-Math.round(n*10))<1e-7;}
 export function videoDurationRequest(prompt,fallback=DEFAULT_VIDEO_SECONDS){
  const text=String(prompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

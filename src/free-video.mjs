@@ -5,9 +5,9 @@ const HOST='https://lightricks-ltx-video-distilled.hf.space';
 const MODERN_HOST='https://lightricks-ltx-2-5.hf.space';
 export const FREE_VIDEO_MODEL='LTX-Video 13B Distilled (Hugging Face ZeroGPU)';
 export const MODERN_VIDEO_MODEL='LTX-2.5 Distilled (Hugging Face ZeroGPU)';
-export function modernVideoProfile(quality,aspect){
- const short=512,long=quality==='fast'?768:832;
- const [height,width]=aspect==='portrait'?[long,short]:aspect==='square'?[576,576]:[short,long];
+export function modernVideoProfile(quality,aspect,compact=false){
+ const short=512,long=compact?(quality==='fast'?576:640):(quality==='fast'?768:832);
+ const [height,width]=aspect==='portrait'?[long,short]:aspect==='square'?(compact?[512,512]:[576,576]):[short,long];
  return {height,width,texture:true,quality};
 }
 export function validVideoUrl(value,expectedOrigin){
@@ -21,7 +21,7 @@ export function providerFailure(status,body=''){
  if(status===401||status===403||/log.?in|sign.?in|authentication|not authenticated|unauthorized/i.test(message))return 'FREE_VIDEO_AUTH';
  if([400,422].includes(status)||/validation error|invalid input|parameter/i.test(message))return 'FREE_VIDEO_INPUT';
  if(status===404)return 'FREE_VIDEO_ENDPOINT';
- if(status===503||status===502||/overloaded|capacity|sleeping|starting|queue full/i.test(message))return 'FREE_VIDEO_OFFLINE';
+ if(status===503||status===502||/overloaded|capacity|sleeping|starting|queue (?:is )?full/i.test(message))return 'FREE_VIDEO_OFFLINE';
  return 'FREE_VIDEO_FAILED';
 }
 // Workers before fetch_redirect_error do not support redirect:"error".
@@ -38,22 +38,87 @@ async function checkResponse(r){
  let body='';try{body=(await r.text()).slice(0,2000);}catch{}
  throw Error(providerFailure(r.status,body));
 }
+function videoResult(payload,host){
+ if(payload===null||Array.isArray(payload)&&(!payload.length||payload[0]===null))throw Error('FREE_VIDEO_REJECTED');
+ const url=validVideoUrl(payload?.[0]?.video?.url||payload?.[0]?.url,host);
+ if(!url)throw Error('FREE_VIDEO_RESULT');
+ return url;
+}
+
+function raiseProviderError(detail){
+ const code=providerFailure(0,detail);
+ throw Error(code==='FREE_VIDEO_FAILED'?'FREE_VIDEO_REJECTED':code);
+}
+
 export function parseVideoSSE(raw,host=HOST){
  for(const block of raw.split(/\r?\n\r?\n/)){
   const event=block.match(/^event:\s*(\S+)/m)?.[1];
   const data=block.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).replace(/^ /,'')).join('\n');
-  if(event==='error'){
-   const code=providerFailure(0,data);
-   throw Error(code==='FREE_VIDEO_FAILED'?'FREE_VIDEO_REJECTED':code);
-  }
+  if(event==='error')raiseProviderError(data);
   if(event==='complete'){
    let payload;try{payload=JSON.parse(data);}catch{throw Error('FREE_VIDEO_RESULT');}
-   if(payload===null||Array.isArray(payload)&&payload.length===0||Array.isArray(payload)&&payload[0]===null)throw Error('FREE_VIDEO_REJECTED');
-   const url=validVideoUrl(payload?.[0]?.video?.url||payload?.[0]?.url,host);if(!url)throw Error('FREE_VIDEO_RESULT');return url;
+   return videoResult(payload,host);
   }
  }
  return null;
 }
+function parseQueueEvents(raw,host,id,render){
+ for(const block of raw.split(/\r?\n\r?\n/)){
+  const data=block.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n');
+  if(!data)continue;
+  let item;try{item=JSON.parse(data);}catch{throw Error('FREE_VIDEO_RESULT');}
+  if(!item||item.event_id&&item.event_id!==id)continue;
+  if(item.msg==='queue_full')throw Error('FREE_VIDEO_OFFLINE');
+  if(item.msg==='unexpected_error')raiseProviderError(item.message||item.output?.error||'');
+  if(item.msg==='process_starts')render();
+  if(item.msg==='process_completed'){
+   if(item.success!==true||item.output?.error)raiseProviderError(item.output?.error||item.message||'');
+   return videoResult(item.output?.data,host);
+  }
+ }
+ return null;
+}
+
+async function readVideoEvents(response,parse){
+ await checkResponse(response);
+ if(!response.body)throw Error('FREE_VIDEO_OFFLINE');
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let raw='';
+ try{
+  for(;;){
+   const item=await reader.read();
+   if(item.done)break;
+   raw+=decoder.decode(item.value,{stream:true});
+   if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');
+   const lf=raw.lastIndexOf('\n\n'),crlf=raw.lastIndexOf('\r\n\r\n');
+   const end=Math.max(lf<0?0:lf+2,crlf<0?0:crlf+4);
+   if(end){
+    const url=parse(raw.slice(0,end));
+    if(url)return url;
+    raw=raw.slice(end);
+   }
+  }
+  const url=parse(raw+decoder.decode());
+  if(url)return url;
+  throw Error('FREE_VIDEO_INTERRUPTED');
+ }finally{void reader.cancel().catch(()=>{});}
+}
+
+async function queueFunction(fetcher,host,name,arity,headers,signal){
+ const response=await fixedFetch(fetcher,host,host+'/config',{headers,signal});
+ if(response.status===404){await response.body?.cancel();return null;}
+ await checkResponse(response);
+ const config=await response.json().catch(()=>null);
+ if(!Array.isArray(config?.dependencies)||!/^sse_v[23](?:\.\d+)?$/.test(config.protocol))return null;
+ const fn=config.dependencies.find(d=>d?.api_name===name&&d.queue!==false&&Array.isArray(d.inputs)&&d.inputs.length===arity);
+ return Number.isSafeInteger(fn?.id)&&fn.id>=0?fn.id:null;
+}
+function jobId(payload){
+ const value=payload?.event_id;
+ if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{8,100}$/.test(value))throw Error('FREE_VIDEO_RESULT');
+ return value;
+}
+
 export function hfAuthorization(token){return typeof token==='string'&&/^hf_[A-Za-z0-9]{12,200}$/.test(token)?{Authorization:'Bearer '+token}:{};}
 // The Space rounds to 8n+1 frames at 30 fps. Move to the next supported duration
 // when that rounding would otherwise make the result shorter than requested.
@@ -67,7 +132,13 @@ export function spaceDuration(seconds){
  return Math.min(MAX_VIDEO_SECONDS,Math.ceil(minimum/3)/10);
 }
 
-export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape',planned='',reference=null,modern=false}={}){
+function modernDuration(seconds){
+ const requested=Math.ceil(seconds*2)/2;
+ const frames=Math.max(25,Math.floor(Math.round(requested*24)/8)*8+1);
+ return frames/24>=seconds?requested:requested+0.5;
+}
+
+export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape',planned='',reference=null,modern=false,detailedQueue=false,compact=false}={}){
  if(!validVideoDuration(duration)||modern&&(reference||duration<1||duration>SPORTS_VIDEO_SECONDS))throw Error('FREE_VIDEO_DURATION');
  const host=modern?MODERN_HOST:HOST;
  let stage='submit';
@@ -75,7 +146,7 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  try{
  const deadline=AbortSignal.timeout(300000),requestSignal=signal&&typeof AbortSignal.any==='function'?AbortSignal.any([signal,deadline]):deadline;
  const headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'LIA-AI/2.0',...hfAuthorization(token)};
- const profile=modern?modernVideoProfile(quality,aspect):videoProfile(quality,aspect,!!reference);
+ const profile=modern?modernVideoProfile(quality,aspect,compact):videoProfile(quality,aspect,!!reference);
  let file=null;
  if(reference){
   mark('upload');
@@ -88,23 +159,32 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
   if(typeof path!=='string'||!/^\/tmp\/gradio\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+\.(?:png|jpg|jpeg)$/i.test(path)||path.includes('..'))throw Error('FREE_VIDEO_REFERENCE');
   file={path,orig_name:name,mime_type:reference.mime,meta:{_type:'gradio.FileData'}};
  }
- const endpoint=host+'/gradio_api/call/'+(modern?'run':file?'image_to_video':'text_to_video');
+ const apiName=modern?'run':file?'image_to_video':'text_to_video';
+ const endpoint=host+'/gradio_api/call/'+apiName;
  const actionDescription=modern?'':visualPrompt(prompt,'video',planned);
  const conditioned=file?('Use the supplied image as the opening visual reference. Keep the same depicted subject, preserving identity and appearance where visible. Continue the actual requested physical action, with independent body and object motion; fit the whole requested action inside the frame without zooming in or cutting off the head, and widen framing when needed. '+actionDescription).slice(0,2048):actionDescription.slice(0,2048);
  mark('submit');
  const data=modern
-  ? [mediaIntent(prompt,'video').soccer?sportsVideoPrompt(prompt,planned):visualPrompt(prompt,'video',planned),null,profile.height,profile.width,Math.ceil(duration*2)/2,42,'conv',false,true,false]
+  ? [mediaIntent(prompt,'video').soccer?sportsVideoPrompt(prompt,planned):visualPrompt(prompt,'video',planned),null,profile.height,profile.width,modernDuration(duration),42,'conv',false,true,false]
   : [conditioned,videoNegativePrompt(prompt)+(file?', unintended identity changes, face distortion, inconsistent appearance':''),file,null,profile.height,profile.width,file?'image-to-video':'text-to-video',spaceDuration(duration),9,42,true,3,profile.texture];
- const r=await fixedFetch(fetcher,host,endpoint,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data})});
- await checkResponse(r);
- const event=(await r.json()).event_id;if(!/^[a-zA-Z0-9_-]{8,100}$/.test(event||''))throw Error('FREE_VIDEO_RESULT');
+ const auth=hfAuthorization(token);
+ const fn=detailedQueue?await queueFunction(fetcher,host,apiName,data.length,auth,requestSignal):null;
+ if(fn!==null){
+  const session_hash=crypto.randomUUID().replaceAll('-','');
+  const request=await fixedFetch(fetcher,host,host+'/gradio_api/queue/join',{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data,fn_index:fn,session_hash})});
+  await checkResponse(request);
+  const event=jobId(await request.json());
+  mark('queue');
+  const response=await fixedFetch(fetcher,host,host+'/gradio_api/queue/data?session_hash='+session_hash,{headers:{Accept:'text/event-stream',...auth},signal:requestSignal});
+  return await readVideoEvents(response,raw=>parseQueueEvents(raw,host,event,()=>{if(stage!=='render')mark('render');}));
+ }
+ const request=await fixedFetch(fetcher,host,endpoint,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data})});
+ await checkResponse(request);
+ const event=jobId(await request.json());
  mark('queue');
- const result=await fixedFetch(fetcher,host,endpoint+'/'+event,{headers:{Accept:'text/event-stream',...hfAuthorization(token)},signal:requestSignal});
- await checkResponse(result);if(!result.body)throw Error('FREE_VIDEO_OFFLINE');
- mark('render');
- const reader=result.body.getReader(),decoder=new TextDecoder();let raw='';
- try{while(true){const item=await reader.read();if(item.done)break;raw+=decoder.decode(item.value,{stream:true});if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');const boundary=raw.lastIndexOf('\n\n'),crlf=raw.lastIndexOf('\r\n\r\n');const end=Math.max(boundary>=0?boundary+2:0,crlf>=0?crlf+4:0);if(end){const url=parseVideoSSE(raw.slice(0,end),host);if(url)return url;raw=raw.slice(end);}}raw+=decoder.decode();const url=parseVideoSSE(raw,host);if(url)return url;throw Error('FREE_VIDEO_INTERRUPTED');}
- finally{void reader.cancel().catch(()=>{});}
+ const response=await fixedFetch(fetcher,host,endpoint+'/'+event,{headers:{Accept:'text/event-stream',...auth},signal:requestSignal});
+ if(response.ok)mark('render');
+ return await readVideoEvents(response,raw=>parseVideoSSE(raw,host));
  }catch(error){if(error?.name==='TimeoutError'||/timeout/i.test(String(error?.cause?.code||'')))throw Error('FREE_VIDEO_TIMEOUT_'+stage.toUpperCase());if(error instanceof TypeError)throw Error('FREE_VIDEO_NETWORK_'+stage.toUpperCase());if(error instanceof Error)error.videoStage=stage;throw error;}
 }
 export async function generateFreeVideo(prompt,fetcher,signal,{allowAlternate=false,onStage=()=>{},...options}){
@@ -115,7 +195,7 @@ export async function generateFreeVideo(prompt,fetcher,signal,{allowAlternate=fa
  for(;;){
   try{
    const url=await freeVideo(prompt,fetcher,requestSignal,{...attempt,onStage});
-   const profile=attempt.modern?modernVideoProfile(attempt.quality,attempt.aspect):videoProfile(attempt.quality,attempt.aspect,!!attempt.reference);
+   const profile=attempt.modern?modernVideoProfile(attempt.quality,attempt.aspect,attempt.compact):videoProfile(attempt.quality,attempt.aspect,!!attempt.reference);
    return {url,provider:attempt.modern?MODERN_VIDEO_MODEL:FREE_VIDEO_MODEL,profile,retried};
   }catch(error){
    if(retried||requestSignal.aborted)throw error;

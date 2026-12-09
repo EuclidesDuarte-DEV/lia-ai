@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';import worker,{route,infer} from '../src/worker.mjs';import {rankNotes,importable,syncNeural} from '../src/neural.mjs';import {docx,pdf,xlsx,csv,parseSheet} from '../src/documents.mjs';
-const fixture=()=>{const sql=new DatabaseSync(':memory:');for(const f of ['0001_v2.sql','0002_reviewed_seed.sql'])sql.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));const DB={async batch(items){sql.exec('BEGIN');try{for(const item of items)sql.prepare(item.query).run();sql.exec('COMMIT');return [];}catch(e){sql.exec('ROLLBACK');throw e;}},prepare(q){return{query:q,bind(...a){return{first:async()=>sql.prepare(q).get(...a),all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>sql.prepare(q).run(...a)};}};}};const calls=[];const e={DB,AI:{run:async(model,args)=>{calls.push({model,args});return {response:'Relatório de energia\nEnergia elétrica e eficiência.\nConclusão: ação responsável.'};}},CLOUD_AI_ENABLED:'true',OWNER_EMAIL:'owner@example.com',OWNER_PASSWORD:crypto.randomUUID(),DAILY_AI_REQUESTS:'25',ASSETS:{fetch:r=>new Response(new URL(r.url).pathname)}};return {e,sql,calls};};
+const fixture=()=>{const sql=new DatabaseSync(':memory:');for(const f of ['0001_v2.sql','0002_reviewed_seed.sql'])sql.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));const DB={async batch(items){sql.exec('BEGIN');try{for(const item of items)sql.prepare(item.query).run();sql.exec('COMMIT');return [];}catch(e){sql.exec('ROLLBACK');throw e;}},prepare(q){return{query:q,bind(...a){return{first:async()=>sql.prepare(q).get(...a),all:async()=>({results:sql.prepare(q).all(...a)}),run:async()=>sql.prepare(q).run(...a)};}};}};const calls=[];const e={DB,AI:{run:async(model,args)=>{calls.push({model,args});return {response:'Relatório de energia\nEnergia elétrica e eficiência.\nConclusão: ação responsável.'};}},CLOUD_AI_ENABLED:'true',LIA_VIDEO_DETAILED_QUEUE:'false',OWNER_EMAIL:'owner@example.com',OWNER_PASSWORD:crypto.randomUUID(),DAILY_AI_REQUESTS:'25',ASSETS:{fetch:r=>new Response(new URL(r.url).pathname)}};return {e,sql,calls};};
 const base='https://lia-ai.example.test';function req(e,path,method='GET',data,cookie='',extra={}){return worker.fetch(new Request(base+path,{method,headers:{...(data!==undefined?{'content-type':'application/json'}:{}),...(cookie?{cookie}:{}),...extra},...(data!==undefined?{body:JSON.stringify(data)}:{})}),e);}
 async function login(e){const r=await req(e,'/api/access/login','POST',{email:e.OWNER_EMAIL,password:e.OWNER_PASSWORD});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];}
 test('separate schema and nine reviewed seed notes, migrations idempotent',()=>{const {sql}=fixture();assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia2_kb').get().n,9);sql.exec(readFileSync(new URL('../migrations/0002_reviewed_seed.sql',import.meta.url),'utf8'));assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia2_kb').get().n,9);assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name='usuarios'").get().n,0);});
@@ -582,15 +582,29 @@ test('frame preparation never retries provider quota, moderation and plan restri
 
 test('video progress communicates real milestones and saves completed clips in private recent videos',async()=>{
  const {e}=fixture(),cookie=await login(e);
- e.LIA_PUBLIC_TOOLS='true';
+ e.LIA_PUBLIC_TOOLS='true';e.LIA_VIDEO_DETAILED_QUEUE='true';
  const other=await req(e,'/api/access/register','POST',{name:'Conta comum de teste',email:'recent-video@example.test',password:crypto.randomUUID()});
  const otherCookie=other.headers.get('set-cookie').split(';')[0];
  const oldFetch=globalThis.fetch;
  try{
-  globalThis.fetch=async url=>{
-   if(url.endsWith('/text_to_video'))return Response.json({event_id:'job12345678'});
-   assert.match(url,/job12345678$/);
-   return new Response('event: complete\ndata: [{"video":{"url":"https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abc/output.mp4"}}]\n\n');
+  const host='https://lightricks-ltx-2-5.hf.space';
+  const id='job12345678',url=host+'/gradio_api/file=/tmp/gradio/abc/output.mp4';
+  let session;
+  globalThis.fetch=async(address,options)=>{
+   const u=new URL(address);
+   assert.equal(u.origin,host);
+   if(u.pathname==='/config')return Response.json({protocol:'sse_v3',dependencies:[{id:12,api_name:'run',inputs:Array(10).fill(0)}]});
+   if(u.pathname==='/gradio_api/queue/join'){
+    const submitted=JSON.parse(options.body);session=submitted.session_hash;
+    assert.equal(submitted.fn_index,12);
+    assert.deepEqual(submitted.data.slice(2,5),[512,640,4]);
+    assert.match(session,/^[a-f0-9]{32}$/);
+    return Response.json({event_id:id});
+   }
+   assert.equal(u.pathname,'/gradio_api/queue/data');
+   assert.equal(u.searchParams.get('session_hash'),session);
+   const events=[{msg:'estimation',event_id:id},{msg:'process_starts',event_id:id},{msg:'process_completed',event_id:id,success:true,output:{data:[{url}]}}];
+   return new Response(events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join(''));
   };
   const response=await worker.fetch(new Request(base+'/api/workspace/video/free',{
    method:'POST',headers:{cookie,Accept:'application/x-ndjson','Content-Type':'application/json'},
@@ -726,4 +740,39 @@ test('assistant documents bypass obsolete validators while scripts keep asset ca
  }
  const js=await req(e,'/static/js/app.js','GET',undefined,'',{'if-none-match':'"old"'});
  assert.equal(js.status,304);
+});
+
+test('the detailed queue preserves a GPU budget error and never submits a duplicate job',async()=>{
+ const {generateFreeVideo}=await import('../src/free-video.mjs');
+ const stages=[],requests=[];
+ const host='https://lightricks-ltx-video-distilled.hf.space',event='videoJob123';
+ const fetcher=async(address,options)=>{
+  const u=new URL(address);
+  assert.equal(u.origin,host);
+  requests.push(u.pathname);
+  if(u.pathname==='/config')return Response.json({protocol:'sse_v3',dependencies:[{id:4,api_name:'text_to_video',inputs:Array(13).fill(0)}]});
+  if(u.pathname.endsWith('/join'))return Response.json({event_id:event});
+  const payload={msg:'process_completed',event_id:event,success:false,output:{error:'ZeroGPU quota exceeded (60s requested vs. 12s left)'}};
+  return new Response('data: '+JSON.stringify(payload)+'\r\n\r\n');
+ };
+ await assert.rejects(generateFreeVideo('crie um video de uma pessoa correndo',fetcher,undefined,{
+  duration:5,quality:'quality',aspect:'landscape',detailedQueue:true,allowAlternate:true,onStage:s=>stages.push(s)
+ }),{message:'FREE_VIDEO_QUOTA'});
+ assert.deepEqual(requests,['/config','/gradio_api/queue/join','/gradio_api/queue/data']);
+ assert.deepEqual(stages,['submit','queue']);
+});
+
+test('a detailed queue disconnect after acceptance does not submit a second job',async()=>{
+ const {generateFreeVideo}=await import('../src/free-video.mjs');
+ let submits=0;
+ const fetcher=async(address,options)=>{
+  const u=new URL(address);
+  if(u.pathname==='/config')return Response.json({protocol:'sse_v3',dependencies:[{id:2,api_name:'run',inputs:Array(10).fill(0)}]});
+  if(options.method==='POST'){submits++;return Response.json({event_id:'videoJob123'});}
+  return new Response('data: {"msg":"close_stream"}\n\n');
+ };
+ await assert.rejects(generateFreeVideo('crie um video de uma pessoa correndo',fetcher,undefined,{
+  duration:4,quality:'quality',aspect:'landscape',modern:true,compact:true,detailedQueue:true,allowAlternate:true
+ }),{message:'FREE_VIDEO_INTERRUPTED'});
+ assert.equal(submits,1);
 });

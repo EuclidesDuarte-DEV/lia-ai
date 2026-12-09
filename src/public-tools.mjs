@@ -1,6 +1,6 @@
 import {visualPrompt,planMedia,normalizeMediaRequest,mediaIntent,referenceSceneNeeds,referenceComposition} from './media-quality.mjs';
 import {imageType,referenceDimensions,renderOpeningFrame} from './video-frame.mjs';
-import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,SPORTS_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
+import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,SPORTS_VIDEO_SECONDS,SHORT_TEXT_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 import {MAX_PROJECT_SECONDS,requiresAttachedPhoto} from '../public/static/js/lia-video-project.mjs';
 import {generateFreeVideo,serveFreeVideo,FREE_VIDEO_MODEL,MODERN_VIDEO_MODEL,hfAuthorization} from './free-video.mjs';
 import {imageReferences,groundedPrompt} from './image-references.mjs';
@@ -152,8 +152,9 @@ export async function publicTools(r,e,p,m){
    if(!photo)return err(404,'Foto de referência não encontrada nesta conta.');
    try{const match=photo.body.match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!match)throw Error();const bytes=decode(match[2]),type=imageType(bytes);if(type!==match[1]||bytes.length>1200000)throw Error();reference={bytes,mime:'image/'+type};referenceData=photo.body;}catch{return err(422,'Foto de referência inválida.');}
   }
-  const sportsText=!reference&&e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&mediaIntent(prompt,'video').soccer;
-  const duration=d.duration_seconds===undefined?(reference?DEFAULT_VIDEO_SECONDS:SPORTS_VIDEO_SECONDS):d.duration_seconds;
+  const sportsText=mediaIntent(prompt,'video').soccer;
+  const shortLimit=sportsText?SPORTS_VIDEO_SECONDS:SHORT_TEXT_VIDEO_SECONDS;
+  const duration=d.duration_seconds===undefined?(reference?DEFAULT_VIDEO_SECONDS:shortLimit):d.duration_seconds;
   const quality=['fast','quality','hd'].includes(d.quality)?d.quality:'quality',aspect=['landscape','portrait','square'].includes(d.aspect)?d.aspect:'landscape';
   if(!validVideoDuration(duration))return err(422,'A duração deve estar entre 0,3 e 8,5 segundos, em décimos de segundo.');
   if(reference&&d.reference_mode==='auto'&&referenceSceneNeeds(prompt).check){
@@ -163,17 +164,17 @@ export async function publicTools(r,e,p,m){
     referenceReason=composition.decision==='keep'?'compatible':composition.decision==='limited'?'limited':'unverified';
    }else referenceReason='unverified';
   }
-  const allowAlternate=!reference&&e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&quality!=='hd'&&duration>=1&&duration<=SPORTS_VIDEO_SECONDS;
-  const modern=sportsText&&allowAlternate;
+  const allowAlternate=!reference&&e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&quality!=='hd'&&duration>=1&&duration<=shortLimit;
+  const modern=allowAlternate;
   // Premium is independent of HF authentication; external quota and authentication still apply.
   // Hugging Face still enforces its own quota; do not switch tokens or retry quota failures.
   if(!await quota(e,'free-video-v17',3,4))return json({ok:false,detail:'Limite diário interno da LIA atingido para esta conta.',code:'FREE_VIDEO_INTERNAL_QUOTA'},429);
   const generate=async(signal,onStage=()=>{})=>{
    try{
     onStage('planning');
-    const planned=modern&&prompt.length<90?'':await planMedia(e.AI,prompt,'video',reference?referenceData:null);
+    const planned=modern&&sportsText&&prompt.length<90?'':await planMedia(e.AI,prompt,'video',reference?referenceData:null);
     signal.throwIfAborted();
-    const {url,provider,profile,retried}=await generateFreeVideo(prompt,fetch,signal,{token:videoToken(e),duration,quality,aspect,planned,reference,onStage,modern,allowAlternate}),key=id();
+    const {url,provider,profile,retried}=await generateFreeVideo(prompt,fetch,signal,{token:videoToken(e),duration,quality,aspect,planned,reference,onStage,modern,allowAlternate,compact:!sportsText,detailedQueue:e.LIA_VIDEO_DETAILED_QUEUE!=='false'}),key=id();
     onStage('saving');
     try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
     return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,duration_seconds:duration,...profile,retried,temporary:true});
