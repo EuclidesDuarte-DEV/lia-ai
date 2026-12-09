@@ -45,7 +45,7 @@ test('video requests use actual video endpoint rather than automatic still-image
  assert.match(js,/await createRequestedVideo\(message,result,imageIdAtSend,referencePermission\)/);
  assert.match(js,/fetch\('\/api\/workspace\/video\/free'/);
  assert.match(js,/if\(!status\.generative\)/);
- assert.match(js,/confirm_external:true/);assert.match(js,/a\.download='LIA_video.mp4'/);assert.doesNotMatch(js,/Experimentar Wan 2\.2/);
+ assert.match(js,/confirm_external:!useOwned/);assert.match(js,/a\.download='LIA_video.mp4'/);assert.doesNotMatch(js,/Experimentar Wan 2\.2/);
  assert.match(js,/data\.kind!=='generative_video'/);
  assert.doesNotMatch(js,/await createLocalClip\(message,result\)/);
 });

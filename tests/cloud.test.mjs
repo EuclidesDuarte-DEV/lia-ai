@@ -845,3 +845,68 @@ test('a Premium user can connect a verified personal free account for an unchang
   globalThis.fetch=original;
  }
 });
+
+test('Premium text video uses the owned GPU, recovers the job and streams private MP4 ranges',async()=>{
+ const {e}=fixture(),cookie=await login(e);
+ e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';
+ e.LIA_VIDEO_MOTOR_URL='https://lia-motor.example.test';
+ e.LIA_VIDEO_MOTOR_TOKEN=crypto.randomUUID();
+ e.LIA_FREE_VIDEO_DISABLED='true';
+ const common=await req(e,'/api/access/register','POST',{name:'Pessoa comum',email:'common@example.test',password:crypto.randomUUID()});
+ const other=common.headers.get('set-cookie').split(';')[0];
+ const originalFetch=globalThis.fetch;
+ const job=crypto.randomUUID();
+ let state='running',received=0;
+ const prompt='Crie um vídeo realista de uma pessoa correndo no parque por seis segundos';
+ try{
+  globalThis.fetch=async(url,options)=>{
+   assert.equal(new URL(url).origin,e.LIA_VIDEO_MOTOR_URL);
+   assert.equal(options.headers.authorization,'Bearer '+e.LIA_VIDEO_MOTOR_TOKEN);
+   assert.equal(options.redirect,'manual');
+   if(options.method==='POST'){
+    received++;
+    assert.equal(new URL(url).pathname,'/v1/video/jobs');
+    const input=JSON.parse(options.body);
+    assert.equal(input.duration_seconds,6);
+    assert.equal(input.aspect,'portrait');
+    assert.ok(input.prompt.includes(prompt));
+    return Response.json({id:job},{status:202});
+   }
+   if(new URL(url).pathname==='/v1/video/jobs/'+job)return Response.json({status:state});
+   assert.equal(new URL(url).pathname,'/v1/video/jobs/'+job+'/file');
+   assert.equal(options.headers.range,'bytes=0-3');
+   return new Response('test',{status:206,headers:{'content-type':'video/mp4','content-range':'bytes 0-3/50','accept-ranges':'bytes'}});
+  };
+  const params={prompt,duration_seconds:6,aspect:'portrait',confirm_external:false};
+  const capabilities=await (await req(e,'/api/workspace/video/status','GET',undefined,cookie)).json();
+  assert.equal(capabilities.generative,true);
+  assert.equal(capabilities.owned_video,true);
+  const commonStatus=await (await req(e,'/api/workspace/video/status','GET',undefined,other)).json();
+  assert.equal(commonStatus.owned_video,false);
+  assert.equal((await req(e,'/api/workspace/video/free','POST',{...params,confirm_external:true},other)).status,503);
+  assert.equal(received,0);
+  const queued=await req(e,'/api/workspace/video/free','POST',params,cookie);
+  assert.equal(queued.status,202);
+  const status=await queued.json();
+  assert.equal(status.status,'queued');
+  assert.match(status.status_url,/^\/api\/workspace\/video\/owned\/[a-f0-9]{32}$/);
+  const recent=async session=>(await (await req(e,'/api/workspace/video/recent','GET',undefined,session)).json()).videos;
+  assert.equal((await recent(cookie))[0].status_url,status.status_url);
+  assert.deepEqual(await recent(other),[]);
+  assert.equal((await req(e,status.status_url,'GET',undefined,other)).status,404);
+  assert.deepEqual(await (await req(e,status.status_url,'GET',undefined,cookie)).json(),{status:'running'});
+  state='done';
+  const clip=await (await req(e,status.status_url,'GET',undefined,cookie)).json();
+  assert.equal(clip.status,'done');
+  assert.equal(clip.synthetic,true);
+  assert.equal(clip.duration_seconds,6);
+  assert.equal((await recent(cookie))[0].url,clip.url);
+  assert.equal((await req(e,clip.url,'GET',undefined,other)).status,404);
+  const file=await req(e,clip.url,'GET',undefined,cookie,{range:'bytes=0-3'});
+  assert.equal(file.status,206);
+  assert.equal(file.headers.get('content-range'),'bytes 0-3/50');
+  assert.match(file.headers.get('cache-control'),/private/);
+  assert.equal(await file.text(),'test');
+  assert.equal(received,1);
+ }finally{globalThis.fetch=originalFetch;}
+});

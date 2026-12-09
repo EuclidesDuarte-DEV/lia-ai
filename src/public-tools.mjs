@@ -1,4 +1,5 @@
-import {visualPrompt,planMedia,normalizeMediaRequest,mediaIntent,referenceSceneNeeds,referenceComposition} from './media-quality.mjs';
+import {enqueueOwnedVideo,ownedVideoState,ownedVideoFile,ownedVideoConfigured,OWNED_VIDEO_MODEL} from './owned-video.mjs';
+import {visualPrompt,sportsVideoPrompt,planMedia,normalizeMediaRequest,mediaIntent,referenceSceneNeeds,referenceComposition} from './media-quality.mjs';
 import {imageType,referenceDimensions,renderOpeningFrame} from './video-frame.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,SPORTS_VIDEO_SECONDS,SHORT_TEXT_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 import {MAX_PROJECT_SECONDS,requiresAttachedPhoto} from '../public/static/js/lia-video-project.mjs';
@@ -35,6 +36,17 @@ function blockedVideoToken(e,value){
  if(!hfAuthorization(value).Authorization)return json({ok:false,code:'FREE_VIDEO_TOKEN_INVALID',detail:tokenErrors.FREE_VIDEO_TOKEN_INVALID[1]},422);
  return null;
 }
+const hasOwnVideo=e=>unlimitedImages(e)&&ownedVideoConfigured(e);
+const ownedVideoDescription=(key,duration)=>({
+ status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,
+ provider:OWNED_VIDEO_MODEL,synthetic:true,reference_used:false,duration_seconds:duration
+});
+function ownVideoError(error){
+ if(error?.message==='OWNED_VIDEO_BUSY')return json({ok:false,code:'OWNED_VIDEO_BUSY',detail:'A GPU da LIA está ocupada. Aguarde o trabalho atual terminar.'},429);
+ if(error?.message==='OWNED_VIDEO_MISSING')return err(410,'O trabalho já não está disponível na máquina da LIA.');
+ return json({ok:false,code:'OWNED_VIDEO_OFFLINE',detail:'Não consegui confirmar a resposta do motor próprio da LIA. Consulte os vídeos recentes antes de reenviar.'},503);
+}
+
 async function quota(e,kind,personal,global){
  // Premium applies only to the authenticated account. Keep explicit paid safeguards.
  if(kind!=='paid-video'&&unlimitedImages(e))return true;
@@ -68,7 +80,7 @@ function videoProgress(request,run){
  return new Response(body,{headers:{...head,'content-type':'application/x-ndjson'}});
 }
 
-export function cloudCapabilities(e){const on=ready(e);return {images:{ready:on,model:MODEL,provider:'Workers AI',daily_per_account:unlimitedImages(e)?null:1,daily_global:unlimitedImages(e)?null:2,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,references:{available:on,providers:['Openverse','Wikimedia Commons'],mode:'opt-in textual metadata'}},videos:{ready:on,animation:true,generative:on&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),model:FREE_VIDEO_MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,max_duration_seconds:MAX_VIDEO_SECONDS},vision:{ready:on,model:VISION,unlimited_internal:unlimitedImages(e),provider_quota_applies:true},documentsInput:{ready:on&&typeof e.AI?.toMarkdown==='function',unlimited_internal:unlimitedImages(e),provider_quota_applies:true},research:{ready:on,unlimited_internal:unlimitedImages(e),provider:'Wikipédia PT',scope:'pesquisa enciclopédica, não busca geral da web'}};}
+export function cloudCapabilities(e){const on=ready(e);return {images:{ready:on,model:MODEL,provider:'Workers AI',daily_per_account:unlimitedImages(e)?null:1,daily_global:unlimitedImages(e)?null:2,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,references:{available:on,providers:['Openverse','Wikimedia Commons'],mode:'opt-in textual metadata'}},videos:{ready:on||hasOwnVideo(e),animation:true,generative:hasOwnVideo(e)||on&&e.LIA_FREE_VIDEO_DISABLED!=='true',owned_video:hasOwnVideo(e),free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),model:FREE_VIDEO_MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,max_duration_seconds:MAX_VIDEO_SECONDS},vision:{ready:on,model:VISION,unlimited_internal:unlimitedImages(e),provider_quota_applies:true},documentsInput:{ready:on&&typeof e.AI?.toMarkdown==='function',unlimited_internal:unlimitedImages(e),provider_quota_applies:true},research:{ready:on,unlimited_internal:unlimitedImages(e),provider:'Wikipédia PT',scope:'pesquisa enciclopédica, não busca geral da web'}};}
 export async function publicUpload(e,f,name){
  if(!ready(e))return err(503,'Ferramentas de nuvem ainda indisponíveis.');
  let key=id();let kind='document',content='';
@@ -150,14 +162,13 @@ export async function publicTools(r,e,p,m){
   return json({id:frameKey,source_id:sourceId,composition:composition.decision,synthetic:true,provider:'Workers AI FLUX.2 klein '+variant.toUpperCase(),...(frame.attempts.length?{attempts:frame.attempts}:{})});
  }
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; 1 imagem por conta/dia, 2 para contas comuns.'):'Gerador ainda indisponível.'});
- if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality','hd'],max_project_seconds:MAX_PROJECT_SECONDS,image_to_video:true,reference_notice:'A foto será enviada a um Space público do Hugging Face e pode ficar temporariamente acessível fora da LIA. Use apenas imagens autorizadas e não sensíveis.',unlimited_internal:unlimitedImages(e),provider_quota_applies:true,can_connect_free_account:canConnectVideoToken(e),short_text_provider:e.LIA_SPORTS_VIDEO_DISABLED==='true'?null:MODERN_VIDEO_MODEL,hint:'Vídeo em GPU pública compartilhada. O provedor aplica sua própria cota.'});
+ if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e)||hasOwnVideo(e),animation:true,generative:hasOwnVideo(e)||ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',owned_video:hasOwnVideo(e),free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality','hd'],max_project_seconds:MAX_PROJECT_SECONDS,image_to_video:true,reference_notice:'A foto será enviada a um Space público do Hugging Face e pode ficar temporariamente acessível fora da LIA. Use apenas imagens autorizadas e não sensíveis.',unlimited_internal:unlimitedImages(e),provider_quota_applies:true,can_connect_free_account:canConnectVideoToken(e),short_text_provider:e.LIA_SPORTS_VIDEO_DISABLED==='true'?null:MODERN_VIDEO_MODEL,hint:hasOwnVideo(e)?'Pedidos de texto usam a GPU própria da LIA.':'Vídeo em GPU pública compartilhada. O provedor aplica sua própria cota.'});
  if(p==='/api/workspace/video/free'&&m==='POST'){
-  if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'Motor gratuito desativado.');
   const personalToken=suppliedVideoToken(r);
   if(personalToken!==null){const blocked=blockedVideoToken(e,personalToken);if(blocked)return blocked;}
   const token=personalToken||videoToken(e);
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
-  if(d.confirm_external!==true||prompt.length<8||prompt.length>1500)return err(422,'Autorize o envio da descrição e descreva o vídeo.');
+  if(prompt.length<8||prompt.length>1500)return err(422,'Descreva o vídeo com 8 a 1500 caracteres.');
   if(!d.reference_id&&d.allow_text_only!==true&&requiresAttachedPhoto(prompt))return json({ok:false,code:'REFERENCE_REQUIRED',detail:'Este pedido precisa de uma foto. Anexe ou reutilize uma imagem antes de gerar.'},422);
   let reference=null,referenceReason=null,referenceData=null;
   if(d.reference_id!==undefined&&d.reference_id!==null&&d.reference_id!==''){
@@ -172,6 +183,18 @@ export async function publicTools(r,e,p,m){
   const duration=d.duration_seconds===undefined?(reference?DEFAULT_VIDEO_SECONDS:shortLimit):d.duration_seconds;
   const quality=['fast','quality','hd'].includes(d.quality)?d.quality:'quality',aspect=['landscape','portrait','square'].includes(d.aspect)?d.aspect:'landscape';
   if(!validVideoDuration(duration))return err(422,'A duração deve estar entre 0,3 e 8,5 segundos, em décimos de segundo.');
+  if(hasOwnVideo(e)&&!reference&&!personalToken){
+   const key=id();
+   try{
+    const motionPrompt=sportsText?sportsVideoPrompt(prompt):visualPrompt(prompt,'video');
+    const motorId=await enqueueOwnedVideo(e,{prompt:motionPrompt,duration_seconds:duration,quality,aspect},r.signal);
+    const job=JSON.stringify({id:motorId,duration});
+    await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo no motor próprio da LIA','video-owned-pending',job,now()).run();
+    return json({status:'queued',provider:OWNED_VIDEO_MODEL,status_url:'/api/workspace/video/owned/'+key},202);
+   }catch(error){return ownVideoError(error);}
+  }
+  if(d.confirm_external!==true)return err(422,'Autorize o envio da descrição ao provedor de vídeo.');
+  if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'Motor público de vídeo indisponível para este pedido.');
   if(reference&&d.reference_mode==='auto'&&referenceSceneNeeds(prompt).check){
    if(await quota(e,'video-composition',8,40)){
     const composition=await referenceComposition(e.AI,prompt,referenceData,aspect);
@@ -214,14 +237,38 @@ export async function publicTools(r,e,p,m){
   if(r.headers.get('accept')?.includes('application/x-ndjson'))return videoProgress(r,generate);
   return generate(r.signal);
  }
+ const ownedJob=p.match(/^\/api\/workspace\/video\/owned\/([a-f0-9]{32})$/);
+ if(ownedJob&&m==='GET'){
+  if(!hasOwnVideo(e))return err(404,'Trabalho não encontrado.');
+  const row=await DB(e,"SELECT body,format FROM lia3_outputs WHERE id=? AND user_id=? AND format IN ('video-owned-pending','video-owned-ready')",ownedJob[1],e.account.id).first();
+  if(!row)return err(404,'Trabalho não encontrado.');
+  const job=JSON.parse(row.body);
+  if(row.format==='video-owned-ready')return json(ownedVideoDescription(ownedJob[1],job.duration));
+  try{
+   const status=await ownedVideoState(e,job.id,r.signal);
+   if(status==='failed')return json({ok:false,code:'OWNED_VIDEO_FAILED',detail:'O motor próprio falhou. Confira o console do ComfyUI na máquina da LIA.'},502);
+   if(status!=='done')return json({status});
+   await DB(e,"UPDATE lia3_outputs SET format='video-owned-ready' WHERE id=? AND user_id=? AND format='video-owned-pending'",ownedJob[1],e.account.id).run();
+   return json(ownedVideoDescription(ownedJob[1],job.duration));
+  }catch(error){return ownVideoError(error);}
+ }
  if(p==='/api/workspace/video/recent'&&m==='GET'){
-  const {results}=await DB(e,"SELECT id,created_at FROM lia3_outputs WHERE user_id=? AND format='video-link' ORDER BY created_at DESC,id DESC LIMIT 8",e.account.id).all();
-  return json({videos:results.map(item=>({url:'/api/workspace/video/free/'+item.id,created_at:item.created_at,synthetic:true}))});
+  const formats=hasOwnVideo(e)?"'video-link','video-owned-ready','video-owned-pending'":"'video-link'";
+  const {results}=await DB(e,`SELECT id,created_at,format FROM lia3_outputs WHERE user_id=? AND format IN (${formats}) ORDER BY created_at DESC,id DESC LIMIT 8`,e.account.id).all();
+  return json({videos:results.map(item=>({
+   ...(item.format==='video-owned-pending'?{status_url:'/api/workspace/video/owned/'+item.id}:{url:'/api/workspace/video/free/'+item.id}),
+   created_at:item.created_at,synthetic:true
+  }))});
  }
  const freeFile=p.match(/^\/api\/workspace\/video\/free\/([a-f0-9]{32})$/);
  if(freeFile&&m==='GET'){
-  const f=await DB(e,"SELECT body FROM lia3_outputs WHERE id=? AND user_id=? AND format='video-link'",freeFile[1],e.account.id).first();
+  const f=await DB(e,"SELECT body,format FROM lia3_outputs WHERE id=? AND user_id=? AND format IN ('video-link','video-owned-ready')",freeFile[1],e.account.id).first();
   if(!f)return err(404,'Vídeo não encontrado.');
+  if(f.format==='video-owned-ready'){
+   if(!hasOwnVideo(e))return err(404,'Vídeo não encontrado.');
+   try{return await ownedVideoFile(e,JSON.parse(f.body).id,r.headers.get('range'),r.signal);}
+   catch(error){return ownVideoError(error);}
+  }
   const personalToken=suppliedVideoToken(r);
   if(personalToken!==null){const blocked=blockedVideoToken(e,personalToken);if(blocked)return blocked;}
   try{return await serveFreeVideo(f.body,r.headers.get('range'),fetch,personalToken||videoToken(e));}catch{return err(410,'O vídeo temporário expirou.');}
