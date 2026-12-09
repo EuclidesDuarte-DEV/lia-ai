@@ -52,7 +52,7 @@ async function quota(e,kind,personal,global){
  if(kind!=='paid-video'&&unlimitedImages(e))return true;
  const day=Math.floor(now()/86400);
  const hit=async(k,max)=>{const row=await DB(e,'INSERT INTO lia2_limits(key,hits) VALUES(?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits',k).first();return row.hits<=max;};
- return await hit('public:'+kind+':'+day+':'+e.account.id,personal)&&await hit('public:'+kind+':'+day,global);
+ return await hit('public:'+kind+':'+day+':'+e.account.id,personal)&&(global===null||await hit('public:'+kind+':'+day,global));
 }
 async function readJson(r){const raw=await r.text();if(raw.length>12000)throw Error('BODY_LIMIT');return JSON.parse(raw||'{}');}
 // Keep the response open for the provider call and stream its real milestones.
@@ -206,7 +206,8 @@ export async function publicTools(r,e,p,m){
   const modern=allowAlternate;
   // Premium is independent of HF authentication; external quota and authentication still apply.
   // Hugging Face still enforces its own quota; do not switch tokens or retry quota failures.
-  if(!await quota(e,'free-video-v17',3,4))return json({ok:false,detail:'Limite diário interno da LIA atingido para esta conta.',code:'FREE_VIDEO_INTERNAL_QUOTA'},429);
+  // Each ordinary account has its own three attempts; the external GPU still enforces its shared quota.
+   if(!await quota(e,'free-video-v17',3,null))return json({ok:false,detail:'Esta conta atingiu o limite de 3 solicitações de vídeo por dia (UTC). A cota da GPU externa é independente.',code:'FREE_VIDEO_INTERNAL_QUOTA'},429);
   const generate=async(signal,onStage=()=>{})=>{
    try{
     if(personalToken){
