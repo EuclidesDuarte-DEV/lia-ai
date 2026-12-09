@@ -4,7 +4,19 @@ const file=new URL('../public/assistente.html',import.meta.url);
 let h=readFileSync(file,'utf8');
 function replace(a,b){if(!h.includes(a))throw Error('Interface hook missing: '+a);h=h.replace(a,b);}
 replace('app.js?v=neural22','app.js?v=interface28-video43');
-replace('V2.0 Neural 22','V2.0 Interface 28 · Vídeo 43');
+// Keep the technical release in the health endpoint, not over the avatar.
+if(!h.includes('V2.0 Neural 22'))throw Error('Avatar version hook missing');
+h=h.replace(/<(span|div|small|p|b|strong)\b[^>]*>\s*V2\.0 Neural 22\s*<\/\1>/, '');
+h=h.replace('V2.0 Neural 22','');
+// Consolidate optional creation controls and privacy information in one closed disclosure.
+const mediaSettings=h.match(/<details class="lia-video-permissions">[\s\S]*?<\/details>/);
+const referenceSettings=h.match(/<label[^>]*>\s*<input id="liaReferenceSearch"[^>]*>[\s\S]*?<\/label>/);
+if(!mediaSettings||!referenceSettings)throw Error('Creation privacy controls missing');
+const footnote=h.match(/<p\b[^>]*class="[^"]*\bfootnote\b[^"]*"[^>]*>[\s\S]*?<\/p>/);
+const combined=mediaSettings[0].replace('<summary>Vídeos: motor próprio e Hugging Face</summary>','<summary>Criação e privacidade</summary>').replace('</details>',referenceSettings[0].replace(/Pesquisar referências públicas antes de gerar imagens[^<]*/,'Pesquisar referências públicas para imagens. A descrição será enviada ao Openverse e Wikimedia Commons; não inclua dados privados.')+(footnote?footnote[0]:'')+'</details>');
+h=h.replace(referenceSettings[0],'');
+if(footnote)h=h.replace(footnote[0],'');
+h=h.replace(mediaSettings[0],combined);
 replace('<meta name="theme-color" content="#0b101b">','<meta name="theme-color" content="#faf9fc">');
 replace('</head><body>','<link rel="stylesheet" href="/static/css/lia-interface.css?v=28"><script type="module" src="/static/js/lia-interface.mjs?v=28"></script></head><body class="lia-interface">');
 replace('<div class="shell">', '<div class="shell"><aside class="lia-sidebar" id="liaSidebar" aria-label="Navegação"><div class="lia-brand"><span aria-hidden="true">✦</span><strong>LIA AI</strong></div><button type="button" class="lia-nav-main" id="liaGoChat">＋ Conversar com a LIA</button><nav class="lia-nav"><a href="/" aria-label="Portal da LIA">⌂ <span>Portal</span></a><a href="/neural">◈ <span>Memória Neural</span></a><button type="button" id="liaOpenTools">▦ <span>Ferramentas</span></button><button type="button" id="liaOpenSettings">⚙ <span>Configurações</span></button></nav><div class="lia-recent"><h2>Nesta conversa</h2><label class="sr-only" for="liaHistorySearch">Buscar mensagens recentes</label><input id="liaHistorySearch" type="search" placeholder="Buscar mensagens…"><div id="liaRecentList" aria-label="Mensagens recentes"></div></div><div class="lia-sidebar-footer"><button type="button" id="liaClearHistory">Limpar histórico</button><small>Memória privada · LIA AI</small></div></aside><button type="button" id="liaSidebarBackdrop" aria-label="Fechar menu lateral"></button>');
