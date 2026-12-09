@@ -8,6 +8,9 @@ export function referenceVideoRequest(message,hasReference=true){
  if(/^(?:crie|cria|gere|gera|faca|faz|quero|preciso|produza|monte|me mande|me envie)\s+(?:(?:um|uma|o|a)\s+)?(?:resumo|analise|descricao|legenda|transcricao|critica|avaliacao|imagem|foto)\b/.test(s))return false;
  if(hasReference&&/^(?:(?:pode|consegue|quero que voce)\s+)?(?:anime|animar|movimente|movimentar|de vida a|dar vida a|transforme|transformar)\b.{0,80}\b(?:foto|imagem|anexo|pessoa|jogador|retrato)\b/.test(s))return true;
  if(/^(?:um\s+|uma\s+)?(?:video|clipe|animacao)\b/.test(s))return true;
+ // A reference instruction may precede the actual video request. Match the
+ // later explicit creation clause, not questions or requests to analyze video.
+ if(/^(?:use|utilize|pegue|considere|preserve|mantenha|com|a partir d[ae])\b/.test(s)&&/\b(?:foto|imagem|fotografia|referencia|anexo)\b/.test(s)&&/(?:[.!?;\n]\s*|,\s*|\s+e\s+|\s+para\s+)(?:(?:depois|entao|agora)\s+)?(?:crie|criar|gere|gerar|faca|fazer|produza|produzir|monte|quero)\s+(?:um[a]?\s+)?(?:video|clipe|animacao)\b/.test(s))return true;
  return /^(?:(?:voce|a lia)\s+)?(?:(?:pode|consegue|poderia|queria|gostaria de|quero que voce|me)\s+)?(?:me\s+)?(?:crie|cria|criar|gere|gera|gerar|faca|faz|fazer|produza|produzir|quero|preciso(?: de)?|monte|montar|mande|envie)\b.{0,85}\b(?:video|videos|clipe|animacao)\b/.test(s);
 }
 export function projectDuration(prompt){

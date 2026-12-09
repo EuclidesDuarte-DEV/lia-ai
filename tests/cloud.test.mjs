@@ -496,7 +496,7 @@ test('premium photo uploads are separate from old limit and deduplicate account-
  let first;
  for(let i=0;i<10;i++){const r=await upload(a,i);assert.equal(r.status,200);const data=await r.json();if(i===0)first=data.id;}
  const dup=await(await upload(a,0)).json();assert.equal(dup.id,first);assert.equal(dup.reused,true);
- assert.equal(sql.prepare('SELECT hits FROM lia2_limits WHERE key=?').get('public:upload-photo-owner-v35:'+day+':legacy-owner').hits,10);
+ assert.equal(sql.prepare('SELECT hits FROM lia2_limits WHERE key=?').get('public:upload-photo-v35:'+day+':legacy-owner'),undefined);
  const other=await req(e,'/api/access/register','POST',{name:'Outra conta',email:'dedup-other@example.test',password:crypto.randomUUID()});const cookie=other.headers.get('set-cookie').split(';')[0];
  const separate=await(await upload(cookie,0)).json();assert.notEqual(separate.id,first);
  assert.equal((await req(e,'/api/workspace/attachment/'+first+'/image','GET',undefined,cookie)).status,404);
@@ -509,4 +509,30 @@ test('video requests that explicitly need a photo cannot silently become text-on
  const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
  const r=await req(e,'/api/workspace/video/free','POST',{prompt:'Crie um vídeo da fotografia anexada',confirm_external:true},a);
  assert.equal(r.status,422);assert.equal((await r.json()).code,'REFERENCE_REQUIRED');
+});
+
+test('reference-first video prompt routes to generation instead of vision, while analysis stays chat',()=>{
+ const prompt='Use a foto anexada como referência do Neymar. Crie um vídeo realista de 5 segundos mostrando Neymar com uniforme do Barcelona driblando um zagueiro, com rosto visível, corpo inteiro e bola em campo.';
+ assert.equal(route(prompt,true).action,'video');
+ assert.equal(route('Use esta foto para gerar um vídeo de 5 segundos',true).action,'video');
+ assert.equal(route('Use esta foto e faça uma descrição do vídeo',true).action,'chat');
+ assert.equal(route('Analise a foto. Explique como criar um vídeo',true).action,'chat');
+});
+test('premium vision, uploads and free video have no internal daily quota even without a HF token',async()=>{
+ const {e,sql}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';
+ const day=Math.floor(Date.now()/86400000);
+ for(const kind of ['vision','upload-photo-v35','free-video-v17','video-opening-frame','video-composition','convert','research'])for(const suffix of ['',':legacy-owner'])sql.prepare('INSERT INTO lia2_limits(key,hits) VALUES(?,?)').run('public:'+kind+':'+day+suffix,999);
+ const form=new FormData();form.set('file',new File([Uint8Array.of(255,216,255,1,255,217)],'photo.jpg',{type:'image/jpeg'}));
+ const up=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie:a},body:form}),e);assert.equal(up.status,200);const photo=await up.json();
+ e.AI.run=async()=>({response:'Descrição visual'});
+ for(let i=0;i<5;i++)assert.equal((await req(e,'/api/workspace/vision','POST',{file_id:photo.id,question:'Descreva a foto'},a)).status,200);
+ const caps=await(await req(e,'/api/assistant/capabilities','GET',undefined,a)).json();assert.equal(caps.vision.unlimited_internal,true);assert.equal(caps.videos.unlimited_internal,true);assert.equal(caps.videos.authenticated,false);
+ const old=globalThis.fetch;let calls=0;try{globalThis.fetch=async(u,o)=>{calls++;assert.equal(o.headers.Authorization,undefined);return new Response('GPU quota exhausted',{status:429});};
+ const r=await req(e,'/api/workspace/video/free','POST',{prompt:'Pessoa correndo em campo',confirm_external:true,duration_seconds:5},a);assert.equal(r.status,429);assert.equal((await r.json()).code,'FREE_VIDEO_QUOTA');assert.equal(calls,1);
+ }finally{globalThis.fetch=old;}
+ const b=await req(e,'/api/access/register','POST',{name:'Comum',email:'premium36-other@example.test',password:crypto.randomUUID()});const cookie=b.headers.get('set-cookie').split(';')[0];
+ const common=await(await req(e,'/api/assistant/capabilities','GET',undefined,cookie)).json();assert.equal(common.vision.unlimited_internal,false);assert.equal(common.videos.unlimited_internal,false);
+ assert.equal((await req(e,'/api/workspace/vision','POST',{file_id:photo.id,question:'Descreva'},cookie)).status,404);
+ e.AI.run=async()=>{throw Object.assign(Error('provider quota'),{status:429});};
+ const v=await req(e,'/api/workspace/vision','POST',{file_id:photo.id,question:'Descreva'},a);assert.equal(v.status,429);assert.equal((await v.json()).code,'VISION_PROVIDER_QUOTA');
 });
