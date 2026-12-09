@@ -46,3 +46,6 @@ LTX quality mode 512×704 landscape, portrait/square options, multiscale texture
 
 ## Neural 22
 Gemma 4 preserved; adaptive reasoning, 200/1200/3600 token response plans, longer timeout for deep requests, 16 recent turns, query-ranked excerpts for long attachments (total up to 48k characters), deterministic bounded arithmetic with no eval. Better distinction between requests to write code/explain media and actual generation. No new provider, no paid plan activated, opt-in old memory recall unchanged, no weight training. Tests cover routing and simulated provider options, not model intelligence equivalence.
+
+## Interface 23
+Initial approved redesign: light default, dark option, central conversation, collapsible sidebar with real current-conversation messages and search, original avatar on the right (mobile overlay), voice controls, native floating window optional instead of forced auto-open; existing tools and backend unchanged. Single-conversation storage is preserved. Clear history uses existing confirmation. Independent threads/projects remain future work. No synthetic account names or history.
