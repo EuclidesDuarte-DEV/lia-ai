@@ -1,0 +1,141 @@
+#cloud-config
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - python3-venv
+
+write_files:
+  - path: /etc/systemd/system/lia-video-comfy.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=LIA Video ComfyUI
+      After=network.target
+
+      [Service]
+      User=lia-video
+      Group=lia-video
+      WorkingDirectory=/var/lib/lia-video/ComfyUI
+      ExecStart=/var/lib/lia-video/venv/bin/python main.py --listen 127.0.0.1 --port 8188 --disable-metadata
+      Restart=on-failure
+      RestartSec=10
+      NoNewPrivileges=true
+
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /etc/systemd/system/lia-video-relay.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=LIA Video relay
+      After=lia-video-comfy.service
+      Requires=lia-video-comfy.service
+
+      [Service]
+      User=lia-video
+      Group=lia-video
+      LoadCredential=motor-token:/etc/lia-video/token
+      ExecStart=/usr/local/libexec/lia-video-relay
+      Restart=on-failure
+      RestartSec=10
+      NoNewPrivileges=true
+
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /usr/local/libexec/lia-video-relay
+    permissions: '0755'
+    content: |
+      #!/bin/sh
+      set -eu
+      LIA_VIDEO_MOTOR_TOKEN=$(cat "${CREDENTIALS_DIRECTORY}/motor-token")
+      export LIA_VIDEO_MOTOR_TOKEN
+      exec /usr/bin/python3 /var/lib/lia-video/lia/tools/lia-video-motor.py
+
+  - path: /usr/local/sbin/lia-video-bootstrap
+    permissions: '0755'
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+
+      PATH="/usr/lib/wsl/lib:$PATH"
+      if ! command -v nvidia-smi >/dev/null || ! nvidia-smi -L; then
+        echo 'A máquina precisa de uma GPU NVIDIA reconhecida pelo driver.' >&2
+        exit 1
+      fi
+
+      data=/var/lib/lia-video
+      comfy="$data/ComfyUI"
+      venv="$data/venv"
+      model_revision=5df3a4a3ed0628002308022198249dbbbd045d09
+      if ! id lia-video >/dev/null 2>&1; then
+        useradd --system --user-group --create-home --home-dir "$data" --shell /usr/sbin/nologin lia-video
+      fi
+      for group in video render; do
+        if getent group "$group" >/dev/null; then
+          usermod -aG "$group" lia-video
+        fi
+      done
+
+      as_lia() { runuser -u lia-video -- "$@"; }
+      fetch_code() {
+        local url=$1 directory=$2 revision=$3
+        if [[ ! -d "$directory/.git" ]]; then
+          as_lia git init --quiet "$directory"
+        fi
+        if ! as_lia git -C "$directory" cat-file -e "$revision^{commit}" 2>/dev/null; then
+          as_lia git -C "$directory" fetch --depth 1 "$url" "$revision"
+        fi
+        as_lia git -C "$directory" checkout --quiet --detach "$revision"
+      }
+      fetch_code https://github.com/Comfy-Org/ComfyUI.git "$comfy" 96489a738aa2b10cf8505d63348543d5d9e0595a
+      fetch_code https://github.com/EuclidesDuarte-DEV/lia-ai.git "$data/lia" 8604c78c8d78e8c675cde833575d4da0195a1be5
+
+      as_lia python3 -m venv "$venv"
+      as_lia "$venv/bin/pip" install --index-url https://download.pytorch.org/whl/cu126 \
+        torch==2.9.1 torchvision==0.24.1 torchaudio==2.9.1
+      as_lia "$venv/bin/pip" install -r "$comfy/requirements.txt"
+      as_lia "$venv/bin/python" -c 'import torch; assert torch.cuda.is_available(), "CUDA indisponível para o PyTorch"; print(torch.cuda.get_device_name(0)); torch.zeros(1, device="cuda")'
+
+      fetch_model() {
+        local path=$1 checksum=$2 file="$comfy/models/$1"
+        if echo "$checksum  $file" | sha256sum --check --status 2>/dev/null; then
+          return
+        fi
+        as_lia mkdir -p "$(dirname "$file")"
+        local temporary="$file.download"
+        if ! echo "$checksum  $temporary" | sha256sum --check --status 2>/dev/null; then
+          local origin=https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+          as_lia curl -fsSL --retry 3 --connect-timeout 20 -o "$temporary" "$origin/resolve/$model_revision/split_files/$path"
+          if ! echo "$checksum  $temporary" | sha256sum --check --status; then
+            echo "Falha de integridade no modelo $path" >&2
+            exit 1
+          fi
+        fi
+        as_lia mv "$temporary" "$file"
+      }
+      fetch_model diffusion_models/wan2.2_ti2v_5B_fp16.safetensors 456f901338bd9eadbded3828b819109a9b68e8a525ca5cf8d0049a69fcfeca1e
+      fetch_model text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68
+      fetch_model vae/wan2.2_vae.safetensors e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156
+
+      install -d -m 0700 /etc/lia-video
+      if [[ ! -s /etc/lia-video/token ]]; then
+        (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(48))' > /etc/lia-video/token.new)
+        mv /etc/lia-video/token.new /etc/lia-video/token
+      fi
+      systemctl daemon-reload
+      systemctl enable --now lia-video-comfy.service
+      for attempt in {1..60}; do
+        if curl -fsS --max-time 2 http://127.0.0.1:8188/queue >/dev/null 2>&1; then
+          systemctl enable --now lia-video-relay.service
+          exit 0
+        fi
+        sleep 2
+      done
+      echo 'O ComfyUI não abriu a fila. Consulte: journalctl -u lia-video-comfy.service.' >&2
+      exit 1
+
+runcmd:
+  - [ /usr/local/sbin/lia-video-bootstrap ]
