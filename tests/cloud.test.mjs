@@ -373,3 +373,20 @@ test('image generation calls semantic planner and preserves original user intent
  const r=await req(e,'/api/workspace/image','POST',{prompt:'Foto de uma pessoa coreendo no parque'},a);
  assert.equal(r.status,200);assert.equal(calls.length,2);assert.match(calls[1].args.prompt,/correndo no parque/);assert.match(calls[1].args.prompt,/head and both feet visible/);assert.match(calls[1].args.prompt,/A person running in a park/);
 });
+
+test('image to video uses Gradio file upload and correct I2V endpoint, no external URL supplied by user',async()=>{
+ const {freeVideo}=await import('../src/free-video.mjs');const requests=[];const url='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abc/output.mp4';
+ const result=await freeVideo('Pessoa sorrindo e acenando',async(u,o)=>{requests.push({u,o});if(requests.length===1){assert.match(u,/\/gradio_api\/upload$/);assert.ok(o.body.get('files') instanceof Blob);return Response.json(['/tmp/gradio/hash/reference.jpg']);}if(requests.length===2){assert.match(u,/\/image_to_video$/);const d=JSON.parse(o.body).data;assert.equal(d[6],'image-to-video');assert.equal(d[2].meta._type,'gradio.FileData');assert.match(d[0],/same depicted subject/);return Response.json({event_id:'job12345678'});}return new Response('event: complete\ndata: '+JSON.stringify([{video:{url}}])+'\n\n');},undefined,{reference:{bytes:Uint8Array.of(255,216,255,217),mime:'image/jpeg'}});
+ assert.equal(result,url);assert.equal(requests.length,3);
+ await assert.rejects(freeVideo('Pessoa sorrindo',async()=>Response.json(['/etc/private.jpg']),undefined,{reference:{bytes:Uint8Array.of(255,216,255,217),mime:'image/jpeg'}}),/FREE_VIDEO_REFERENCE/);
+});
+test('reference videos require explicit consent and account ownership before external calls',async()=>{
+ const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const baseRequest={prompt:'Pessoa sorrindo e acenando',confirm_external:true,reference_id:'a'.repeat(32)};
+ assert.equal((await req(e,'/api/workspace/video/free','POST',baseRequest,a)).status,422);
+ assert.equal((await req(e,'/api/workspace/video/free','POST',{...baseRequest,confirm_reference:true},a)).status,404);
+ const form=new FormData();form.set('file',new File([Uint8Array.of(255,216,255,1,255,217)],'photo.jpg',{type:'image/jpeg'}));
+ const up=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie:a},body:form}),e);assert.equal(up.status,200);
+ const photo=await up.json();const other=await req(e,'/api/access/register','POST',{name:'Outra pessoa',email:'i2v-other@example.test',password:crypto.randomUUID()});const cookie=other.headers.get('set-cookie').split(';')[0];
+ assert.equal((await req(e,'/api/workspace/video/free','POST',{...baseRequest,reference_id:photo.id,confirm_reference:true},cookie)).status,404);
+});

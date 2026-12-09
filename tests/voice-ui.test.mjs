@@ -6,7 +6,7 @@ test('floating LIA requests native window before audio and leaves original avata
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  const pip=readFileSync(new URL('../public/static/js/lia-floating.mjs',import.meta.url),'utf8');
- assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=interface26/);
+ assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=interface27/);
  assert.match(js,/void unlockAudio\(\); toggleMicrophone\(\)/);assert.doesNotMatch(js,/floatingLia\?\.autoOpen/);
  assert.match(js,/dom\.composer\.addEventListener\('submit', e => \{ e\.preventDefault\(\);/);assert.match(pip,/setActionHandler\('enterpictureinpicture'/);
  assert.match(js,/onClose:\(\)=>\{disableMicrophone\(\);abortCurrent\(\);\}/);
@@ -77,4 +77,9 @@ test('native PiP callback respects settings, resets a dismissed session and pres
  assert.equal(await f.onTabSwitch(),false);assert.equal(requests,1);
  host.visibilityState='hidden';assert.equal(await f.onTabSwitch({reason:'contentoccluded'}),true);assert.equal(requests,2);
  }finally{for(const [k,v] of Object.entries(old)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
+});
+
+test('reference video UI asks permission before uploading and labels synthetic media',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(js,/Foto de referência \(opcional\)/);assert.match(js,/Space público do Hugging Face/);assert.match(js,/!consent\.checked/);assert.match(js,/confirm_reference:true/);assert.match(js,/conteúdo sintético/);
 });

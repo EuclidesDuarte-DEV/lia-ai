@@ -58,3 +58,6 @@ Auto PiP native reason contentoccluded handles callback/visibility race. Explici
 
 ## Interface 26 — semantic media prompts
 Corrects common running/laughing typos, uses Gemma 4 to plan a concrete English scene for images and videos (current request only, no private memory, no new provider), validates JSON and falls back to deterministic action/framing anchors. Explicit close-ups, negation and requested style preserved by local rules and planner instructions. LTX negative prompt reduces unrelated torso crops for full-body running requests. One additional Workers AI inference per media request; existing external quotas apply. No automatic repeated generation. Prompt tests are not visual quality verification.
+
+## Interface 27 — reference image to video
+Optional authorized PNG/JPEG reference picker inside video confirmation. Explicit consent before upload to the existing account-scoped file store and then the public HF Space; public Space may temporarily expose uploaded files. Uses official Gradio upload + image_to_video endpoint; only authenticated account-owned reference IDs accepted, fixed host, no arbitrary source URLs. Synthetic provenance shown in chat; likeness is not guaranteed. Existing text-to-video remains unchanged, no paid fallback. No real reference images used in automated tests; actual I2V GPU output still needs validation.

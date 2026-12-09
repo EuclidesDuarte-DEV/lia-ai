@@ -2,7 +2,7 @@ import {visualPrompt,videoProfile,videoNegativePrompt} from './media-quality.mjs
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 // Official Gradio endpoint. Optional operator-authorized HF token; no paid fallback or quota bypass.
 const HOST='https://lightricks-ltx-video-distilled.hf.space';
-const API=HOST+'/gradio_api/call/text_to_video';
+const API=HOST+'/gradio_api/call/';
 export const FREE_VIDEO_MODEL='LTX-Video 13B Distilled (Hugging Face ZeroGPU)';
 export function validVideoUrl(value){
  try{const u=new URL(value,HOST);if(u.origin!==HOST||u.username||u.password||u.search||u.hash||!/^\/(?:gradio_api\/)?file=\/[A-Za-z0-9_./-]+\.mp4$/i.test(u.pathname)||u.pathname.includes('..'))return null;return u.href;}catch{return null;}
@@ -40,7 +40,7 @@ export function parseVideoSSE(raw){
  return null;
 }
 export function hfAuthorization(token){return typeof token==='string'&&/^hf_[A-Za-z0-9]{12,200}$/.test(token)?{Authorization:'Bearer '+token}:{};}
-export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape',planned=''}={}){
+export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape',planned='',reference=null}={}){
  if(!validVideoDuration(duration))throw Error('FREE_VIDEO_DURATION');
  let stage='submit';
  const mark=value=>{stage=value;onStage(value);};
@@ -48,12 +48,27 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  const deadline=AbortSignal.timeout(300000),requestSignal=signal&&typeof AbortSignal.any==='function'?AbortSignal.any([signal,deadline]):deadline;
  const headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'LIA-AI/2.0',...hfAuthorization(token)};
  const profile=videoProfile(quality,aspect);
+ let file=null;
+ if(reference){
+  mark('upload');
+  if(!(reference.bytes instanceof Uint8Array)||reference.bytes.length>1200000||!['image/jpeg','image/png'].includes(reference.mime))throw Error('FREE_VIDEO_REFERENCE');
+  const form=new FormData(),name=reference.mime==='image/png'?'reference.png':'reference.jpg';
+  form.append('files',new Blob([reference.bytes],{type:reference.mime}),name);
+  const up=await fixedFetch(fetcher,HOST+'/gradio_api/upload',{method:'POST',headers:hfAuthorization(token),body:form,signal:requestSignal});
+  await checkResponse(up);
+  const paths=await up.json(),path=paths?.[0];
+  if(typeof path!=='string'||!/^\/tmp\/gradio\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+\.(?:png|jpg|jpeg)$/i.test(path)||path.includes('..'))throw Error('FREE_VIDEO_REFERENCE');
+  file={path,orig_name:name,mime_type:reference.mime,meta:{_type:'gradio.FileData'}};
+ }
+ const endpoint=API+(file?'image_to_video':'text_to_video');
+ const description=visualPrompt(prompt,'video',planned);
+ const conditioned=file?('Animate the supplied reference image. Keep the same depicted subject, facial appearance, hair, clothing and proportions unless explicitly changed by the request. '+description).slice(0,2048):description;
  mark('submit');
- const r=await fixedFetch(fetcher,API,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data:[visualPrompt(prompt,'video',planned),videoNegativePrompt(prompt),null,null,profile.height,profile.width,'text-to-video',duration,9,42,true,1,profile.texture]})});
+ const r=await fixedFetch(fetcher,endpoint,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data:[conditioned,videoNegativePrompt(prompt)+(file?', unintended identity changes, face distortion, inconsistent appearance':''),file,null,profile.height,profile.width,file?'image-to-video':'text-to-video',duration,9,42,true,1,profile.texture]})});
  await checkResponse(r);
  const event=(await r.json()).event_id;if(!/^[a-zA-Z0-9_-]{8,100}$/.test(event||''))throw Error('FREE_VIDEO_RESULT');
  mark('queue');
- const result=await fixedFetch(fetcher,API+'/'+event,{headers:{Accept:'text/event-stream',...hfAuthorization(token)},signal:requestSignal});
+ const result=await fixedFetch(fetcher,endpoint+'/'+event,{headers:{Accept:'text/event-stream',...hfAuthorization(token)},signal:requestSignal});
  await checkResponse(result);if(!result.body)throw Error('FREE_VIDEO_OFFLINE');
  mark('render');
  const reader=result.body.getReader(),decoder=new TextDecoder();let raw='';

@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 const load=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('Interface 26 reuses all original interactive IDs and avatar assets without duplication',()=>{
+test('Interface 27 reuses all original interactive IDs and avatar assets without duplication',()=>{
  const h=load('public/assistente.html');
  for(const id of ['composer','userInput','chat','attachButton','chatFileInput','sendButton','portrait','clipA','clipB','neuralVideo','micButton','stopButton','stateLabel','replayVoiceButton','liaFloatingButton','cloudVoiceToggle','advancedTools','liaCapabilitiesButton','settingsButton','clearButton','liaReferenceSearch','liaSidebar','liaAvatarPanel','liaThemeToggle','liaHistorySearch','liaRecentList','liaAutoFloat'])assert.equal((h.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
  assert.match(h,/src="\/static\/img\/lia-lovable-poster.jpg"/);assert.ok(h.indexOf('class="conversation"')<h.indexOf('class="studio"'));
- assert.ok(h.indexOf('</form>')<h.indexOf('class="chat-suggestions"'));assert.match(h,/lia-interface.css\?v=26/);assert.match(h,/app.js\?v=interface26/);
+ assert.ok(h.indexOf('</form>')<h.indexOf('class="chat-suggestions"'));assert.match(h,/lia-interface.css\?v=27/);assert.match(h,/app.js\?v=interface27/);
  assert.match(h,/maxlength="6000"/);
 });
-test('Interface 26 sidebar uses actual chat DOM and clear history confirmation; layout and themes are responsive',()=>{
+test('Interface 27 sidebar uses actual chat DOM and clear history confirmation; layout and themes are responsive',()=>{
  const js=load('public/static/js/lia-interface.mjs'),app=load('public/static/js/app.js'),css=load('public/static/css/lia-interface.css');
  assert.match(js,/querySelectorAll\('\.message\.user'\)/);assert.match(js,/msg\.scrollIntoView/);assert.match(js,/by\('clearButton'\)\.click/);assert.match(app,/confirm\('Apagar o histórico da LIA/);
  assert.match(js,/lia-conversation-cleared/);assert.match(js,/template\.cloneNode\(true\)/);assert.match(js,/media\.addEventListener\('change'/);assert.match(css,/max-width:880px/);assert.match(css,/data-theme=dark/);assert.match(css,/data-avatar=closed/);assert.match(app,/liaAutoFloat'\)\?\.checked/);assert.doesNotMatch(app,/floatingLia\?\.autoOpen/);assert.match(css,/object-fit:contain!important/);assert.match(css,/\.lia-voice-options\[open\]/);
