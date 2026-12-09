@@ -42,7 +42,7 @@ test('unsupported browser leaves the existing conversation untouched',async()=>{
 
 test('video requests use actual video endpoint rather than automatic still-image fallback',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/await createRequestedVideo\(message,result,imageIdAtSend\)/);
+ assert.match(js,/await createRequestedVideo\(message,result,imageIdAtSend,referencePermission\)/);
  assert.match(js,/fetch\('\/api\/workspace\/video\/free'/);
  assert.match(js,/if\(!status\.generative\)/);
  assert.match(js,/confirm_external:true/);assert.match(js,/a\.download='LIA_video.mp4'/);assert.doesNotMatch(js,/Experimentar Wan 2\.2/);
