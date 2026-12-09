@@ -51,6 +51,12 @@ export async function publicUpload(e,f,name){
  return json({id:key,name,type:kind,size:f.size,note:'Arquivo recebido na sua conta.'});
 }
 export async function publicTools(r,e,p,m){
+ const attachedPhoto=p.match(/^\/api\/workspace\/attachment\/([a-f0-9]{32})\/image$/);
+ if(attachedPhoto&&m==='GET'){
+  const f=await DB(e,"SELECT body FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",attachedPhoto[1],e.account.id).first();
+  if(!f)return err(404,'Foto não encontrada.');
+  try{const match=f.body.match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!match)throw Error();const bytes=decode(match[2]);if(imageType(bytes)!==match[1])throw Error();return new Response(bytes,{headers:{...head,'content-type':'image/'+match[1],'content-disposition':'inline','cross-origin-resource-policy':'same-origin'}});}catch{return err(422,'Foto inválida.');}
+ }
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; 1 imagem por conta/dia, 2 para contas comuns.'):'Gerador ainda indisponível.'});
  if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality','hd'],max_project_seconds:MAX_PROJECT_SECONDS,image_to_video:true,reference_notice:'A foto será enviada a um Space público do Hugging Face e pode ficar temporariamente acessível fora da LIA. Use apenas imagens autorizadas e não sensíveis.',unlimited_internal:!!videoToken(e),provider_quota_applies:true,hint:'LTX-Video por GPU pública compartilhada; cota e disponibilidade externas. Sem fallback pago.'});
  if(p==='/api/workspace/video/free'&&m==='POST'){
@@ -71,16 +77,15 @@ export async function publicTools(r,e,p,m){
   if(reference&&d.reference_mode==='auto'&&referenceSceneNeeds(prompt).check){
    if(await quota(e,'video-composition',8,40)){
     const composition=await referenceComposition(e.AI,prompt,referenceData,aspect);
-    if(composition.decision==='text'){reference=null;referenceReason='recomposed';}
-    else if(composition.decision==='reject')return json({ok:false,code:'VIDEO_REFERENCE_FRAMING',detail:'A foto não contém todos os elementos necessários para a cena. Envie uma referência aberta, com rosto e personagens visíveis, ou descreva a pessoa explicitamente.'},422);
-    else referenceReason=composition.decision==='keep'?'compatible':'unverified';
+    if(composition.decision==='reject')return json({ok:false,code:'VIDEO_REFERENCE_FRAMING',detail:'A foto não mostra rosto e corpo inteiro suficientes para a cena solicitada. O motor atual usa a foto como quadro inicial e pode manter o corte. Envie uma foto mais aberta ou escolha explicitamente gerar sem foto.',reference_reason:'incompatible'},422);
+    referenceReason=composition.decision==='keep'?'compatible':composition.decision==='limited'?'limited':'unverified';
    }else referenceReason='unverified';
   }
   // Only the authorized Premium account with its own configured HF token skips LIA daily counters.
   // Hugging Face still enforces its own quota; do not switch tokens or retry quota failures.
   if(!videoToken(e)&&!await quota(e,'free-video-v17',3,4))return json({ok:false,detail:'Limite diário interno da LIA atingido para esta conta.',code:'FREE_VIDEO_INTERNAL_QUOTA'},429);
   try{
-   const planned=await planMedia(e.AI,prompt,'video');
+   const planned=await planMedia(e.AI,prompt,'video',reference?referenceData:null);
    const url=await freeVideo(prompt,fetch,r.signal,{token:videoToken(e),duration,quality,aspect,planned,reference}),key=id();
    try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
    return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,duration_seconds:duration,quality,...videoProfile(quality,aspect),temporary:true});

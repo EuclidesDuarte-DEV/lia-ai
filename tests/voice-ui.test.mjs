@@ -90,7 +90,7 @@ test('attached image is routed to video before OCR; multi-scene preserves clips 
 test('video 31 keeps full media framing, automatic recomposition and motion QA',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  assert.match(js,/cameraOnlyRequest\(prompt\)/);assert.match(js,/Criar só pelo texto/);
- assert.match(js,/reference_reason==='recomposed'/);assert.match(js,/inspectVideoMotion\(url\)/);assert.match(js,/objectFit='contain'/);
+ assert.match(js,/reference_reason==='limited'/);assert.match(js,/referenceId&&data.reference_used!==true/);assert.match(js,/inspectVideoMotion\(url\)/);assert.match(js,/objectFit='contain'/);
  assert.match(js,/identidade e execução da ação não foram verificados/);
 });
 
@@ -107,4 +107,11 @@ test('video 32 retries only a confirmed failure, shows reduced settings and offe
  assert.match(js,/retry<=1/);assert.match(js,/stableVideoRetry\(data.code,attempt/);
  assert.match(js,/Configuração adaptada por falha da GPU/);assert.match(js,/Tentar em modo estável/);assert.match(js,/Tentar sem a foto/);
  assert.match(js,/lastFailureCode.includes\('QUOTA'\)/);
+});
+
+test('video 33 displays sent image inside user message and refuses silent reference loss',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(js,/function makeSentMessage\(text,imageId\)/);assert.match(js,/content\.parentElement\.append\(photo\)/);
+ assert.match(js,/photo\.src='\/api\/workspace\/attachment\/'\+imageId\+'\/image'/);assert.match(js,/makeSentMessage\(message \+/);
+ assert.doesNotMatch(js,/reference_reason==='recomposed'/);assert.match(js,/Prévia adaptada/);
 });

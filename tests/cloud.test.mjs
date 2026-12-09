@@ -436,7 +436,8 @@ test('automatic video prompt settings and conservative composition checks',async
  assert.equal(automaticVideoOptions('Faça um vídeo de futebol em modo rápido').quality,'fast');
  const response=(v)=>({run:async(model,args)=>{assert.match(args.messages[0].content,/Never identify/);return {response:JSON.stringify(v)};}});
  const cropped={face_visible:false,full_body:false,opponent_visible:false,ball_visible:true,named_subject:'Neymar'};
- assert.equal((await referenceComposition(response(cropped),p,'data:image/png;base64,AA==')).decision,'text');
+ assert.equal((await referenceComposition(response(cropped),p,'data:image/png;base64,AA==')).decision,'reject');
+ assert.equal((await referenceComposition(response({...cropped,face_visible:true,full_body:true}),p,'data:image/png;base64,AA==')).decision,'limited');
  assert.equal((await referenceComposition(response({...cropped,named_subject:'Neymar'}),'Faça um vídeo desse jogador driblando','data:image/png;base64,AA==')).decision,'reject');
  assert.equal((await referenceComposition(response({...cropped,face_visible:true,full_body:true,opponent_visible:true}),p,'data:image/png;base64,AA==')).decision,'keep');
  assert.equal((await referenceComposition({run:async()=>({response:'invalid'})},p,'')).decision,'unknown');
@@ -458,4 +459,16 @@ test('video provider distinguishes terminal errors from ambiguous interruptions 
  assert.deepEqual(stableVideoRetry('FREE_VIDEO_RESOURCE',{quality:'quality',duration:8},{singleScene:false}),{quality:'fast',duration:8});
  for(const code of ['FREE_VIDEO_QUOTA','FREE_VIDEO_INTERNAL_QUOTA','FREE_VIDEO_AUTH','FREE_VIDEO_TIMEOUT_RENDER','FREE_VIDEO_NETWORK_QUEUE','FREE_VIDEO_INTERRUPTED','FREE_VIDEO_OFFLINE','FREE_VIDEO_RESULT'])assert.equal(stableVideoRetry(code,{quality:'hd',duration:8}),null);
  assert.equal(stableVideoRetry('FREE_VIDEO_REJECTED',{quality:'fast',duration:5}),null);
+});
+
+test('sent attachment preview is private and video planning receives actual reference pixels',async()=>{
+ const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const form=new FormData(),bytes=Uint8Array.of(255,216,255,1,255,217);form.set('file',new File([bytes],'photo.jpg',{type:'image/jpeg'}));
+ const up=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie:a},body:form}),e);assert.equal(up.status,200);
+ const photo=await up.json(),path='/api/workspace/attachment/'+photo.id+'/image';
+ const preview=await req(e,path,'GET',undefined,a);assert.equal(preview.status,200);assert.equal(preview.headers.get('content-type'),'image/jpeg');assert.match(preview.headers.get('cache-control'),/no-store/);assert.deepEqual(new Uint8Array(await preview.arrayBuffer()),bytes);
+ const other=await req(e,'/api/access/register','POST',{name:'Outra pessoa',email:'preview-other@example.test',password:crypto.randomUUID()});const cookie=other.headers.get('set-cookie').split(';')[0];assert.equal((await req(e,path,'GET',undefined,cookie)).status,404);
+ const {planMedia}=await import('../src/media-quality.mjs');const data='data:image/jpeg;base64,AA==';
+ const planned=await planMedia({run:async(model,args)=>{assert.equal(args.messages[1].content[1].image_url.url,data);assert.match(args.messages[1].content[0].text,/Barcelona/);return {response:JSON.stringify({scene:'A player in a Barcelona kit dribbles past a defender.'})};}},'Neymar no Barcelona driblando','video',data);
+ assert.match(planned,/Barcelona kit/);
 });

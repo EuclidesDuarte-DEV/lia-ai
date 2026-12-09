@@ -70,9 +70,11 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  }
  const endpoint=API+(file?'image_to_video':'text_to_video');
  const description=visualPrompt(prompt,'video',planned);
- const conditioned=file?('Use the supplied image as the opening visual reference. Keep the same depicted subject, preserving identity and appearance where visible. Continue the actual requested physical action, with independent body and object motion; fit the whole requested action inside the frame without zooming in or cutting off the head, and widen framing when needed. '+description).slice(0,2048):description;
+ // The model accepts English action descriptions directly; prioritize the semantic plan before verbose guidance.
+ const actionDescription=(planned?planned+'\n':'')+description;
+ const conditioned=file?('Use the supplied image as the opening visual reference. Keep the same depicted subject, preserving identity and appearance where visible. Continue the actual requested physical action, with independent body and object motion; fit the whole requested action inside the frame without zooming in or cutting off the head, and widen framing when needed. '+actionDescription).slice(0,2048):actionDescription.slice(0,2048);
  mark('submit');
- const r=await fixedFetch(fetcher,endpoint,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data:[conditioned,videoNegativePrompt(prompt)+(file?', unintended identity changes, face distortion, inconsistent appearance':''),file,null,profile.height,profile.width,file?'image-to-video':'text-to-video',duration,9,42,true,1,profile.texture]})});
+ const r=await fixedFetch(fetcher,endpoint,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data:[conditioned,videoNegativePrompt(prompt)+(file?', unintended identity changes, face distortion, inconsistent appearance':''),file,null,profile.height,profile.width,file?'image-to-video':'text-to-video',duration,9,42,true,3,profile.texture]})});
  await checkResponse(r);
  const event=(await r.json()).event_id;if(!/^[a-zA-Z0-9_-]{8,100}$/.test(event||''))throw Error('FREE_VIDEO_RESULT');
  mark('queue');
