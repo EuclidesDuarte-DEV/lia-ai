@@ -87,7 +87,7 @@ test('reference video UI asks permission before uploading and labels synthetic m
 test('attached image is routed to video before OCR; multi-scene preserves clips and explicit consent',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  assert.match(js,/imageIdAtSend&&referenceVideoRequest\(message\)/);assert.doesNotMatch(js,/imageIdAtSend && \(action === 'image' \|\| action === 'video'/);
- assert.match(js,/attachedReference&&!consent.checked/);assert.match(js,/joinVideoClips\(completed/);assert.match(js,/lastFrame\(url,signal\)/);assert.match(js,/completed\.push\(url\)/);
+ assert.match(js,/attachedReference&&useAttached&&!consent.checked/);assert.match(js,/referenceId=\(useAttached\?attachedReference:null\)/);assert.match(js,/joinVideoClips\(completed/);assert.match(js,/lastFrame\(url,signal\)/);assert.match(js,/completed\.push\(url\)/);
 });
 
 test('video 30 keeps full media framing, offers explicit new scene mode and displays heuristic QA',()=>{
