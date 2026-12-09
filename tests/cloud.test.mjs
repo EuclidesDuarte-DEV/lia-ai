@@ -313,10 +313,10 @@ test('studio media quality preserves style and improves requested action',async(
  assert.match(visualPrompt('Um homem correndo','video'),/running gait/);
  assert.match(visualPrompt('Um gato em aquarela','image'),/exact requested visual style/);
  assert.equal(visualPrompt('x'.repeat(2048),'image').length,2048);
- assert.deepEqual(videoProfile('quality','portrait'),{height:704,width:512,texture:true,quality:'quality'});
+ assert.deepEqual(videoProfile('quality','portrait'),{height:704,width:512,texture:false,quality:'quality'});
  const {freeVideo}=await import('../src/free-video.mjs');let n=0;
  const url='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abc/output.mp4';
- const result=await freeVideo('Uma mulher rindo',async(u,o)=>{if(++n===1){const d=JSON.parse(o.body).data;assert.equal(d[4],512);assert.equal(d[5],704);assert.equal(d[12],true);assert.match(d[0],/visibly laughs/);return Response.json({event_id:'job12345678'});}return new Response('event: complete\ndata: '+JSON.stringify([{video:{url}}])+'\n\n');},undefined,{quality:'quality'});
+ const result=await freeVideo('Uma mulher rindo',async(u,o)=>{if(++n===1){const d=JSON.parse(o.body).data;assert.equal(d[4],512);assert.equal(d[5],704);assert.equal(d[12],false);assert.match(d[0],/visibly laughs/);return Response.json({event_id:'job12345678'});}return new Response('event: complete\ndata: '+JSON.stringify([{video:{url}}])+'\n\n');},undefined,{quality:'quality'});
  assert.equal(result,url);
 });
 test('studio documents have styled headings, pagination and spreadsheet filters',()=>{
@@ -446,7 +446,6 @@ test('automatic video prompt settings and conservative composition checks',async
 
 test('video provider distinguishes terminal errors from ambiguous interruptions and supports stable fallback',async()=>{
  const {parseVideoSSE,providerFailure,freeVideo}=await import('../src/free-video.mjs');
- const {stableVideoRetry}=await import('../public/static/js/lia-video-project.mjs');
  assert.throws(()=>parseVideoSSE('event: error\ndata: null\n\n'),/FREE_VIDEO_REJECTED/);
  assert.throws(()=>parseVideoSSE('event: complete\ndata: [null]\n\n'),/FREE_VIDEO_REJECTED/);
  assert.throws(()=>parseVideoSSE('event: error\ndata: "CUDA out of memory"\n\n'),/FREE_VIDEO_RESOURCE/);
@@ -454,11 +453,6 @@ test('video provider distinguishes terminal errors from ambiguous interruptions 
  assert.equal(providerFailure(500,'CUDA out of memory'),'FREE_VIDEO_RESOURCE');
  assert.equal(parseVideoSSE('event: heartbeat\ndata: null\n\n'),null);
  let count=0;await assert.rejects(freeVideo('Pessoa correndo',async()=>++count===1?Response.json({event_id:'job12345678'}):new Response('event: heartbeat\ndata: null\n\n')),/FREE_VIDEO_INTERRUPTED/);
- assert.equal(stableVideoRetry('FREE_VIDEO_REJECTED',{quality:'hd',duration:8}),null);
- assert.deepEqual(stableVideoRetry('FREE_VIDEO_RESOURCE',{quality:'quality',duration:8}),{quality:'fast',duration:5});
- assert.deepEqual(stableVideoRetry('FREE_VIDEO_RESOURCE',{quality:'quality',duration:8},{singleScene:false}),{quality:'fast',duration:8});
- for(const code of ['FREE_VIDEO_QUOTA','FREE_VIDEO_INTERNAL_QUOTA','FREE_VIDEO_AUTH','FREE_VIDEO_TIMEOUT_RENDER','FREE_VIDEO_NETWORK_QUEUE','FREE_VIDEO_INTERRUPTED','FREE_VIDEO_OFFLINE','FREE_VIDEO_RESULT'])assert.equal(stableVideoRetry(code,{quality:'hd',duration:8}),null);
- assert.equal(stableVideoRetry('FREE_VIDEO_REJECTED',{quality:'fast',duration:5}),null);
 });
 
 test('sent attachment preview is private and video planning receives actual reference pixels',async()=>{
@@ -669,4 +663,67 @@ test('the reported short soccer prompt uses the official LTX-2.5 Space and store
  }finally{
   globalThis.fetch=original;
  }
+});
+
+test('video resubmits an opaque terminal failure once, in the same Space and at lower load',async()=>{
+ const {generateFreeVideo}=await import('../src/free-video.mjs');
+ const prompt='faça um video de uma pessoa correndo',stages=[],attempts=[];
+ const host='https://lightricks-ltx-video-distilled.hf.space';
+ const url=host+'/gradio_api/file=/tmp/gradio/test/final.mp4';
+ const motor=async(address,init)=>{
+  assert.equal(new URL(address).origin,host);
+  if(init.method==='POST'){
+   attempts.push(JSON.parse(init.body).data);
+   return Response.json({event_id:'videoJob'+attempts.length});
+  }
+  return new Response(attempts.length===1?'event: error\ndata: null\n\n':'event: complete\ndata: '+JSON.stringify([{video:{url}}])+'\n\n');
+ };
+ const result=await generateFreeVideo(prompt,motor,undefined,{allowAlternate:true,quality:'quality',duration:5,aspect:'landscape',onStage:s=>stages.push(s)});
+ assert.equal(result.url,url);
+ assert.equal(result.retried,true);
+ assert.equal(result.profile.quality,'fast');
+ assert.equal(stages.filter(s=>s==='retry').length,1);
+ assert.deepEqual(attempts.map(data=>[data[4],data[5],data[7],data[12]]),[[512,704,5,false],[320,448,5,false]]);
+ assert.equal(attempts[0][0],attempts[1][0]);
+});
+
+test('video uses the other verified Space for an explicit pre-queue outage only',async()=>{
+ const {generateFreeVideo}=await import('../src/free-video.mjs'),origins=[];
+ const backup='https://lightricks-ltx-2-5.hf.space',url=backup+'/gradio_api/file=/tmp/gradio/test/clean.mp4';
+ const options={allowAlternate:true,quality:'quality',duration:5,aspect:'landscape'};
+ const result=await generateFreeVideo('Uma pessoa correndo no parque',async(address,init)=>{
+  origins.push(new URL(address).origin);
+  if(origins.length===1)return new Response('queue full',{status:503});
+  assert.equal(new URL(address).origin,backup);
+  if(init.method==='POST')return Response.json({event_id:'videoJob123'});
+  return new Response('event: complete\ndata: '+JSON.stringify([{url}])+'\n\n');
+ },undefined,options);
+ assert.equal(result.url,url);
+ assert.match(result.provider,/LTX-2\.5/);
+ assert.equal(result.retried,true);
+ for(const [status,message,error] of [[429,'quota','FREE_VIDEO_QUOTA'],[403,'content filter','FREE_VIDEO_CONTENT'],[401,'unauthorized','FREE_VIDEO_AUTH']]){
+  let count=0;
+  await assert.rejects(generateFreeVideo('Um cachorro corre pelo gramado',async()=>{
+   count++;return new Response(message,{status});
+  },undefined,options),{message:error});
+  assert.equal(count,1);
+ }
+});
+
+test('assistant documents bypass obsolete validators while scripts keep asset caching',async()=>{
+ const {e}=fixture();
+ e.ASSETS.fetch=r=>{
+  const p=new URL(r.url).pathname;
+  const status=r.headers.has('if-none-match')?304:200;
+  return new Response(status===304?null:p,{status,headers:{etag:'"asset"','cache-control':'public, max-age=0, must-revalidate'}});
+ };
+ for(const path of ['/conversar?utm_source=chatgpt.com','/assistente','/assistente.html']){
+  const r=await req(e,path,'GET',undefined,'',{'if-none-match':'"old"'});
+  assert.equal(r.status,200);
+  assert.equal(await r.text(),'/assistente.html');
+  assert.equal(r.headers.get('cache-control'),'private, no-store');
+  assert.equal(r.headers.has('etag'),false);
+ }
+ const js=await req(e,'/static/js/app.js','GET',undefined,'',{'if-none-match':'"old"'});
+ assert.equal(js.status,304);
 });

@@ -70,7 +70,7 @@ export function videoProfile(quality='fast',aspect='landscape',reference=false){
  if(quality==='hd'){const [height,width]=aspect==='portrait'?[1024,576]:aspect==='square'?[768,768]:[576,1024];return {height,width,texture:true,quality:'hd'};}
  const high=quality==='quality';
  const [height,width]=high?(aspect==='portrait'?[704,512]:aspect==='square'?[576,576]:[512,704]):(aspect==='portrait'?[448,320]:aspect==='square'?[384,384]:[320,448]);
- return {height,width,texture:high,quality:high?'quality':'fast'};
+ return {height,width,texture:false,quality:high?'quality':'fast'};
 }
 
 // Composition only, never recognize or identify a person from the photo.

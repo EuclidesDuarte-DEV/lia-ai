@@ -41,18 +41,8 @@ export function automaticVideoOptions(prompt,{hasReference=false}={}){
  const aspect=/\b(?:vertical|reels|stories|tiktok|9:16)\b/.test(s)?'portrait':/\b(?:quadrad[oa]|1:1)\b/.test(s)?'square':'landscape';
  const style=/\b(?:dribl\w*|zagueir\w*|futebol|esportiv\w*)\b/.test(s)?'sports':/cinematogr/.test(s)?'cinematic':'original';
  const quality=/\b(?:qualidade rapida|modo rapido|baixa resolucao)\b/.test(s)?'fast':/\b(?:hd|full hd|4k|qualidade maxima|maxima qualidade|alta resolucao|720p|1080p)\b/.test(s)?'hd':/\b(?:qualidade alta|modo padrao)\b/.test(s)?'quality':'quality';
- const plan=projectDuration(prompt,style==='sports'&&!hasReference?SPORTS_VIDEO_SECONDS:undefined);
+ const plan=projectDuration(prompt,hasReference?undefined:SPORTS_VIDEO_SECONDS);
  return {...plan,aspect,quality,style,separateScenes:/\b(?:sem continuidade|cenas separadas|cenas independentes)\b/.test(s),continuity:/\b(?:continuidade|continuar a cena|mesma cena)\b/.test(s)&&!/\b(?:sem|nao)\s+continuidade\b/.test(s),textOnly:/\b(?:sem (?:usar )?(?:a )?foto|sem (?:usar )?(?:a )?imagem|apenas (?:pelo |por )?texto|so (?:pelo |por )?texto|ignorar (?:a )?foto)\b/.test(s)};
-}
-
-// Only retry confirmed terminal failures; never retry quota, auth, timeouts,
-// network interruptions or an unknown submission state automatically.
-export function stableVideoRetry(code,current,{singleScene=true}={}){
- if(!['FREE_VIDEO_RESOURCE','FREE_VIDEO_INPUT'].includes(code))return null;
- const quality=current.quality==='hd'?'quality':'fast';
- const duration=singleScene?Math.min(current.duration,quality==='quality'?6:5):current.duration;
- if(quality===current.quality&&duration===current.duration)return null;
- return {quality,duration};
 }
 
 export function requiresAttachedPhoto(prompt){

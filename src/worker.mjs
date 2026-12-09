@@ -48,14 +48,28 @@ async function freeVoiceModel(path){
   return new Response(upstream.body,{headers:{'Content-Type':path.endsWith('.json')?'application/json':'application/octet-stream','Cache-Control':'public, max-age=604800','X-Content-Type-Options':'nosniff'}});
  }catch{return err(503,'Não foi possível carregar a voz neural.');}
 }
+async function assistantPage(r,e){
+ const headers=new Headers(r.headers);
+ headers.delete('if-none-match');
+ headers.delete('if-modified-since');
+ const request=new Request(new URL('/assistente.html',r.url),{method:r.method,headers});
+ const asset=await e.ASSETS.fetch(request);
+ const output=new Response(asset.body,asset);
+ output.headers.set('cache-control','private, no-store');
+ output.headers.set('cloudflare-cdn-cache-control','no-store');
+ output.headers.delete('etag');
+ return output;
+}
+
 async function handle(r,e){const u=new URL(r.url),p=u.pathname,m=r.method;
- if(!p.startsWith('/api/')){const pages={'/':'/portal-assets/index.html','/conversar':'/assistente.html','/assistente':'/assistente.html','/servicos':'/portal-assets/servicos.html','/projetos':'/portal-assets/projetos.html','/contato':'/portal-assets/contato.html','/neural':'/neural.html'};return e.ASSETS.fetch(pages[p]?new Request(new URL(pages[p],u),r):r);}
+ if((m==='GET'||m==='HEAD')&&['/conversar','/assistente','/assistente.html'].includes(p))return assistantPage(r,e);
+ if(!p.startsWith('/api/')){const pages={'/':'/portal-assets/index.html','/servicos':'/portal-assets/servicos.html','/projetos':'/portal-assets/projetos.html','/contato':'/portal-assets/contato.html','/neural':'/neural.html'};return e.ASSETS.fetch(pages[p]?new Request(new URL(pages[p],u),r):r);}
  if(m!=='GET'&&m!=='HEAD'&&((r.headers.get('origin')&&r.headers.get('origin')!==u.origin)||r.headers.get('sec-fetch-site')==='cross-site'))return err(403,'Origem não permitida.');
  if(e.LIA_PREVIEW==='true'){if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-multiuser-rc1',preview:true,database:false,registration_open:false,ai_configured:false,inference_verified:false});return err(503,'Esta é uma prévia visual. Cadastro e dados privados estão disponíveis somente na produção.','preview_only');}
  if(m==='GET'&&p.startsWith('/api/lia-free-model/'))return freeVoiceModel(p.slice('/api/lia-free-model/'.length));
  if(m==='GET'&&p.startsWith('/api/lia-model/'))return voiceModel(p.slice('/api/lia-model/'.length));
  await ensureSchema(e);
- if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-interface28',video_revision:'39',max_video_project_seconds:MAX_PROJECT_SECONDS,database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),brain_version:BRAIN_VERSION,inference_verified:false});
+ if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-interface28',video_revision:'40',max_video_project_seconds:MAX_PROJECT_SECONDS,database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),brain_version:BRAIN_VERSION,inference_verified:false});
  const accountResponse=await access(r,e,p,m);if(accountResponse)return accountResponse;
  const account=await accountSession(r,e);if(!account)return err(403,'Entre ou crie sua conta na LIA.','signup_required');e={...e,account};
  const cloudToolResponse=await publicTools(r,e,p,m);if(cloudToolResponse)return cloudToolResponse;

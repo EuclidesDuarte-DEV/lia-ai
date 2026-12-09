@@ -17,6 +17,7 @@ function needsOpeningFrame(prompt,style){return style==='sports'||/\b(?:corpo in
 
 const SCENE_STATUS={
  planning:'Planejando o movimento…',
+ retry:'A primeira tentativa falhou. Ajustando a geração e tentando novamente…',
  upload:'Enviando a referência autorizada…',
  submit:'Enviando o pedido ao motor…',
  queue:'Pedido recebido. Abrindo a fila…',
@@ -118,27 +119,23 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
    const sceneLabel='Cena '+(index+1)+'/'+scenes.length+' ('+scenes[index]+' s). ';
    smartText(node,sceneLabel+'Preparando o pedido…');
    try{
-    let data,signal,attempt={quality:activeQuality,duration:scenes[index]};
-    for(let retry=0;retry<=1;retry++){
-     signal=typeof AbortSignal.any==='function'?AbortSignal.any([controller.signal,AbortSignal.timeout(325000)]):controller.signal;
-     const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},body:JSON.stringify({prompt:scenePrompt(prompt,index,scenes.length,style),confirm_external:true,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:attempt.duration,quality:attempt.quality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
-     const result=await videoResult(response,stage=>smartText(node,sceneLabel+stage));
-     data=result.data;
-     if(result.ok)break;
-     lastFailureCode=data.code||'';
-     // Keep the original reference across retries; only an explicit user choice can omit it.
-     const fallback=retry===0&&!controller.signal.aborted?stableVideoRetry(data.code,attempt,{singleScene:false}):null;
-     if(!fallback)throw Error(data.detail||'Motor gratuito indisponível.');
-     attempt=fallback;
-     smartText(node,'A GPU encerrou a tentativa. Tentando novamente com configuração mais estável: '+attempt.duration.toLocaleString('pt-BR')+' s, '+(attempt.quality==='fast'?'modo rápido':'qualidade alta')+'. '+sceneNotice);
+    const signal=typeof AbortSignal.any==='function'?AbortSignal.any([controller.signal,AbortSignal.timeout(325000)]):controller.signal;
+    const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},body:JSON.stringify({prompt:scenePrompt(prompt,index,scenes.length,style),confirm_external:true,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:scenes[index],quality:activeQuality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
+    const result=await videoResult(response,stage=>smartText(node,sceneLabel+stage));
+    const data=result.data;
+    if(!result.ok){lastFailureCode=data.code||'';throw Error(data.detail||'Motor gratuito indisponível.');}
+    lastFailureCode='';
+    activeQuality=data.quality||activeQuality;
+    const adapted=data.retried===true||activeQuality!==quality;
+    if(adapted){
+     const note=document.createElement('p');note.className='chat-result';
+     note.textContent='Configuração adaptada por falha da GPU. Motor usado: '+data.provider+'.';
+     node.parentElement.append(note);
     }
-    activeQuality=attempt.quality;lastFailureCode='';
-    const adapted=attempt.quality!==quality||attempt.duration!==scenes[index];
-    if(adapted){const note=document.createElement('p');note.className='chat-result';note.textContent='Configuração adaptada por falha da GPU: '+attempt.duration.toLocaleString('pt-BR')+' s · '+(attempt.quality==='fast'?'modo rápido':'qualidade alta')+'.';node.parentElement.append(note);}
     if(data.status!=='done'||data.kind!=='generative_video'||!/^\/api\/workspace\/video\/free\/[a-f0-9]{32}$/.test(data.url))throw Error('O provedor não devolveu vídeo válido.');
     if(referenceId&&data.reference_used!==true)throw Error('O motor não confirmou o uso da foto. O resultado não será apresentado como vídeo com referência.');
     if(data.reference_reason==='limited'||data.reference_reason==='unverified'){const notice=document.createElement('p');notice.className='chat-result';notice.textContent=data.reference_reason==='limited'?'Foto utilizada como quadro inicial; adversário ou bola não estavam visíveis na referência. A cena pode precisar de uma foto mais aberta.':'Foto utilizada; não foi possível verificar o enquadramento inicial.';node.parentElement.append(notice);}
-    if(scenes.length===1){const video=showClip(data.url,1,'mp4',false,data.reference_used===true);smartText(node,(adapted?'Prévia adaptada após falha da GPU. ':'Vídeo gerado por '+data.provider+'. ')+'Confira se a cena corresponde ao pedido.');video.addEventListener('loadedmetadata',()=>{if(Number.isFinite(video.duration))smartText(node,(adapted?'Prévia adaptada: ':'Vídeo criado: ')+video.duration.toFixed(1).replace('.',',')+' s. '+(adapted?'Pedido original: '+duration+' s. ':'')+'Confira a cena e baixe antes de expirar.');},{once:true});video.addEventListener('error',()=>smartText(node,'O arquivo temporário do motor não pôde ser reproduzido.'),{once:true});return adapted?'Prévia de vídeo adaptada; duração ou qualidade reduzida.':'Vídeo generativo LTX-Video criado.';}
+    if(scenes.length===1){const video=showClip(data.url,1,'mp4',false,data.reference_used===true);smartText(node,(adapted?'Prévia adaptada após falha da GPU. ':'Vídeo gerado por '+data.provider+'. ')+'Confira se a cena corresponde ao pedido.');video.addEventListener('loadedmetadata',()=>{if(Number.isFinite(video.duration))smartText(node,(adapted?'Prévia adaptada: ':'Vídeo criado: ')+video.duration.toFixed(1).replace('.',',')+' s. '+(adapted?'Pedido original: '+duration+' s. ':'')+'Confira a cena e baixe antes de expirar.');},{once:true});video.addEventListener('error',()=>smartText(node,'O arquivo temporário do motor não pôde ser reproduzido.'),{once:true});return adapted?'Vídeo produzido com configuração adaptada.':'Vídeo generativo LTX-Video criado.';}
     const downloaded=await fetch(data.url,{signal});if(!downloaded.ok||!/^video\/mp4/i.test(downloaded.headers.get('content-type')||''))throw Error('Não foi possível salvar a cena gerada.');
     const blob=await downloaded.blob();if(!blob.size||blob.size>40000000)throw Error('Arquivo de cena inválido ou muito grande.');
     const url=keep(blob);completed.push(url);showClip(url,index+1,'mp4',false,data.reference_used===true);storedBytes+=blob.size;if(storedBytes>160000000&&index<scenes.length-1){failure='Limite de memória da montagem atingido. Salve as cenas geradas.';break;}

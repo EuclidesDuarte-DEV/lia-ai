@@ -1,22 +1,22 @@
-import {visualPrompt,videoProfile,videoNegativePrompt,sportsVideoPrompt} from './media-quality.mjs';
+import {visualPrompt,videoProfile,videoNegativePrompt,sportsVideoPrompt,mediaIntent} from './media-quality.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,SPORTS_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 // Official Gradio endpoint. Optional operator-authorized HF token; no paid fallback or quota bypass.
 const HOST='https://lightricks-ltx-video-distilled.hf.space';
-const SPORTS_HOST='https://lightricks-ltx-2-5.hf.space';
+const MODERN_HOST='https://lightricks-ltx-2-5.hf.space';
 export const FREE_VIDEO_MODEL='LTX-Video 13B Distilled (Hugging Face ZeroGPU)';
-export const SPORTS_VIDEO_MODEL='LTX-2.5 Distilled (Hugging Face ZeroGPU)';
-export function sportsVideoProfile(quality,aspect){
+export const MODERN_VIDEO_MODEL='LTX-2.5 Distilled (Hugging Face ZeroGPU)';
+export function modernVideoProfile(quality,aspect){
  const short=512,long=quality==='fast'?768:832;
  const [height,width]=aspect==='portrait'?[long,short]:aspect==='square'?[576,576]:[short,long];
  return {height,width,texture:true,quality};
 }
 export function validVideoUrl(value,expectedOrigin){
- try{const u=new URL(value,HOST);if(![HOST,SPORTS_HOST].includes(u.origin)||expectedOrigin&&u.origin!==expectedOrigin||u.username||u.password||u.search||u.hash||!/^\/(?:gradio_api\/)?file=\/[A-Za-z0-9_./-]+\.mp4$/i.test(u.pathname)||u.pathname.includes('..'))return null;return u.href;}catch{return null;}
+ try{const u=new URL(value,HOST);if(![HOST,MODERN_HOST].includes(u.origin)||expectedOrigin&&u.origin!==expectedOrigin||u.username||u.password||u.search||u.hash||!/^\/(?:gradio_api\/)?file=\/[A-Za-z0-9_./-]+\.mp4$/i.test(u.pathname)||u.pathname.includes('..'))return null;return u.href;}catch{return null;}
 }
 export function providerFailure(status,body=''){
  const message=String(body).slice(0,2000);
- if(/out of memory|cuda oom|cuda error.*memory|insufficient (?:gpu )?memory|resource exhausted|allocation failed/i.test(message))return 'FREE_VIDEO_RESOURCE';
  if(status===429||/quota|rate.?limit|too many requests/i.test(message))return 'FREE_VIDEO_QUOTA';
+ if(/out of memory|cuda oom|cuda error.*memory|insufficient (?:gpu )?memory|resource exhausted|allocation failed/i.test(message))return 'FREE_VIDEO_RESOURCE';
  if(/content (?:policy|filter|moderation)|flagged|nsfw|safety (?:filter|check)/i.test(message))return 'FREE_VIDEO_CONTENT';
  if(status===401||status===403||/log.?in|sign.?in|authentication|not authenticated|unauthorized/i.test(message))return 'FREE_VIDEO_AUTH';
  if([400,422].includes(status)||/validation error|invalid input|parameter/i.test(message))return 'FREE_VIDEO_INPUT';
@@ -67,15 +67,15 @@ export function spaceDuration(seconds){
  return Math.min(MAX_VIDEO_SECONDS,Math.ceil(minimum/3)/10);
 }
 
-export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape',planned='',reference=null,sports=false}={}){
- if(!validVideoDuration(duration)||sports&&(reference||duration<1||duration>SPORTS_VIDEO_SECONDS))throw Error('FREE_VIDEO_DURATION');
- const host=sports?SPORTS_HOST:HOST;
+export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape',planned='',reference=null,modern=false}={}){
+ if(!validVideoDuration(duration)||modern&&(reference||duration<1||duration>SPORTS_VIDEO_SECONDS))throw Error('FREE_VIDEO_DURATION');
+ const host=modern?MODERN_HOST:HOST;
  let stage='submit';
  const mark=value=>{stage=value;onStage(value);};
  try{
  const deadline=AbortSignal.timeout(300000),requestSignal=signal&&typeof AbortSignal.any==='function'?AbortSignal.any([signal,deadline]):deadline;
  const headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'LIA-AI/2.0',...hfAuthorization(token)};
- const profile=sports?sportsVideoProfile(quality,aspect):videoProfile(quality,aspect,!!reference);
+ const profile=modern?modernVideoProfile(quality,aspect):videoProfile(quality,aspect,!!reference);
  let file=null;
  if(reference){
   mark('upload');
@@ -88,12 +88,12 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
   if(typeof path!=='string'||!/^\/tmp\/gradio\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+\.(?:png|jpg|jpeg)$/i.test(path)||path.includes('..'))throw Error('FREE_VIDEO_REFERENCE');
   file={path,orig_name:name,mime_type:reference.mime,meta:{_type:'gradio.FileData'}};
  }
- const endpoint=host+'/gradio_api/call/'+(sports?'run':file?'image_to_video':'text_to_video');
- const actionDescription=sports?'':visualPrompt(prompt,'video',planned);
+ const endpoint=host+'/gradio_api/call/'+(modern?'run':file?'image_to_video':'text_to_video');
+ const actionDescription=modern?'':visualPrompt(prompt,'video',planned);
  const conditioned=file?('Use the supplied image as the opening visual reference. Keep the same depicted subject, preserving identity and appearance where visible. Continue the actual requested physical action, with independent body and object motion; fit the whole requested action inside the frame without zooming in or cutting off the head, and widen framing when needed. '+actionDescription).slice(0,2048):actionDescription.slice(0,2048);
  mark('submit');
- const data=sports
-  ? [sportsVideoPrompt(prompt,planned),null,profile.height,profile.width,Math.ceil(duration*2)/2,42,'conv',false,true,false]
+ const data=modern
+  ? [mediaIntent(prompt,'video').soccer?sportsVideoPrompt(prompt,planned):visualPrompt(prompt,'video',planned),null,profile.height,profile.width,Math.ceil(duration*2)/2,42,'conv',false,true,false]
   : [conditioned,videoNegativePrompt(prompt)+(file?', unintended identity changes, face distortion, inconsistent appearance':''),file,null,profile.height,profile.width,file?'image-to-video':'text-to-video',spaceDuration(duration),9,42,true,3,profile.texture];
  const r=await fixedFetch(fetcher,host,endpoint,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data})});
  await checkResponse(r);
@@ -105,8 +105,33 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  const reader=result.body.getReader(),decoder=new TextDecoder();let raw='';
  try{while(true){const item=await reader.read();if(item.done)break;raw+=decoder.decode(item.value,{stream:true});if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');const boundary=raw.lastIndexOf('\n\n'),crlf=raw.lastIndexOf('\r\n\r\n');const end=Math.max(boundary>=0?boundary+2:0,crlf>=0?crlf+4:0);if(end){const url=parseVideoSSE(raw.slice(0,end),host);if(url)return url;raw=raw.slice(end);}}raw+=decoder.decode();const url=parseVideoSSE(raw,host);if(url)return url;throw Error('FREE_VIDEO_INTERRUPTED');}
  finally{void reader.cancel().catch(()=>{});}
- }catch(error){if(error?.name==='TimeoutError'||/timeout/i.test(String(error?.cause?.code||'')))throw Error('FREE_VIDEO_TIMEOUT_'+stage.toUpperCase());if(error instanceof TypeError)throw Error('FREE_VIDEO_NETWORK_'+stage.toUpperCase());throw error;}
+ }catch(error){if(error?.name==='TimeoutError'||/timeout/i.test(String(error?.cause?.code||'')))throw Error('FREE_VIDEO_TIMEOUT_'+stage.toUpperCase());if(error instanceof TypeError)throw Error('FREE_VIDEO_NETWORK_'+stage.toUpperCase());if(error instanceof Error)error.videoStage=stage;throw error;}
 }
+export async function generateFreeVideo(prompt,fetcher,signal,{allowAlternate=false,onStage=()=>{},...options}){
+ const deadline=AbortSignal.timeout(285000);
+ const requestSignal=signal?AbortSignal.any([signal,deadline]):deadline;
+ let attempt=options;
+ let retried=false;
+ for(;;){
+  try{
+   const url=await freeVideo(prompt,fetcher,requestSignal,{...attempt,onStage});
+   const profile=attempt.modern?modernVideoProfile(attempt.quality,attempt.aspect):videoProfile(attempt.quality,attempt.aspect,!!attempt.reference);
+   return {url,provider:attempt.modern?MODERN_VIDEO_MODEL:FREE_VIDEO_MODEL,profile,retried};
+  }catch(error){
+   if(retried||requestSignal.aborted)throw error;
+   const unavailableBeforeQueue=error?.videoStage==='submit'&&['FREE_VIDEO_OFFLINE','FREE_VIDEO_ENDPOINT'].includes(error.message);
+   const lowerLoad=['FREE_VIDEO_REJECTED','FREE_VIDEO_RESOURCE','FREE_VIDEO_INPUT'].includes(error?.message)&&attempt.quality!=='fast';
+   // The alternate Space is used only after a confirmed pre-queue outage.
+   // An opaque end-of-job failure can only retry the same request on the same Space.
+   if(unavailableBeforeQueue&&allowAlternate)attempt={...attempt,modern:!attempt.modern,quality:'fast'};
+   else if(lowerLoad)attempt={...attempt,quality:'fast'};
+   else throw error;
+   retried=true;
+   onStage('retry');
+  }
+ }
+}
+
 export async function serveFreeVideo(url,range,fetcher=fetch,token){
  const safe=validVideoUrl(url);if(!safe)return new Response('Vídeo inválido.',{status:404});
  const headers=hfAuthorization(token);if(range&&/^bytes=\d*-\d*$/.test(range))headers.Range=range;
