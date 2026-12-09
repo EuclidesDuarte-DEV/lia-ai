@@ -390,3 +390,14 @@ test('reference videos require explicit consent and account ownership before ext
  const photo=await up.json();const other=await req(e,'/api/access/register','POST',{name:'Outra pessoa',email:'i2v-other@example.test',password:crypto.randomUUID()});const cookie=other.headers.get('set-cookie').split(';')[0];
  assert.equal((await req(e,'/api/workspace/video/free','POST',{...baseRequest,reference_id:photo.id,confirm_reference:true},cookie)).status,404);
 });
+
+test('reference video routing, sports framing and scene plans support long requests',async()=>{
+ const {referenceVideoRequest,projectDuration,splitScenes,scenePrompt}=await import('../public/static/js/lia-video-project.mjs');
+ const {visualPrompt,videoProfile}=await import('../src/media-quality.mjs');
+ const request='faça um video desse jogador, neymar, dando um drible em um zagueiro';
+ assert.equal(route(request,true).action,'video');assert.equal(route('anime essa foto',true).action,'video');assert.equal(route('analise essa foto',true).action,'chat');assert.equal(referenceVideoRequest('crie um código Python para gerar vídeo'),false);
+ assert.match(visualPrompt(request,'video'),/ball close to the feet/);assert.match(visualPrompt(request,'video'),/both players and the ball visible/);
+ assert.equal(projectDuration('vídeo de 1 minuto').seconds,60);assert.equal(projectDuration('vídeo de 2 minutos').limited,true);
+ for(const seconds of [0.3,5,8.5,8.6,15,30,60]){const clips=splitScenes(seconds);assert.ok(clips.every(x=>x>=0.3&&x<=8.5));assert.equal(Math.round(clips.reduce((a,b)=>a+b,0)*10),Math.round(seconds*10));assert.ok(clips.length<=8);}
+ assert.throws(()=>splitScenes(61));assert.match(scenePrompt(request,1,3,'sports'),/Scene 2 of 3/);assert.equal(videoProfile('hd','landscape').width,1024);
+});

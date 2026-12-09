@@ -6,7 +6,7 @@ test('floating LIA requests native window before audio and leaves original avata
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  const pip=readFileSync(new URL('../public/static/js/lia-floating.mjs',import.meta.url),'utf8');
- assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=interface27/);
+ assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=interface28/);
  assert.match(js,/void unlockAudio\(\); toggleMicrophone\(\)/);assert.doesNotMatch(js,/floatingLia\?\.autoOpen/);
  assert.match(js,/dom\.composer\.addEventListener\('submit', e => \{ e\.preventDefault\(\);/);assert.match(pip,/setActionHandler\('enterpictureinpicture'/);
  assert.match(js,/onClose:\(\)=>\{disableMicrophone\(\);abortCurrent\(\);\}/);
@@ -42,7 +42,7 @@ test('unsupported browser leaves the existing conversation untouched',async()=>{
 
 test('video requests use actual video endpoint rather than automatic still-image fallback',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/await createRequestedVideo\(message,result\)/);
+ assert.match(js,/await createRequestedVideo\(message,result,imageIdAtSend\)/);
  assert.match(js,/fetch\('\/api\/workspace\/video\/free'/);
  assert.match(js,/if\(!status\.generative\)/);
  assert.match(js,/confirm_external:true/);assert.match(js,/a\.download='LIA_video.mp4'/);assert.doesNotMatch(js,/Experimentar Wan 2\.2/);
@@ -52,12 +52,12 @@ test('video requests use actual video endpoint rather than automatic still-image
 
 test('video UI exposes a duration selector and real metadata duration',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/videoDurationRequest\(prompt\)/);assert.match(js,/duration_seconds:duration/);assert.match(js,/field\.max='8\.5'/);assert.match(js,/loadedmetadata/);
+ assert.match(js,/projectDuration\(prompt\)/);assert.match(js,/duration_seconds:scenes\[index\]/);assert.match(js,/field\.max='60'/);assert.match(js,/loadedmetadata/);
 });
 
 test('studio video UI allows high texture or fast mode and aspect ratio',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/Alta · textura aprimorada/);assert.match(js,/duration_seconds:duration,quality,aspect/);
+ assert.match(js,/Alta · textura aprimorada/);assert.match(js,/duration_seconds:scenes\[index\],quality,aspect/);
 });
 
 test('native PiP callback respects settings, resets a dismissed session and preserves voice on tab return',async()=>{
@@ -82,4 +82,10 @@ test('native PiP callback respects settings, resets a dismissed session and pres
 test('reference video UI asks permission before uploading and labels synthetic media',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  assert.match(js,/Foto de referência \(opcional\)/);assert.match(js,/Space público do Hugging Face/);assert.match(js,/!consent\.checked/);assert.match(js,/confirm_reference:true/);assert.match(js,/conteúdo sintético/);
+});
+
+test('attached image is routed to video before OCR; multi-scene preserves clips and explicit consent',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(js,/imageIdAtSend&&referenceVideoRequest\(message\)/);assert.doesNotMatch(js,/imageIdAtSend && \(action === 'image' \|\| action === 'video'/);
+ assert.match(js,/attachedReference&&!consent.checked/);assert.match(js,/joinVideoClips\(completed/);assert.match(js,/lastFrame\(url,signal\)/);assert.match(js,/completed\.push\(url\)/);
 });

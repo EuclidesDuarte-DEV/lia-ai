@@ -15,6 +15,8 @@ export function mediaIntent(prompt,kind){
  const dance=!/\b(?:nao|sem|not|without)\b.{0,24}\b(?:dancando|dancar|dance|dancing)\b/.test(n)&&/\b(?:dancando|dancar|dance|dancing)\b/.test(n);
  const subject=/\b(?:homem|man)\b/.test(n)?'A man':/\b(?:mulher|woman)\b/.test(n)?'A woman':/\b(?:crianca|child)\b/.test(n)?'A child':/\b(?:menino|boy)\b/.test(n)?'A boy':/\b(?:menina|girl)\b/.test(n)?'A girl':/\b(?:pessoas|people|homens|mulheres)\b/.test(n)?'People':'A person';
  const details=[];
+ const soccer=/\b(?:dribl\w*|zagueir\w*|futebol|soccer|football|jogador|defender)\b/.test(n)&&/\b(?:dribl\w*|zagueir\w*|defender)\b/.test(n)&&!/\b(?:nao|sem|without|not)\b.{0,25}\b(?:dribl\w*|defender)\b/.test(n);
+ if(soccer){details.push('A football player performing the requested dribble past a defender on the pitch. Keep the requested player, kit and setting. Show the ball close to the feet, a believable change of direction, a defender reacting, and realistic foot contact.');if(!crop)details.push('Wide sports camera framing: both players and the ball visible, including their feet.');if(kind==='video')details.push('Follow the action continuously; the attacker moves past the defender while retaining ball control.');}
  if(human&&running){
   details.push(subject+' running'+(/\b(?:parque|park)\b/.test(n)?' in a park':'')+'.');
   if(!crop)details.push('Wide full-body framing, head and both feet visible, enough space around the runner, natural athletic posture. Keep the requested clothing and appearance; if unspecified, ordinary appropriate running clothes. No isolated torso or unrelated fashion pose.');
@@ -22,7 +24,7 @@ export function mediaIntent(prompt,kind){
  }
  if(human&&laugh)details.push(subject+' visibly laughs'+(kind==='video'?' throughout the shot: mouth opens naturally in laughter, cheeks lift, eyes crinkle, shoulders move rhythmically; the expression is joyful, not neutral.':', natural open smile, lifted cheeks and expressive eyes.'));
  if(human&&dance)details.push(kind==='video'?'Show continuous coordinated body movement matching the requested dance.':'Capture an expressive dance pose matching the request.');
- return {original,realistic,details,running,human,crop};
+ return {original,realistic,details,running,human,crop,soccer};
 }
 export function visualPrompt(prompt,kind,planned=''){
  const i=mediaIntent(prompt,kind);
@@ -53,6 +55,7 @@ export async function planMedia(ai,prompt,kind){
  }catch{return '';}finally{clearTimeout(timer);}
 }
 export function videoProfile(quality='fast',aspect='landscape'){
+ if(quality==='hd'){const [height,width]=aspect==='portrait'?[1024,576]:aspect==='square'?[768,768]:[576,1024];return {height,width,texture:true,quality:'hd'};}
  const high=quality==='quality';
  const [height,width]=high?(aspect==='portrait'?[704,512]:aspect==='square'?[576,576]:[512,704]):(aspect==='portrait'?[448,320]:aspect==='square'?[384,384]:[320,448]);
  return {height,width,texture:high,quality:high?'quality':'fast'};
