@@ -17,6 +17,8 @@ migrations_dir = "migrations"
 [ai]
 binding = "AI"
 [vars]
+# LIA Creative: prohibit paid video inference in production.
+LIA_PAID_VIDEO_ENABLED = "false"
 CLOUD_AI_ENABLED = "true"
 LIA_PUBLIC_TOOLS = "true"
 OLLAMA_ENABLED = "false"
@@ -31,6 +33,7 @@ crons = ["17 4 * * *"]
 # Preview builds are visual-only until a separate staging database is configured.
 # Never bind previews to the production D1 or production inference engines.
 [previews.vars]
+LIA_PAID_VIDEO_ENABLED = "false"
 LIA_PREVIEW = "true"
 LIA_PUBLIC_TOOLS = "false"
 LIA_MODEL = "@cf/google/gemma-4-26b-a4b-it"
