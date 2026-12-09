@@ -1,4 +1,4 @@
-import {visualPrompt,videoProfile,planMedia,normalizeMediaRequest,referenceSceneNeeds,referenceComposition} from './media-quality.mjs';
+import {visualPrompt,videoProfile,planMedia,normalizeMediaRequest,referenceSceneNeeds,referenceComposition,composeOpeningFrame} from './media-quality.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 import {MAX_PROJECT_SECONDS} from '../public/static/js/lia-video-project.mjs';
 import {freeVideo,serveFreeVideo,FREE_VIDEO_MODEL,hfAuthorization} from './free-video.mjs';
@@ -57,6 +57,33 @@ export async function publicTools(r,e,p,m){
   if(!f)return err(404,'Foto não encontrada.');
   try{const match=f.body.match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!match)throw Error();const bytes=decode(match[2]);if(imageType(bytes)!==match[1])throw Error();return new Response(bytes,{headers:{...head,'content-type':'image/'+match[1],'content-disposition':'inline','cross-origin-resource-policy':'same-origin'}});}catch{return err(422,'Foto inválida.');}
  }
+ if(p==='/api/workspace/video/prepare'&&m==='POST'){
+  if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'Preparação visual indisponível.');
+  if(Number(r.headers.get('content-length')||0)>310000)return err(413,'Referência reduzida muito grande.');
+  const form=await r.formData(),sourceId=form.get('source_id'),prompt=String(form.get('prompt')||'').trim(),aspect=['landscape','portrait','square'].includes(form.get('aspect'))?form.get('aspect'):'landscape',file=form.get('reference');
+  if(form.get('confirm_reference')!=='true'||typeof sourceId!=='string'||!/^[a-f0-9]{32}$/.test(sourceId)||prompt.length<8||prompt.length>1500||!file||typeof file.arrayBuffer!=='function'||file.size>250000)return err(422,'Referência ou autorização inválida.');
+  const original=await DB(e,"SELECT body FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",sourceId,e.account.id).first();
+  if(!original)return err(404,'Foto não encontrada nesta conta.');
+  const bytes=new Uint8Array(await file.arrayBuffer()),type=imageType(bytes);
+  if(!type)return err(422,'Referência reduzida inválida.');
+  // Bound additional image inference, even for Premium accounts. No paid gateway or token switch.
+  if(!await quota(e,'video-opening-frame',4,12))return json({ok:false,code:'FRAME_QUOTA',detail:'Limite de preparação de cenas atingido. A foto original continua no chat.'},429);
+  try{
+   const planned=await planMedia(e.AI,prompt,'video',original.body);
+   const image=await composeOpeningFrame(e.AI,prompt,{bytes,mime:'image/'+type},aspect,planned);
+   const generated=decode(image),format=imageType(generated);
+   if(!format||generated.length>1200000)throw Error('FRAME_INVALID');
+   const data='data:image/'+format+';base64,'+image;
+   const composition=await referenceComposition(e.AI,prompt,data,aspect);
+   if(['reject','limited'].includes(composition.decision))return json({ok:false,code:'FRAME_COMPOSITION',detail:'O quadro preparado não contém todos os elementos solicitados. Nenhum vídeo foi enviado à GPU.'},422);
+   const key=id();
+   await DB(e,'INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'LIA_quadro_inicial.'+(format==='jpeg'?'jpg':'png'),'image',data,now()).run();
+   return json({id:key,source_id:sourceId,composition:composition.decision,synthetic:true,provider:'Workers AI FLUX.2 klein 9B'});
+  }catch(error){
+   if(Number(error?.status||error?.statusCode)===429||/quota|rate.limit|neurons/i.test(String(error?.message||'')))return json({ok:false,code:'FRAME_QUOTA',detail:'Cota do editor de imagens atingida. Nenhum vídeo foi enviado à GPU.'},429);
+   return json({ok:false,code:'FRAME_UNAVAILABLE',detail:'O editor não conseguiu preparar a cena. Sua foto original foi preservada.'},503);
+  }
+ }
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; 1 imagem por conta/dia, 2 para contas comuns.'):'Gerador ainda indisponível.'});
  if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality','hd'],max_project_seconds:MAX_PROJECT_SECONDS,image_to_video:true,reference_notice:'A foto será enviada a um Space público do Hugging Face e pode ficar temporariamente acessível fora da LIA. Use apenas imagens autorizadas e não sensíveis.',unlimited_internal:!!videoToken(e),provider_quota_applies:true,hint:'LTX-Video por GPU pública compartilhada; cota e disponibilidade externas. Sem fallback pago.'});
  if(p==='/api/workspace/video/free'&&m==='POST'){
@@ -88,7 +115,7 @@ export async function publicTools(r,e,p,m){
    const planned=await planMedia(e.AI,prompt,'video',reference?referenceData:null);
    const url=await freeVideo(prompt,fetch,r.signal,{token:videoToken(e),duration,quality,aspect,planned,reference}),key=id();
    try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
-   return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,duration_seconds:duration,quality,...videoProfile(quality,aspect),temporary:true});
+   return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,duration_seconds:duration,quality,...videoProfile(quality,aspect,!!reference),temporary:true});
   }catch(error){
    const code=error?.name==='TimeoutError'?'FREE_VIDEO_TIMEOUT':error?.message;
    const errors={FREE_VIDEO_QUOTA:[429,'A cota externa da GPU gratuita foi atingida. Aguarde a renovação do provedor.'],FREE_VIDEO_AUTH:[503,'O Hugging Face exige autenticação para esta GPU. Uma conta gratuita autorizada é necessária.'],FREE_VIDEO_INPUT:[502,'O motor recusou os parâmetros de geração.'],FREE_VIDEO_ENDPOINT:[503,'A API pública de vídeo não está disponível neste endereço.'],FREE_VIDEO_OFFLINE:[503,'A GPU externa está offline ou com fila cheia.'],FREE_VIDEO_TIMEOUT:[504,'O motor excedeu o tempo de geração.'],FREE_VIDEO_TIMEOUT_SUBMIT:[504,'O servidor Hugging Face não aceitou a solicitação a tempo.'],FREE_VIDEO_TIMEOUT_QUEUE:[504,'O servidor não abriu a fila de geração a tempo.'],FREE_VIDEO_TIMEOUT_RENDER:[504,'O motor não concluiu a geração a tempo.'],FREE_VIDEO_RESULT:[502,'O motor retornou um resultado de vídeo inválido.'],FREE_VIDEO_FAILED:[502,'O provedor não aceitou a solicitação.'],FREE_VIDEO_REJECTED:[502,'O motor encerrou a geração sem entregar vídeo.'],FREE_VIDEO_RESOURCE:[502,'A GPU não teve memória suficiente para esta configuração.'],FREE_VIDEO_INTERRUPTED:[502,'O fluxo de resposta foi interrompido sem confirmar o término do trabalho. Não repetimos automaticamente para evitar duplicidade.'],FREE_VIDEO_REDIRECT:[502,'O servidor retornou um redirecionamento não autorizado.'],FREE_VIDEO_NETWORK_SUBMIT:[503,'Falha na conexão ao enviar o pedido de vídeo.'],FREE_VIDEO_NETWORK_QUEUE:[503,'Falha na conexão ao abrir a fila do vídeo.'],FREE_VIDEO_NETWORK_RENDER:[503,'A conexão caiu durante a geração.'],FREE_VIDEO_REFERENCE:[502,'O motor não aceitou a foto de referência.'],FREE_VIDEO_TIMEOUT_UPLOAD:[504,'O envio da foto excedeu o tempo permitido.'],FREE_VIDEO_NETWORK_UPLOAD:[503,'Falha no envio da foto ao motor.'],FREE_VIDEO_STORAGE:[500,'O motor retornou um vídeo, mas não foi possível registrar o arquivo na LIA.']};

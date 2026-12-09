@@ -55,7 +55,7 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  try{
  const deadline=AbortSignal.timeout(300000),requestSignal=signal&&typeof AbortSignal.any==='function'?AbortSignal.any([signal,deadline]):deadline;
  const headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'LIA-AI/2.0',...hfAuthorization(token)};
- const profile=videoProfile(quality,aspect);
+ const profile=videoProfile(quality,aspect,!!reference);
  let file=null;
  if(reference){
   mark('upload');

@@ -115,3 +115,8 @@ test('video 33 displays sent image inside user message and refuses silent refere
  assert.match(js,/photo\.src='\/api\/workspace\/attachment\/'\+imageId\+'\/image'/);assert.match(js,/makeSentMessage\(message \+/);
  assert.doesNotMatch(js,/reference_reason==='recomposed'/);assert.match(js,/Prévia adaptada/);
 });
+
+test('video 34 prepares reference scene before generation and preserves consent',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(js,/function prepareVideoFrame/);assert.match(js,/510\/Math.max/);assert.match(js,/fetch\('\/api\/workspace\/video\/prepare'/);assert.match(js,/form.set\('confirm_reference','true'\)/);assert.match(js,/prepared\?'prepared':'auto'/);assert.match(js,/Quadro inicial preparado por IA/);
+});

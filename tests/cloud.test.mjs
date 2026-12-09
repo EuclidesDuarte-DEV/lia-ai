@@ -472,3 +472,18 @@ test('sent attachment preview is private and video planning receives actual refe
  const planned=await planMedia({run:async(model,args)=>{assert.equal(args.messages[1].content[1].image_url.url,data);assert.match(args.messages[1].content[0].text,/Barcelona/);return {response:JSON.stringify({scene:'A player in a Barcelona kit dribbles past a defender.'})};}},'Neymar no Barcelona driblando','video',data);
  assert.match(planned,/Barcelona kit/);
 });
+
+test('opening frame uses the actual reference image and single-pass landscape video settings',async()=>{
+ const {composeOpeningFrame,openingFramePrompt,videoProfile,FRAME_EDITOR}=await import('../src/media-quality.mjs');
+ const q='Neymar com uniforme do Barcelona driblando um zagueiro';
+ assert.match(openingFramePrompt(q),/image 0/);assert.match(openingFramePrompt(q),/football on the grass/);assert.match(openingFramePrompt(q),/Barcelona/);
+ const bytes=Uint8Array.of(255,216,255,1,255,217),encoded=btoa(String.fromCharCode(...bytes));
+ const image=await composeOpeningFrame({run:async(model,args)=>{assert.equal(model,FRAME_EDITOR);const form=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();assert.equal(form.get('width'),'768');assert.equal(form.get('height'),'448');assert.deepEqual(new Uint8Array(await form.get('input_image_0').arrayBuffer()),bytes);return {image:encoded};}},q,{bytes,mime:'image/jpeg'});
+ assert.equal(image,encoded);assert.deepEqual(videoProfile('quality','landscape',true),{height:448,width:768,texture:false,quality:'quality'});
+});
+test('opening frame endpoint checks consent and account ownership before inference',async()=>{
+ const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ let calls=0;e.AI.run=async()=>{calls++;throw Error('not expected');};
+ const make=(consent)=>{const form=new FormData();form.set('source_id','a'.repeat(32));form.set('prompt','Um jogador driblando');form.set('confirm_reference',String(consent));form.set('reference',new Blob([Uint8Array.of(255,216,255,1,255,217)],{type:'image/jpeg'}),'ref.jpg');return new Request(base+'/api/workspace/video/prepare',{method:'POST',headers:{cookie:a},body:form});};
+ assert.equal((await worker.fetch(make(false),e)).status,422);assert.equal((await worker.fetch(make(true),e)).status,404);assert.equal(calls,0);
+});

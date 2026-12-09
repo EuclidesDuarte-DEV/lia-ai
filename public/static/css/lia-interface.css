@@ -136,4 +136,6 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
 
 .lia-interface .chat-result video{object-fit:contain!important;object-position:center!important;height:auto!important;width:auto;max-width:100%;background:#111}.lia-interface .lia-video-permissions{font-size:11px;color:var(--muted);max-width:820px;width:calc(100% - 24px);margin:4px auto}.lia-video-permissions summary{cursor:pointer}.lia-video-permissions p{margin:4px 0}
 
-.lia-interface .message.user .lia-sent-photo{display:block;max-width:min(100%,340px);max-height:340px;width:auto;height:auto;object-fit:contain;border-radius:12px;margin:10px 0 0 auto;cursor:default}
+.lia-interface .message.user .lia-sent-photo{display:block;max-width:min(100%,230px);max-height:260px;width:auto;height:auto;object-fit:contain;border-radius:12px;margin:10px 0 0 auto;cursor:default}
+
+.lia-interface .lia-opening-frame img{display:block;max-width:100%;max-height:240px;object-fit:contain;margin-top:8px}.lia-interface .lia-opening-frame summary{cursor:pointer}
