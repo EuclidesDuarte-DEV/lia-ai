@@ -432,6 +432,8 @@ test('automatic video prompt settings and conservative composition checks',async
  const p='Faça um vídeo do Neymar driblando um zagueiro de 8 segundos em qualidade máxima';
  assert.deepEqual(automaticVideoOptions(p),{seconds:8,limited:false,aspect:'landscape',quality:'hd',style:'sports',continuity:false,textOnly:false});
  assert.equal(automaticVideoOptions('Vídeo vertical de 30 segundos sem usar a foto').textOnly,true);
+ assert.equal(automaticVideoOptions('Faça um vídeo de um jogador driblando').quality,'hd');
+ assert.equal(automaticVideoOptions('Faça um vídeo de futebol em modo rápido').quality,'fast');
  const response=(v)=>({run:async(model,args)=>{assert.match(args.messages[0].content,/Never identify/);return {response:JSON.stringify(v)};}});
  const cropped={face_visible:false,full_body:false,opponent_visible:false,ball_visible:true,named_subject:'Neymar'};
  assert.equal((await referenceComposition(response(cropped),p,'data:image/png;base64,AA==')).decision,'text');
