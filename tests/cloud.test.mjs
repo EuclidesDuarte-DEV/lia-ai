@@ -432,7 +432,7 @@ test('automatic video prompt settings and conservative composition checks',async
  const p='Faça um vídeo do Neymar driblando um zagueiro de 8 segundos em qualidade máxima';
  assert.deepEqual(automaticVideoOptions(p),{seconds:8,limited:false,aspect:'landscape',quality:'hd',style:'sports',continuity:false,textOnly:false});
  assert.equal(automaticVideoOptions('Vídeo vertical de 30 segundos sem usar a foto').textOnly,true);
- assert.equal(automaticVideoOptions('Faça um vídeo de um jogador driblando').quality,'hd');
+ assert.equal(automaticVideoOptions('Faça um vídeo de um jogador driblando').quality,'quality');
  assert.equal(automaticVideoOptions('Faça um vídeo de futebol em modo rápido').quality,'fast');
  const response=(v)=>({run:async(model,args)=>{assert.match(args.messages[0].content,/Never identify/);return {response:JSON.stringify(v)};}});
  const cropped={face_visible:false,full_body:false,opponent_visible:false,ball_visible:true,named_subject:'Neymar'};
@@ -441,4 +441,21 @@ test('automatic video prompt settings and conservative composition checks',async
  assert.equal((await referenceComposition(response({...cropped,face_visible:true,full_body:true,opponent_visible:true}),p,'data:image/png;base64,AA==')).decision,'keep');
  assert.equal((await referenceComposition({run:async()=>({response:'invalid'})},p,'')).decision,'unknown');
  assert.match(visualPrompt(p,'video'),/^Start immediately.*face/);
+});
+
+test('video provider distinguishes terminal errors from ambiguous interruptions and supports stable fallback',async()=>{
+ const {parseVideoSSE,providerFailure,freeVideo}=await import('../src/free-video.mjs');
+ const {stableVideoRetry}=await import('../public/static/js/lia-video-project.mjs');
+ assert.throws(()=>parseVideoSSE('event: error\ndata: null\n\n'),/FREE_VIDEO_REJECTED/);
+ assert.throws(()=>parseVideoSSE('event: complete\ndata: [null]\n\n'),/FREE_VIDEO_REJECTED/);
+ assert.throws(()=>parseVideoSSE('event: error\ndata: "CUDA out of memory"\n\n'),/FREE_VIDEO_RESOURCE/);
+ assert.throws(()=>parseVideoSSE('event: error\ndata: "GPU quota exhausted"\n\n'),/FREE_VIDEO_QUOTA/);
+ assert.equal(providerFailure(500,'CUDA out of memory'),'FREE_VIDEO_RESOURCE');
+ assert.equal(parseVideoSSE('event: heartbeat\ndata: null\n\n'),null);
+ let count=0;await assert.rejects(freeVideo('Pessoa correndo',async()=>++count===1?Response.json({event_id:'job12345678'}):new Response('event: heartbeat\ndata: null\n\n')),/FREE_VIDEO_INTERRUPTED/);
+ assert.deepEqual(stableVideoRetry('FREE_VIDEO_REJECTED',{quality:'hd',duration:8}),{quality:'quality',duration:6});
+ assert.deepEqual(stableVideoRetry('FREE_VIDEO_RESOURCE',{quality:'quality',duration:8}),{quality:'fast',duration:5});
+ assert.deepEqual(stableVideoRetry('FREE_VIDEO_RESOURCE',{quality:'quality',duration:8},{singleScene:false}),{quality:'fast',duration:8});
+ for(const code of ['FREE_VIDEO_QUOTA','FREE_VIDEO_INTERNAL_QUOTA','FREE_VIDEO_AUTH','FREE_VIDEO_TIMEOUT_RENDER','FREE_VIDEO_NETWORK_QUEUE','FREE_VIDEO_INTERRUPTED','FREE_VIDEO_OFFLINE','FREE_VIDEO_RESULT'])assert.equal(stableVideoRetry(code,{quality:'hd',duration:8}),null);
+ assert.equal(stableVideoRetry('FREE_VIDEO_REJECTED',{quality:'fast',duration:5}),null);
 });

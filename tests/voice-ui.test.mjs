@@ -52,7 +52,7 @@ test('video requests use actual video endpoint rather than automatic still-image
 
 test('video UI derives options directly from the prompt, without the old generation form',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/automaticVideoOptions\(prompt\)/);assert.match(js,/duration_seconds:scenes\[index\],quality,aspect/);assert.match(js,/loadedmetadata/);
+ assert.match(js,/automaticVideoOptions\(prompt\)/);assert.match(js,/duration_seconds:attempt\.duration,quality:attempt\.quality,aspect/);assert.match(js,/loadedmetadata/);
  assert.doesNotMatch(js,/yes\.textContent='Gerar vídeo gratuito'/);assert.doesNotMatch(js,/field\.max=String\(MAX_PROJECT_SECONDS\)/);
 });
 
@@ -100,4 +100,11 @@ test('sent image is detached locally without deleting the server file before gen
  assert.ok(start>=0&&end>start);const block=js.slice(start,end);
  assert.match(block,/selectedImageId=null/);assert.match(block,/URL\.revokeObjectURL/);assert.match(block,/refreshChips\(\)/);assert.doesNotMatch(block,/DELETE|fetch/);
  assert.match(js,/detachSentImage\(imageIdAtSend\)/);assert.match(js,/createRequestedVideo\(message,result,imageIdAtSend,referencePermission\)/);
+});
+
+test('video 32 retries only a confirmed failure, shows reduced settings and offers manual recovery',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(js,/retry<=1/);assert.match(js,/stableVideoRetry\(data.code,attempt/);
+ assert.match(js,/Configuração adaptada por falha da GPU/);assert.match(js,/Tentar em modo estável/);assert.match(js,/Tentar sem a foto/);
+ assert.match(js,/lastFailureCode.includes\('QUOTA'\)/);
 });

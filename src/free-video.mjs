@@ -11,6 +11,7 @@ export function providerFailure(status,body=''){
  const message=String(body).slice(0,2000);
  if(status===429||/quota|rate.?limit|exhausted|too many requests/i.test(message))return 'FREE_VIDEO_QUOTA';
  if(status===401||status===403||/log.?in|sign.?in|authentication|not authenticated|unauthorized/i.test(message))return 'FREE_VIDEO_AUTH';
+ if(/out of memory|cuda oom|cuda error.*memory|insufficient (?:gpu )?memory|resource exhausted|allocation failed/i.test(message))return 'FREE_VIDEO_RESOURCE';
  if([400,422].includes(status)||/validation error|invalid input|parameter/i.test(message))return 'FREE_VIDEO_INPUT';
  if(status===404)return 'FREE_VIDEO_ENDPOINT';
  if(status===503||status===502||/overloaded|capacity|sleeping|starting|queue full/i.test(message))return 'FREE_VIDEO_OFFLINE';
@@ -32,10 +33,17 @@ async function checkResponse(r){
 }
 export function parseVideoSSE(raw){
  for(const block of raw.split(/\r?\n\r?\n/)){
-  const event=block.match(/^event:\s*(\S+)/m)?.[1],data=block.match(/^data:\s*(.+)$/m)?.[1];
-  if(event==='error')throw Error(providerFailure(0,data||''));
-  if(event==='complete'){let payload;try{payload=JSON.parse(data);}catch{throw Error('FREE_VIDEO_RESULT');}
-   const url=validVideoUrl(payload?.[0]?.video?.url||payload?.[0]?.url);if(!url)throw Error('FREE_VIDEO_RESULT');return url;}
+  const event=block.match(/^event:\s*(\S+)/m)?.[1];
+  const data=block.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).replace(/^ /,'')).join('\n');
+  if(event==='error'){
+   const code=providerFailure(0,data);
+   throw Error(code==='FREE_VIDEO_FAILED'?'FREE_VIDEO_REJECTED':code);
+  }
+  if(event==='complete'){
+   let payload;try{payload=JSON.parse(data);}catch{throw Error('FREE_VIDEO_RESULT');}
+   if(payload===null||Array.isArray(payload)&&payload.length===0||Array.isArray(payload)&&payload[0]===null)throw Error('FREE_VIDEO_REJECTED');
+   const url=validVideoUrl(payload?.[0]?.video?.url||payload?.[0]?.url);if(!url)throw Error('FREE_VIDEO_RESULT');return url;
+  }
  }
  return null;
 }
@@ -72,7 +80,7 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  await checkResponse(result);if(!result.body)throw Error('FREE_VIDEO_OFFLINE');
  mark('render');
  const reader=result.body.getReader(),decoder=new TextDecoder();let raw='';
- try{while(true){const item=await reader.read();if(item.done)break;raw+=decoder.decode(item.value,{stream:true});if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');const boundary=raw.lastIndexOf('\n\n'),crlf=raw.lastIndexOf('\r\n\r\n');const end=Math.max(boundary>=0?boundary+2:0,crlf>=0?crlf+4:0);if(end){const url=parseVideoSSE(raw.slice(0,end));if(url)return url;raw=raw.slice(end);}}raw+=decoder.decode();const url=parseVideoSSE(raw);if(url)return url;throw Error('FREE_VIDEO_FAILED');}
+ try{while(true){const item=await reader.read();if(item.done)break;raw+=decoder.decode(item.value,{stream:true});if(raw.length>200000)throw Error('FREE_VIDEO_RESULT');const boundary=raw.lastIndexOf('\n\n'),crlf=raw.lastIndexOf('\r\n\r\n');const end=Math.max(boundary>=0?boundary+2:0,crlf>=0?crlf+4:0);if(end){const url=parseVideoSSE(raw.slice(0,end));if(url)return url;raw=raw.slice(end);}}raw+=decoder.decode();const url=parseVideoSSE(raw);if(url)return url;throw Error('FREE_VIDEO_INTERRUPTED');}
  finally{void reader.cancel().catch(()=>{});}
  }catch(error){if(error?.name==='TimeoutError'||/timeout/i.test(String(error?.cause?.code||'')))throw Error('FREE_VIDEO_TIMEOUT_'+stage.toUpperCase());if(error instanceof TypeError)throw Error('FREE_VIDEO_NETWORK_'+stage.toUpperCase());throw error;}
 }
