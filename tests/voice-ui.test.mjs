@@ -6,14 +6,14 @@ test('floating LIA requests native window before audio and leaves original avata
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  const pip=readFileSync(new URL('../public/static/js/lia-floating.mjs',import.meta.url),'utf8');
- assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=interface24/);
+ assert.match(html,/id="liaFloatingButton"/);assert.match(html,/app.js\?v=interface25/);
  assert.match(js,/void unlockAudio\(\); toggleMicrophone\(\)/);assert.doesNotMatch(js,/floatingLia\?\.autoOpen/);
  assert.match(js,/dom\.composer\.addEventListener\('submit', e => \{ e\.preventDefault\(\);/);assert.match(pip,/setActionHandler\('enterpictureinpicture'/);
  assert.match(js,/onClose:\(\)=>\{disableMicrophone\(\);abortCurrent\(\);\}/);
  assert.match(pip,/api\.requestWindow\(/);assert.match(pip,/win\.addEventListener\('pagehide'/);
  assert.match(pip,/root\.append\(head,image,state/);assert.doesNotMatch(pip,/portrait\.before|root\.append\(head,portrait/);
  assert.match(pip,/close\.onclick=\(\)=>\{finish\(true\);win\.close\(\);\}/);
- assert.doesNotMatch(pip,/getUserMedia|window\.open|visibilitychange/);
+ assert.doesNotMatch(pip,/getUserMedia|window\.open/);assert.match(pip,/details\.reason==='contentoccluded'/);assert.match(pip,/visibilitychange/);
 });
 test('floating native window lifecycle preserves original portrait and closes once',async()=>{
  const {setupFloatingLia}=await import('../public/static/js/lia-floating.mjs');
@@ -26,8 +26,8 @@ test('floating native window lifecycle preserves original portrait and closes on
  try{
   const button=mk('button'),notice=mk('p'),portrait={querySelector(){return {src:'https://lia-ai.example.test/face.jpg'}}};
   const f=setupFloatingLia({button,notice,portrait,micLabel:mk('span'),stopButton:mk('button'),readout:mk('p'),stateLabel:mk('p'),onMic(){},onStop(){},onClose(){closeCount++},onSend(t){sent=t;return true}});
-  assert.equal(await f.onTabSwitch(),false);assert.equal(requests,0);
-  globalThis.window.document.visibilityState='hidden';const opened=f.onTabSwitch();assert.equal(requests,1);assert.equal(await opened,true);assert.equal(f.isOpen(),true);assert.equal(await f.open(),true);assert.equal(requests,1);
+  assert.equal(await f.onTabSwitch(),false);assert.equal(await f.onTabSwitch({reason:'other'}),false);assert.equal(requests,0);
+  const opened=f.onTabSwitch({reason:'contentoccluded'});globalThis.window.document.visibilityState='hidden';assert.equal(requests,1);assert.equal(await opened,true);assert.equal(f.isOpen(),true);assert.equal(await f.open(),true);assert.equal(requests,1);
   const root=doc.body.children[0];assert.equal(root.children[1].src,'https://lia-ai.example.test/face.jpg');assert.equal(button.attrs['aria-pressed'],'true');
   const form=root.children.at(-1);form.children[0].value='Olá';form.onsubmit({preventDefault(){}});assert.equal(sent,'Olá');
   root.children[0].children[1].onclick();assert.equal(closeCount,1);assert.equal(f.isOpen(),false);assert.equal(button.attrs['aria-pressed'],'false');assert.equal(await f.onTabSwitch(),false);assert.equal(requests,1);
@@ -58,4 +58,23 @@ test('video UI exposes a duration selector and real metadata duration',()=>{
 test('studio video UI allows high texture or fast mode and aspect ratio',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  assert.match(js,/Alta · textura aprimorada/);assert.match(js,/duration_seconds:duration,quality,aspect/);
+});
+
+test('native PiP callback respects settings, resets a dismissed session and preserves voice on tab return',async()=>{
+ const {setupFloatingLia}=await import('../public/static/js/lia-floating.mjs');
+ const old={window:globalThis.window,location:globalThis.location,MutationObserver:globalThis.MutationObserver};
+ const mk=tag=>({tag,textContent:'',children:[],attrs:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){this[k]=v}});
+ const setting=mk('input');setting.checked=true;let requests=0,stopped=0;const store=new Map([['lia-floating-dismissed-v25','1']]);
+ const host={visibilityState:'hidden',getElementById:()=>setting,addEventListener(k,v){this[k]=v}};
+ globalThis.window={document:host,sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},documentPictureInPicture:{requestWindow(){requests++;const doc={documentElement:{},head:mk('head'),body:mk('body'),createElement:mk};return Promise.resolve({document:doc,closed:false,addEventListener(k,v){this[k]=v},close(){this.closed=true;this.pagehide?.()}})}},addEventListener(){}};
+ globalThis.location={origin:'https://lia-ai.example.test'};globalThis.MutationObserver=class{observe(){}disconnect(){}};
+ try{
+ const f=setupFloatingLia({button:mk('button'),notice:mk('p'),portrait:{querySelector:()=>({src:'https://lia-ai.example.test/face.jpg'})},autoEnabled:()=>setting.checked,micLabel:mk('span'),stopButton:mk('button'),readout:mk('p'),stateLabel:mk('p'),onMic(){},onStop(){},onClose(){stopped++},onSend(){}});
+ assert.equal(await f.onTabSwitch({reason:'contentoccluded'}),false);assert.equal(requests,0);
+ setting.checked=false;setting.change();assert.equal(await f.onTabSwitch({reason:'contentoccluded'}),false);
+ setting.checked=true;setting.change();assert.equal(await f.onTabSwitch({reason:'contentoccluded'}),true);assert.equal(requests,1);
+ host.visibilityState='visible';host.visibilitychange();assert.equal(f.isOpen(),false);assert.equal(stopped,0);
+ assert.equal(await f.onTabSwitch(),false);assert.equal(requests,1);
+ host.visibilityState='hidden';assert.equal(await f.onTabSwitch({reason:'contentoccluded'}),true);assert.equal(requests,2);
+ }finally{for(const [k,v] of Object.entries(old)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
 });

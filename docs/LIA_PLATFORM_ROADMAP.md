@@ -52,3 +52,6 @@ Initial approved redesign: light default, dark option, central conversation, col
 
 ## Interface 24
 Full-height original avatar, contain fit without additional cropping, compact voice icon toolbar, settings popover. No popup on sending text or starting mic; native Media Session enterpictureinpicture callback only when tab hidden, enabled by default, user/browser permission and active eligible media required. Explicit manual fallback lives in settings. Returning to visible tab should preserve active voice; explicit dismissal stops voice. No artificial audio/capture or permission bypass. Actual browser eligibility must be tested.
+
+## Interface 25
+Auto PiP native reason contentoccluded handles callback/visibility race. Explicit browser useraction remains manual. Re-enabling the checkbox clears prior dismissal; stale v24 dismissal is reset for this release. Automatic window closes on return without stopping voice. No automatic opening on message or mic click; no synthetic audio or capture. Chrome requires eligible active media/capture and permission; idle auto PiP is not guaranteed. Manual control remains in avatar settings. Tests simulate browser events, not actual Chrome eligibility.

@@ -3,12 +3,14 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
  if(!button||!notice||!portrait)return null;
  const api=window.documentPictureInPicture;
  let pip=null,opening=false,observer=null,closed=true,automatic=false,dismissed=false;
+ const autoSetting=window.document?.getElementById?.('liaAutoFloat');
  // A user's dismissal persists for this tab, including reloads, until explicit reopening.
- try{dismissed=window.sessionStorage?.getItem('lia-floating-dismissed')==='1';}catch{}
- function rememberDismissal(value){dismissed=value;try{if(value)window.sessionStorage?.setItem('lia-floating-dismissed','1');else window.sessionStorage?.removeItem('lia-floating-dismissed');}catch{}}
+ try{dismissed=window.sessionStorage?.getItem('lia-floating-dismissed-v25')==='1';}catch{}
+ function rememberDismissal(value){dismissed=value;try{if(value)window.sessionStorage?.setItem('lia-floating-dismissed-v25','1');else window.sessionStorage?.removeItem('lia-floating-dismissed-v25');}catch{}}
  const tell=t=>{notice.textContent=t;};
+ const waiting='Automático: troque de aba durante uma conversa de voz ou enquanto a LIA estiver falando. O Chrome precisa permitir Picture-in-Picture. Se a LIA estiver ociosa, use a abertura manual.';
  if(!api?.requestWindow){button.disabled=true;tell('Janela flutuante indisponível neste navegador. Use Chrome ou Edge para computador.');return null;}
- function finish(explicit=false){if(closed)return;const returning=automatic&&!explicit&&window.document?.visibilityState==='visible';closed=true;automatic=false;pip=null;observer?.disconnect();observer=null;button.textContent='Abrir LIA flutuante';button.setAttribute('aria-pressed','false');if(!returning){rememberDismissal(true);onClose();tell('Janela fechada. Escuta e áudio interrompidos.');}else tell('Você voltou à aba da LIA. A conversa continua.');}
+ function finish(explicit=false,returned=false){if(closed)return;const returning=automatic&&!explicit&&(returned||window.document?.visibilityState==='visible');closed=true;automatic=false;pip=null;observer?.disconnect();observer=null;button.textContent='Abrir LIA flutuante';button.setAttribute('aria-pressed','false');if(!returning){rememberDismissal(true);onClose();tell('Janela fechada. Escuta e áudio interrompidos.');}else tell('Você voltou à aba da LIA. A conversa continua.');}
  function openFloating(fromTab=false){
   if(pip&&!pip.closed)return Promise.resolve(true);if(opening)return Promise.resolve(false);opening=true;automatic=fromTab;
   let request;
@@ -33,12 +35,17 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
  }
  // Browser calls this only when it grants a native PiP activation.
  // Never call requestWindow from submit, a timer, or a synthetic visibility event.
- function onTabSwitch(){
-  if(!autoEnabled()||dismissed||pip||opening||window.document?.visibilityState!=='hidden')return Promise.resolve(false);
+ function onTabSwitch(details={}){
+  // Chrome's reason is authoritative; visibility can lag the action callback.
+  if(details.reason==='useraction'){rememberDismissal(false);return openFloating(false);}
+  const leaving=details.reason==='contentoccluded'||(!details.reason&&window.document?.visibilityState==='hidden');
+  if(!leaving||!autoEnabled()||dismissed||pip||opening)return Promise.resolve(false);
   return openFloating(true);
  }
  button.addEventListener('click',()=>{rememberDismissal(false);void openFloating(false);});
- try{navigator.mediaSession?.setActionHandler('enterpictureinpicture',()=>{void onTabSwitch();});}catch{}
+ try{if(!navigator.mediaSession?.setActionHandler)throw Error('unsupported');navigator.mediaSession.setActionHandler('enterpictureinpicture',details=>{void onTabSwitch(details);});tell(dismissed?'A abertura automática foi pausada. Desmarque e marque novamente a opção para reativar.':waiting);}catch{tell('Seu navegador não disponibilizou a abertura automática. Use Abrir LIA flutuante.');}
+ autoSetting?.addEventListener('change',()=>{if(autoSetting.checked){rememberDismissal(false);tell(waiting);}else tell('Abertura automática desativada. A abertura manual continua disponível.');});
+ window.document?.addEventListener?.('visibilitychange',()=>{if(window.document.visibilityState==='visible'&&automatic&&pip){const win=pip;finish(false,true);win.close();}});
  window.addEventListener('pagehide',()=>{if(pip){try{pip.close();}catch{}finish();}},{once:true});
  return {open:()=>{rememberDismissal(false);return openFloating(false);},onTabSwitch,isOpen:()=>!!pip&&!pip.closed};
 }
