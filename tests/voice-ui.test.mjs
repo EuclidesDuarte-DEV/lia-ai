@@ -52,7 +52,7 @@ test('video requests use actual video endpoint rather than automatic still-image
 
 test('video UI exposes a duration selector and real metadata duration',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/projectDuration\(prompt\)/);assert.match(js,/duration_seconds:scenes\[index\]/);assert.match(js,/field\.max='60'/);assert.match(js,/loadedmetadata/);
+ assert.match(js,/projectDuration\(prompt\)/);assert.match(js,/duration_seconds:scenes\[index\]/);assert.match(js,/field\.max=String\(MAX_PROJECT_SECONDS\)/);assert.match(js,/\[5,8,8\.5,15,30,60,90,120\]/);assert.match(js,/loadedmetadata/);
 });
 
 test('studio video UI allows high texture or fast mode and aspect ratio',()=>{

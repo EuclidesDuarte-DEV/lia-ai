@@ -1,9 +1,14 @@
-import {validVideoDuration,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,videoDurationRequest} from './lia-video-duration.mjs';
-export const MAX_PROJECT_SECONDS=60;
-export function referenceVideoRequest(message){
- const s=String(message).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- if(/^(?:como|explique|analise|resuma|descreva|leia|qual|por que|o que)\b/.test(s)||/\b(?:codigo|script|algoritmo|python|javascript|pdf|docx|planilha|tutorial|roteiro)\b/.test(s))return false;
- return /^(?:um\s+)?(?:video|clipe|animacao)\b/.test(s)||/\b(?:anime|animar|transforme|transformar|movimente|de vida a)\b.{0,60}\b(?:foto|imagem|anexo|pessoa|jogador)\b/.test(s)||(/\b(?:crie|cria|criar|gere|gera|gerar|faca|faz|fazer|produza|quero|preciso|monte)\b/.test(s)&&/\b(?:video|videos|clipe|animacao)\b/.test(s));
+import {MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,videoDurationRequest} from './lia-video-duration.mjs';
+export const MAX_PROJECT_SECONDS=120;
+export const MAX_PROJECT_SCENES=Math.ceil(MAX_PROJECT_SECONDS/MAX_VIDEO_SECONDS);
+export function referenceVideoRequest(message,hasReference=true){
+ const s=String(message).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/^(?:(?:oi|ola|lia|por favor|agora)[,!: ]+)+/,'');
+ if(!s||/^(?:como|explique|analise|resuma|descreva|leia|qual|por que|o que|ensine|mostre como|nao)\b/.test(s))return false;
+ if(/\b(?:codigo|script|algoritmo|python|javascript|pdf|docx|planilha|tutorial|roteiro)\b/.test(s)||/^(?:(?:voce|a lia)\s+)?(?:pode|consegue|sabe)\s+(?:me\s+)?(?:gerar|criar|fazer)\s+(?:um\s+)?(?:video|clipe|animacao)[?!. ]*$/.test(s)&&!hasReference)return false;
+ if(/^(?:crie|cria|gere|gera|faca|faz|quero|preciso|produza|monte|me mande|me envie)\s+(?:(?:um|uma|o|a)\s+)?(?:resumo|analise|descricao|legenda|transcricao|critica|avaliacao|imagem|foto)\b/.test(s))return false;
+ if(hasReference&&/^(?:(?:pode|consegue|quero que voce)\s+)?(?:anime|animar|movimente|movimentar|de vida a|dar vida a|transforme|transformar)\b.{0,80}\b(?:foto|imagem|anexo|pessoa|jogador|retrato)\b/.test(s))return true;
+ if(/^(?:um\s+|uma\s+)?(?:video|clipe|animacao)\b/.test(s))return true;
+ return /^(?:(?:voce|a lia)\s+)?(?:(?:pode|consegue|poderia|queria|gostaria de|quero que voce|me)\s+)?(?:me\s+)?(?:crie|cria|criar|gere|gera|gerar|faca|faz|fazer|produza|produzir|quero|preciso(?: de)?|monte|montar|mande|envie)\b.{0,85}\b(?:video|videos|clipe|animacao)\b/.test(s);
 }
 export function projectDuration(prompt){
  const p=videoDurationRequest(prompt);

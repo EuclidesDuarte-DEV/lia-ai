@@ -1,4 +1,5 @@
 // Browser-only assembly of actual generated clips. No simulated movement or silent duplicate frames.
+import {MAX_PROJECT_SCENES} from './lia-video-project.mjs';
 function waitEvent(el,event,ms=20000,signal){
  return new Promise((resolve,reject)=>{
   let timer;const clean=()=>{clearTimeout(timer);el.removeEventListener(event,ok);el.removeEventListener('error',bad);signal?.removeEventListener('abort',cancel);};
@@ -22,7 +23,7 @@ export async function lastFrame(url,signal){
  }finally{v.removeAttribute('src');v.load();}
 }
 export async function joinVideoClips(urls,{signal,onProgress=()=>{}}={}){
- if(!Array.isArray(urls)||urls.length<2||urls.length>8)throw Error('Selecione de 2 a 8 cenas.');
+ if(!Array.isArray(urls)||urls.length<2||urls.length>MAX_PROJECT_SCENES)throw Error('Selecione de 2 a '+MAX_PROJECT_SCENES+' cenas.');
  if(document.hidden)throw Error('Mantenha a aba da LIA visível durante a montagem.');
  if(typeof MediaRecorder==='undefined'||!HTMLCanvasElement.prototype.captureStream)throw Error('Navegador sem suporte à montagem. Baixe as cenas separadamente.');
  const mime=['video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
