@@ -58,7 +58,7 @@ test('account scoped history, attachments and document downloads',async()=>{
 });
 
 test('cloud image generation available to normal accounts; private output and daily quota',async()=>{
- const {e}=fixture();e.LIA_PUBLIC_TOOLS='true';e.AI.run=async(model,args)=>{assert.equal(model,'@cf/black-forest-labs/flux-1-schnell');assert.equal(args.steps,8);return {image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))};};
+ const {e}=fixture();e.LIA_PUBLIC_TOOLS='true';e.AI.run=async(model,args)=>{if(model==='@cf/google/gemma-4-26b-a4b-it')return {response:JSON.stringify({scene:'A single flower, preserving the requested color, natural light.'})};assert.equal(model,'@cf/black-forest-labs/flux-1-schnell');assert.equal(args.steps,8);return {image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))};};
  const pass=crypto.randomUUID();const signup=async email=>{const r=await req(e,'/api/access/register','POST',{name:'Test person',email,password:pass});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
  const a=await signup('a@example.test'),b=await signup('b@example.test');
  assert.equal((await req(e,'/api/workspace/image','POST',{prompt:'Uma flor amarela'})).status,403);
@@ -348,4 +348,28 @@ test('Neural 22 arithmetic is executed without inference and hard chat uses reas
  assert.equal((await q.text()).trim().split('\n').map(JSON.parse).at(-1).type,'done');
  assert.equal(calls[0].args.max_tokens,3600);assert.equal(calls[0].args.chat_template_kwargs.enable_thinking,true);
  const status=await(await req(e,'/api/assistant/capabilities','GET',undefined,a)).json();assert.equal(status.conversation.calculator,true);assert.equal(status.conversation.recent_turns,16);
+});
+
+test('media planner corrects the reported typo and anchors actual action and framing',async()=>{
+ const {visualPrompt,videoNegativePrompt,planMedia,normalizeMediaRequest}=await import('../src/media-quality.mjs');
+ const prompt='crie um video de uma pessoa coreendo';
+ assert.match(normalizeMediaRequest(prompt),/correndo/);
+ const output=visualPrompt(prompt,'video');
+ assert.match(output,/A person running/);assert.match(output,/head and both feet visible/);assert.match(output,/forward movement/);
+ assert.match(videoNegativePrompt(prompt),/isolated torso/);
+ assert.doesNotMatch(visualPrompt('Uma pessoa sem correr, parada','video'),/running gait/);
+ assert.doesNotMatch(visualPrompt('Close-up de uma mulher correndo','video'),/Wide full-body/);
+ assert.doesNotMatch(visualPrompt('Um cachorro correndo','video'),/A person running/);
+ assert.match(visualPrompt('Uma pessoa corendo','image'),/mid-stride/);
+ assert.doesNotMatch(visualPrompt('Uma pessoa corendo','image'),/Track the runner/);
+ const planned=await planMedia({run:async(model,args)=>{assert.equal(model,'@cf/google/gemma-4-26b-a4b-it');assert.match(args.messages[1].content,/correndo/);assert.equal(args.messages.length,2);return {response:JSON.stringify({scene:'A runner in continuous natural motion, in a wide shot.'})};}},prompt,'video');
+ assert.match(planned,/continuous natural motion/);assert.match(visualPrompt(prompt,'video',planned),/continuous natural motion/);
+ assert.equal(await planMedia({run:async()=>({response:'invalid JSON'})},prompt,'video'),'');
+});
+test('image generation calls semantic planner and preserves original user intent in provider prompt',async()=>{
+ const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const calls=[];
+ e.AI.run=async(model,args)=>{calls.push({model,args});if(model==='@cf/google/gemma-4-26b-a4b-it')return {response:JSON.stringify({scene:'A person running in a park, full body in frame.'})};return {image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))};};
+ const r=await req(e,'/api/workspace/image','POST',{prompt:'Foto de uma pessoa coreendo no parque'},a);
+ assert.equal(r.status,200);assert.equal(calls.length,2);assert.match(calls[1].args.prompt,/correndo no parque/);assert.match(calls[1].args.prompt,/head and both feet visible/);assert.match(calls[1].args.prompt,/A person running in a park/);
 });

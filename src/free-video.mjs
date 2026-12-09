@@ -1,4 +1,4 @@
-import {visualPrompt,videoProfile} from './media-quality.mjs';
+import {visualPrompt,videoProfile,videoNegativePrompt} from './media-quality.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 // Official Gradio endpoint. Optional operator-authorized HF token; no paid fallback or quota bypass.
 const HOST='https://lightricks-ltx-video-distilled.hf.space';
@@ -40,7 +40,7 @@ export function parseVideoSSE(raw){
  return null;
 }
 export function hfAuthorization(token){return typeof token==='string'&&/^hf_[A-Za-z0-9]{12,200}$/.test(token)?{Authorization:'Bearer '+token}:{};}
-export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape'}={}){
+export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape',planned=''}={}){
  if(!validVideoDuration(duration))throw Error('FREE_VIDEO_DURATION');
  let stage='submit';
  const mark=value=>{stage=value;onStage(value);};
@@ -49,7 +49,7 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  const headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'LIA-AI/2.0',...hfAuthorization(token)};
  const profile=videoProfile(quality,aspect);
  mark('submit');
- const r=await fixedFetch(fetcher,API,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data:[visualPrompt(prompt,'video'),'worst quality, blurry, distorted anatomy, inconsistent motion, frozen frame, flicker, jitter, watermark',null,null,profile.height,profile.width,'text-to-video',duration,9,42,true,1,profile.texture]})});
+ const r=await fixedFetch(fetcher,API,{method:'POST',headers,signal:requestSignal,body:JSON.stringify({data:[visualPrompt(prompt,'video',planned),videoNegativePrompt(prompt),null,null,profile.height,profile.width,'text-to-video',duration,9,42,true,1,profile.texture]})});
  await checkResponse(r);
  const event=(await r.json()).event_id;if(!/^[a-zA-Z0-9_-]{8,100}$/.test(event||''))throw Error('FREE_VIDEO_RESULT');
  mark('queue');

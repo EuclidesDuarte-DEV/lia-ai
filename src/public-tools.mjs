@@ -1,4 +1,4 @@
-import {visualPrompt,videoProfile} from './media-quality.mjs';
+import {visualPrompt,videoProfile,planMedia,normalizeMediaRequest} from './media-quality.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 import {freeVideo,serveFreeVideo,FREE_VIDEO_MODEL,hfAuthorization} from './free-video.mjs';
 import {imageReferences,groundedPrompt} from './image-references.mjs';
@@ -63,7 +63,8 @@ export async function publicTools(r,e,p,m){
   // Hugging Face still enforces its own quota; do not switch tokens or retry quota failures.
   if(!videoToken(e)&&!await quota(e,'free-video-v17',3,4))return json({ok:false,detail:'Limite diário interno da LIA atingido para esta conta.',code:'FREE_VIDEO_INTERNAL_QUOTA'},429);
   try{
-   const url=await freeVideo(prompt,fetch,r.signal,{token:videoToken(e),duration,quality,aspect}),key=id();
+   const planned=await planMedia(e.AI,prompt,'video');
+   const url=await freeVideo(prompt,fetch,r.signal,{token:videoToken(e),duration,quality,aspect,planned}),key=id();
    try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
    return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,duration_seconds:duration,quality,...videoProfile(quality,aspect),temporary:true});
   }catch(error){
@@ -92,8 +93,9 @@ export async function publicTools(r,e,p,m){
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(prompt.length<8||prompt.length>1800)return err(422,'Descreva a imagem entre 8 e 1800 caracteres.');
   if(!unlimitedImages(e)&&!await quota(e,'image',1,2))return err(429,'Limite diário de imagens atingido. Tente após a renovação da cota.');
-  const references=await imageReferences(prompt,d.research_references===true);
-  let result;try{result=await e.AI.run(MODEL,{prompt:visualPrompt(groundedPrompt(prompt,references.hints),'image'),steps:d.quality==='fast'?4:8});}catch(error){const code=Number(error?.status||error?.statusCode||0);if(code===429||/quota|rate limit|neurons|daily limit/i.test(String(error?.message||'')))return err(429,'O provedor Workers AI atingiu a cota ou capacidade disponível. Este limite é externo à LIA.');return err(503,'O gerador Workers AI está indisponível. Tente novamente.');}
+  const references=await imageReferences(normalizeMediaRequest(prompt),d.research_references===true);
+  const planned=await planMedia(e.AI,prompt,'image');
+  let result;try{result=await e.AI.run(MODEL,{prompt:visualPrompt(groundedPrompt(normalizeMediaRequest(prompt),references.hints),'image',planned),steps:d.quality==='fast'?4:8});}catch(error){const code=Number(error?.status||error?.statusCode||0);if(code===429||/quota|rate limit|neurons|daily limit/i.test(String(error?.message||'')))return err(429,'O provedor Workers AI atingiu a cota ou capacidade disponível. Este limite é externo à LIA.');return err(503,'O gerador Workers AI está indisponível. Tente novamente.');}
   let type;try{type=imageType(decode(result?.image));}catch{return err(502,'O modelo retornou imagem inválida ou grande demais.');}
   if(!type)return err(502,'O modelo não retornou imagem válida.');
   const key=id(),format=type==='jpeg'?'jpg':'png';

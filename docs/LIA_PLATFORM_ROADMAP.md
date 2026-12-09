@@ -55,3 +55,6 @@ Full-height original avatar, contain fit without additional cropping, compact vo
 
 ## Interface 25
 Auto PiP native reason contentoccluded handles callback/visibility race. Explicit browser useraction remains manual. Re-enabling the checkbox clears prior dismissal; stale v24 dismissal is reset for this release. Automatic window closes on return without stopping voice. No automatic opening on message or mic click; no synthetic audio or capture. Chrome requires eligible active media/capture and permission; idle auto PiP is not guaranteed. Manual control remains in avatar settings. Tests simulate browser events, not actual Chrome eligibility.
+
+## Interface 26 — semantic media prompts
+Corrects common running/laughing typos, uses Gemma 4 to plan a concrete English scene for images and videos (current request only, no private memory, no new provider), validates JSON and falls back to deterministic action/framing anchors. Explicit close-ups, negation and requested style preserved by local rules and planner instructions. LTX negative prompt reduces unrelated torso crops for full-body running requests. One additional Workers AI inference per media request; existing external quotas apply. No automatic repeated generation. Prompt tests are not visual quality verification.
