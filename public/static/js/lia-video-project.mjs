@@ -1,4 +1,4 @@
-import {MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,videoDurationRequest} from './lia-video-duration.mjs';
+import {MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,SPORTS_VIDEO_SECONDS,videoDurationRequest} from './lia-video-duration.mjs';
 export const MAX_PROJECT_SECONDS=120;
 export const MAX_PROJECT_SCENES=Math.ceil(MAX_PROJECT_SECONDS/MAX_VIDEO_SECONDS);
 export function referenceVideoRequest(message,hasReference=true){
@@ -13,8 +13,8 @@ export function referenceVideoRequest(message,hasReference=true){
  if(/^(?:use|utilize|pegue|considere|preserve|mantenha|com|a partir d[ae])\b/.test(s)&&/\b(?:foto|imagem|fotografia|referencia|anexo)\b/.test(s)&&/(?:[.!?;\n]\s*|,\s*|\s+e\s+|\s+para\s+)(?:(?:depois|entao|agora)\s+)?(?:crie|criar|gere|gerar|faca|fazer|produza|produzir|monte|quero)\s+(?:um[a]?\s+)?(?:video|clipe|animacao)\b/.test(s))return true;
  return /^(?:(?:voce|a lia)\s+)?(?:(?:pode|consegue|poderia|queria|gostaria de|quero que voce|me)\s+)?(?:me\s+)?(?:crie|cria|criar|gere|gera|gerar|faca|faz|fazer|produza|produzir|quero|preciso(?: de)?|monte|montar|mande|envie)\b.{0,85}\b(?:video|videos|clipe|animacao)\b/.test(s);
 }
-export function projectDuration(prompt){
- const p=videoDurationRequest(prompt);
+export function projectDuration(prompt,fallback){
+ const p=videoDurationRequest(prompt,fallback);
  const value=Math.max(MIN_VIDEO_SECONDS,Math.min(MAX_PROJECT_SECONDS,Math.round(p.requested*10)/10));
  return {seconds:value,limited:p.requested>MAX_PROJECT_SECONDS||p.requested<MIN_VIDEO_SECONDS};
 }
@@ -25,7 +25,7 @@ export function splitScenes(seconds){
 }
 export function scenePrompt(prompt,index,count,style='original'){
  const mode={cinematic:' Cinematic camera and natural lighting, preserving the requested subject and style.',sports:' Sports camera tracking, realistic movement and ball control where relevant.',original:''}[style]||'';
- if(count===1)return (String(prompt)+mode).slice(0,1500);
+ if(count===1)return (String(prompt)+(style==='sports'?'':mode)).slice(0,1500);
  const stage=index===0?'Begin the requested action naturally.':index===count-1?'Continue and complete the requested action naturally.':'Continue the requested action without restarting it.';
  return String(prompt).slice(0,1120)+'\nScene '+(index+1)+' of '+count+'. '+stage+' Keep the same setting, subject, clothing, camera direction and visual style across scenes.'+mode;
 }
@@ -36,19 +36,19 @@ export function cameraOnlyRequest(prompt){
  return /\b(?:apenas|somente|so)\s+(?:um\s+)?(?:zoom|efeito ken burns|movimento de camera)\b/.test(s)||/^(?:(?:faca|crie|gere|quero|aplique|adicione|coloque)\s+(?:um\s+)?(?:video\s+(?:com|de)\s+)?(?:um\s+)?)?(?:zoom|efeito ken burns|movimento de camera sobre (?:uma )?(?:foto|imagem) estatica)\b/.test(s);
 }
 
-export function automaticVideoOptions(prompt){
+export function automaticVideoOptions(prompt,{hasReference=false}={}){
  const s=String(prompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- const plan=projectDuration(prompt);
  const aspect=/\b(?:vertical|reels|stories|tiktok|9:16)\b/.test(s)?'portrait':/\b(?:quadrad[oa]|1:1)\b/.test(s)?'square':'landscape';
  const style=/\b(?:dribl\w*|zagueir\w*|futebol|esportiv\w*)\b/.test(s)?'sports':/cinematogr/.test(s)?'cinematic':'original';
  const quality=/\b(?:qualidade rapida|modo rapido|baixa resolucao)\b/.test(s)?'fast':/\b(?:hd|full hd|4k|qualidade maxima|maxima qualidade|alta resolucao|720p|1080p)\b/.test(s)?'hd':/\b(?:qualidade alta|modo padrao)\b/.test(s)?'quality':'quality';
+ const plan=projectDuration(prompt,style==='sports'&&!hasReference?SPORTS_VIDEO_SECONDS:undefined);
  return {...plan,aspect,quality,style,separateScenes:/\b(?:sem continuidade|cenas separadas|cenas independentes)\b/.test(s),continuity:/\b(?:continuidade|continuar a cena|mesma cena)\b/.test(s)&&!/\b(?:sem|nao)\s+continuidade\b/.test(s),textOnly:/\b(?:sem (?:usar )?(?:a )?foto|sem (?:usar )?(?:a )?imagem|apenas (?:pelo |por )?texto|so (?:pelo |por )?texto|ignorar (?:a )?foto)\b/.test(s)};
 }
 
 // Only retry confirmed terminal failures; never retry quota, auth, timeouts,
 // network interruptions or an unknown submission state automatically.
 export function stableVideoRetry(code,current,{singleScene=true}={}){
- if(!['FREE_VIDEO_REJECTED','FREE_VIDEO_RESOURCE','FREE_VIDEO_INPUT'].includes(code))return null;
+ if(!['FREE_VIDEO_RESOURCE','FREE_VIDEO_INPUT'].includes(code))return null;
  const quality=current.quality==='hd'?'quality':'fast';
  const duration=singleScene?Math.min(current.duration,quality==='quality'?6:5):current.duration;
  if(quality===current.quality&&duration===current.duration)return null;

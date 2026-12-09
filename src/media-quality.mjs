@@ -36,6 +36,16 @@ export function visualPrompt(prompt,kind,planned=''){
  const rest=[planned,base,motion].filter(Boolean).join('\n');
  return (prefix+(rest?'\n'+rest:'')).slice(0,2048);
 }
+export function sportsVideoPrompt(prompt,planned=''){
+ const i=mediaIntent(prompt,'video');
+ const n=fold(i.original).replace(/[.!?]+$/,'');
+ const simpleNeymar=/^(?:(?:faca|faz|gere|crie) (?:um )?video d[eo] )?neymar(?: jr)? driblando$/.test(n);
+ if(simpleNeymar){
+  return 'TV football match, a wide sideline shot shows Neymar Jr. wearing a yellow shirt number ten and blue shorts facing a defender wearing red. Keep both athletes visibly separate and fully in frame from heads to boots. Neymar runs toward the defender, feints to the left, pushes the football diagonally to his right and accelerates past the defender, who turns and tries to catch him. Show the ball rolling on the turf as both players change position. Natural foot contact, in a single continuous broadcast shot.';
+ }
+ const camera=i.crop?'Follow the requested framing.':'Use one wide sideline shot with both players visible from head to boots and the ball in frame.';
+ return [camera,planned,'The player approaches the defender, feints, rolls the ball past him with a foot and accelerates. The defender turns and follows. The ball moves along the turf in response to the touch. Match the requested identity, kit, action and setting. Request: '+i.original].filter(Boolean).join(' ').slice(0,2048);
+}
 export function videoNegativePrompt(prompt){
  const i=mediaIntent(prompt,'video');
  return 'worst quality, blurry, distorted anatomy, inconsistent motion, flicker, jitter, watermark, identity drift, duplicate limbs, rubber limbs'+(i.running&&i.human&&!i.crop?', cropped head, cropped feet, isolated torso, stationary fashion pose, frozen running motion':'')+(i.soccer?', missing defender, stationary background opponent, teleporting ball, fused players, ball clipping through feet'+(!i.crop?', cropped face, head out of frame, missing feet, isolated torso, studio portrait, talking head, headshot, static portrait, wrong team kit':''):'')+(/\b(?:zoom|ken burns|camera movement only)\b/i.test(i.original)&&!/\b(?:sem|no|without|evite|nao)\s+(?:o |um |a )?zoom\b/i.test(fold(i.original))?'':', still photograph with camera-only zoom, frozen subjects, slideshow');

@@ -454,7 +454,7 @@ test('video provider distinguishes terminal errors from ambiguous interruptions 
  assert.equal(providerFailure(500,'CUDA out of memory'),'FREE_VIDEO_RESOURCE');
  assert.equal(parseVideoSSE('event: heartbeat\ndata: null\n\n'),null);
  let count=0;await assert.rejects(freeVideo('Pessoa correndo',async()=>++count===1?Response.json({event_id:'job12345678'}):new Response('event: heartbeat\ndata: null\n\n')),/FREE_VIDEO_INTERRUPTED/);
- assert.deepEqual(stableVideoRetry('FREE_VIDEO_REJECTED',{quality:'hd',duration:8}),{quality:'quality',duration:6});
+ assert.equal(stableVideoRetry('FREE_VIDEO_REJECTED',{quality:'hd',duration:8}),null);
  assert.deepEqual(stableVideoRetry('FREE_VIDEO_RESOURCE',{quality:'quality',duration:8}),{quality:'fast',duration:5});
  assert.deepEqual(stableVideoRetry('FREE_VIDEO_RESOURCE',{quality:'quality',duration:8},{singleScene:false}),{quality:'fast',duration:8});
  for(const code of ['FREE_VIDEO_QUOTA','FREE_VIDEO_INTERNAL_QUOTA','FREE_VIDEO_AUTH','FREE_VIDEO_TIMEOUT_RENDER','FREE_VIDEO_NETWORK_QUEUE','FREE_VIDEO_INTERRUPTED','FREE_VIDEO_OFFLINE','FREE_VIDEO_RESULT'])assert.equal(stableVideoRetry(code,{quality:'hd',duration:8}),null);
@@ -627,5 +627,46 @@ test('LTX requests respect frame rounding without silently shortening the reques
   const ratio=(Math.round(request*30)-1)/8,lower=Math.floor(ratio);
   const rounded=ratio-lower===0.5?lower+lower%2:Math.round(ratio);
   assert.ok((Math.max(9,8*rounded+1))/30>=ticks/10);
+ }
+});
+
+test('the reported short soccer prompt uses the official LTX-2.5 Space and stores its playable MP4',async()=>{
+ const {e}=fixture(),cookie=await login(e);
+ e.LIA_PUBLIC_TOOLS='true';
+ e.AI.run=async()=>assert.fail('a brief soccer request must not wait for the prompt planner');
+ const {automaticVideoOptions,scenePrompt}=await import('../public/static/js/lia-video-project.mjs');
+ const prompt='faça um video do neymar driblando';
+ assert.equal(automaticVideoOptions(prompt).seconds,5);
+ assert.equal(automaticVideoOptions(prompt,{hasReference:true}).seconds,6);
+ assert.equal(automaticVideoOptions(prompt+' por 6 segundos').seconds,6);
+ assert.equal(scenePrompt(prompt,0,1,'sports'),prompt);
+ const host='https://lightricks-ltx-2-5.hf.space';
+ const file=host+'/gradio_api/file=/tmp/gradio/test/clip.mp4';
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async(url,options)=>{
+   assert.equal(new URL(url).origin,host);
+   if(url.endsWith('/gradio_api/call/run')){
+    const {data}=JSON.parse(options.body);
+    assert.match(data[0],/Neymar Jr\./);
+    assert.match(data[0],/pushes the football/);
+    assert.deepEqual(data.slice(1),[null,512,832,5,42,'conv',false,true,false]);
+    return Response.json({event_id:'sportsTest123'});
+   }
+   if(url.endsWith('/sportsTest123'))return new Response('event: complete\ndata: '+JSON.stringify([{url:file}])+'\n\n');
+   assert.equal(url,file);
+   return new Response('example video',{headers:{'content-type':'video/mp4'}});
+  };
+  const response=await req(e,'/api/workspace/video/free','POST',{prompt,confirm_external:true},cookie);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.match(result.provider,/LTX-2\.5/);
+  assert.equal(result.duration_seconds,5);
+  assert.equal(result.reference_used,false);
+  const download=await req(e,result.url,'GET',undefined,cookie);
+  assert.equal(download.status,200);
+  assert.equal(download.headers.get('content-type'),'video/mp4');
+ }finally{
+  globalThis.fetch=original;
  }
 });
