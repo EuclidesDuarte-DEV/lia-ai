@@ -487,3 +487,26 @@ test('opening frame endpoint checks consent and account ownership before inferen
  const make=(consent)=>{const form=new FormData();form.set('source_id','a'.repeat(32));form.set('prompt','Um jogador driblando');form.set('confirm_reference',String(consent));form.set('reference',new Blob([Uint8Array.of(255,216,255,1,255,217)],{type:'image/jpeg'}),'ref.jpg');return new Request(base+'/api/workspace/video/prepare',{method:'POST',headers:{cookie:a},body:form});};
  assert.equal((await worker.fetch(make(false),e)).status,422);assert.equal((await worker.fetch(make(true),e)).status,404);assert.equal(calls,0);
 });
+
+test('premium photo uploads are separate from old limit and deduplicate account-owned bytes',async()=>{
+ const {e,sql}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';
+ const day=Math.floor(Date.now()/86400000);
+ sql.prepare('INSERT INTO lia2_limits(key,hits) VALUES(?,?)').run('public:upload-image:'+day+':legacy-owner',99);
+ const upload=async(cookie,n)=>{const form=new FormData();form.set('file',new File([Uint8Array.of(255,216,255,n,255,217)],'photo.jpg',{type:'image/jpeg'}));return worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie},body:form}),e);};
+ let first;
+ for(let i=0;i<10;i++){const r=await upload(a,i);assert.equal(r.status,200);const data=await r.json();if(i===0)first=data.id;}
+ const dup=await(await upload(a,0)).json();assert.equal(dup.id,first);assert.equal(dup.reused,true);
+ assert.equal(sql.prepare('SELECT hits FROM lia2_limits WHERE key=?').get('public:upload-photo-owner-v35:'+day+':legacy-owner').hits,10);
+ const other=await req(e,'/api/access/register','POST',{name:'Outra conta',email:'dedup-other@example.test',password:crypto.randomUUID()});const cookie=other.headers.get('set-cookie').split(';')[0];
+ const separate=await(await upload(cookie,0)).json();assert.notEqual(separate.id,first);
+ assert.equal((await req(e,'/api/workspace/attachment/'+first+'/image','GET',undefined,cookie)).status,404);
+});
+test('video requests that explicitly need a photo cannot silently become text-only',async()=>{
+ const {requiresAttachedPhoto}=await import('../public/static/js/lia-video-project.mjs');
+ assert.equal(requiresAttachedPhoto('Faça um vídeo do Neymar da fotografia driblando'),true);
+ assert.equal(requiresAttachedPhoto('Anime minha foto'),true);assert.equal(requiresAttachedPhoto('Faça um vídeo do Neymar correndo'),false);
+ assert.equal(requiresAttachedPhoto('Crie um vídeo sem usar a foto anexada'),false);
+ const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const r=await req(e,'/api/workspace/video/free','POST',{prompt:'Crie um vídeo da fotografia anexada',confirm_external:true},a);
+ assert.equal(r.status,422);assert.equal((await r.json()).code,'REFERENCE_REQUIRED');
+});

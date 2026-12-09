@@ -51,3 +51,9 @@ export function stableVideoRetry(code,current,{singleScene=true}={}){
  if(quality===current.quality&&duration===current.duration)return null;
  return {quality,duration};
 }
+
+export function requiresAttachedPhoto(prompt){
+ const s=String(prompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(automaticVideoOptions(prompt).textOnly)return false;
+ return /\b(?:foto|fotografia|imagem)\s+(?:anexad[ao]|enviad[ao]|acima|que (?:eu )?(?:enviei|mandei|anexei))\b/.test(s)||/\b(?:d[aeo]|ness[ae]|dess[ae]|est[ae])\s+(?:foto|fotografia|imagem)\b/.test(s)||/\b(?:anime|animar|movimente|movimentar)\s+(?:essa|esta|a|minha)\s+(?:foto|imagem|fotografia)\b/.test(s);
+}

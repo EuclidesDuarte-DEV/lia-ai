@@ -1,6 +1,6 @@
 import {visualPrompt,videoProfile,planMedia,normalizeMediaRequest,referenceSceneNeeds,referenceComposition,composeOpeningFrame} from './media-quality.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
-import {MAX_PROJECT_SECONDS} from '../public/static/js/lia-video-project.mjs';
+import {MAX_PROJECT_SECONDS,requiresAttachedPhoto} from '../public/static/js/lia-video-project.mjs';
 import {freeVideo,serveFreeVideo,FREE_VIDEO_MODEL,hfAuthorization} from './free-video.mjs';
 import {imageReferences,groundedPrompt} from './image-references.mjs';
 import {videoEnabled,generatePaidVideo,VIDEO_MODEL} from './video-tools.mjs';
@@ -32,12 +32,18 @@ async function readJson(r){const raw=await r.text();if(raw.length>12000)throw Er
 export function cloudCapabilities(e){const on=ready(e);return {images:{ready:on,model:MODEL,provider:'Workers AI',daily_per_account:unlimitedImages(e)?null:1,daily_global:unlimitedImages(e)?null:2,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,references:{available:on,providers:['Openverse','Wikimedia Commons'],mode:'opt-in textual metadata'}},videos:{ready:on,animation:true,generative:on&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),model:FREE_VIDEO_MODEL,unlimited_internal:!!videoToken(e),provider_quota_applies:true,max_duration_seconds:MAX_VIDEO_SECONDS},vision:{ready:on,model:VISION},documentsInput:{ready:on&&typeof e.AI?.toMarkdown==='function'},research:{ready:on,provider:'Wikipédia PT',scope:'pesquisa enciclopédica, não busca geral da web'}};}
 export async function publicUpload(e,f,name){
  if(!ready(e))return err(503,'Ferramentas de nuvem ainda indisponíveis.');
- const key=id();let kind='document',content='';
+ let key=id();let kind='document',content='';
  if(/\.(png|jpe?g)$/i.test(name)){
   if(f.size>1200000)return err(413,'Foto acima de 1,2 MB; reduza a resolução antes de anexar.');
   const bytes=new Uint8Array(await f.arrayBuffer()),type=imageType(bytes);if(!type)return err(422,'Foto inválida. Envie PNG ou JPEG.');
-  if(!await quota(e,'upload-image',8,40))return err(429,'Limite de anexos de imagem atingido.');
   kind='image';content='data:image/'+type+';base64,'+to64(bytes);
+  // Uploads are storage, not GPU inference. Reuse identical bytes within this account.
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(e.account.id+'\n'+content));
+  key=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);
+  const existing=await DB(e,"SELECT id FROM lia3_files WHERE user_id=? AND kind='image' AND (id=? OR body=?) LIMIT 1",e.account.id,key,content).first();
+  if(existing)return json({id:existing.id,name,type:kind,size:f.size,reused:true,note:'Foto já armazenada na sua conta; sem novo consumo de anexo.'});
+  const premium=unlimitedImages(e);
+  if(!await quota(e,premium?'upload-photo-owner-v35':'upload-photo-v35',premium?120:40,premium?300:200))return json({ok:false,code:'IMAGE_UPLOAD_LIMIT',detail:'Limite diário de novas fotos atingido. Reutilize uma foto já enviada ou tente após a renovação diária.'},429);
  }else if(/\.(pdf|docx)$/i.test(name)){
   if(f.size>4000000)return err(413,'PDF ou DOCX acima de 4 MB.');
   if(typeof e.AI.toMarkdown!=='function')return err(503,'Conversor de documentos ainda indisponível.');
@@ -47,7 +53,7 @@ export async function publicUpload(e,f,name){
   if(d?.format==='error'||typeof d?.data!=='string'||!d.data.trim())return err(422,'Não foi possível extrair texto deste documento.');
   content=d.data.slice(0,60000);
  }else return err(415,'Formatos aceitos: TXT, Markdown, PDF, DOCX, PNG e JPEG.');
- await DB(e,'INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,name,kind,content,now()).run();
+ await DB(e,'INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',key,e.account.id,name,kind,content,now()).run();
  return json({id:key,name,type:kind,size:f.size,note:'Arquivo recebido na sua conta.'});
 }
 export async function publicTools(r,e,p,m){
@@ -90,6 +96,7 @@ export async function publicTools(r,e,p,m){
   if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'Motor gratuito desativado.');
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(d.confirm_external!==true||prompt.length<8||prompt.length>1500)return err(422,'Autorize o envio da descrição e descreva o vídeo.');
+  if(!d.reference_id&&d.allow_text_only!==true&&requiresAttachedPhoto(prompt))return json({ok:false,code:'REFERENCE_REQUIRED',detail:'Este pedido precisa de uma foto. Anexe ou reutilize uma imagem antes de gerar.'},422);
   let reference=null,referenceReason=null,referenceData=null;
   if(d.reference_id!==undefined&&d.reference_id!==null&&d.reference_id!==''){
    if(d.confirm_reference!==true)return err(422,'Confirme a autorização de uso e o envio da foto ao Space público.');
