@@ -1,4 +1,5 @@
-import {visualPrompt,videoProfile,planMedia,normalizeMediaRequest,referenceSceneNeeds,referenceComposition,composeOpeningFrame} from './media-quality.mjs';
+import {visualPrompt,videoProfile,planMedia,normalizeMediaRequest,referenceSceneNeeds,referenceComposition} from './media-quality.mjs';
+import {imageType,referenceDimensions,renderOpeningFrame} from './video-frame.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 import {MAX_PROJECT_SECONDS,requiresAttachedPhoto} from '../public/static/js/lia-video-project.mjs';
 import {freeVideo,serveFreeVideo,FREE_VIDEO_MODEL,hfAuthorization} from './free-video.mjs';
@@ -18,7 +19,6 @@ const id=()=>crypto.randomUUID().replaceAll('-','');
 // Set the immutable account ID in the production Worker dashboard, never a password or email in Git.
 export const unlimitedImages=e=>e.LIA_PREVIEW!=='true'&&!!e.account&&(e.LIA_UNLIMITED_IMAGE_USER_ID?typeof e.LIA_UNLIMITED_IMAGE_USER_ID==='string'&&/^(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|legacy-owner)$/i.test(e.LIA_UNLIMITED_IMAGE_USER_ID)&&e.account.id===e.LIA_UNLIMITED_IMAGE_USER_ID:e.LIA_IMAGE_BOOTSTRAP_DISABLED!=='true'&&e.account.imageQuotaExempt===true);
 const to64=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);};
-function imageType(bytes){if(bytes.length>=8&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71&&bytes[4]===13&&bytes[5]===10&&bytes[6]===26&&bytes[7]===10)return 'png';if(bytes.length>=4&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217)return 'jpeg';return null;}
 function decode(s){if(typeof s!=='string'||s.length>1600000||!s.length)throw Error('IMAGE_SIZE');return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
 const mediaUrl=key=>'/api/workspace/image/'+key+'/file';
 // The project's optional token is exclusively for the explicitly authorized Premium account.
@@ -69,32 +69,46 @@ export async function publicTools(r,e,p,m){
   if(Number(r.headers.get('content-length')||0)>310000)return err(413,'Referência reduzida muito grande.');
   const form=await r.formData(),sourceId=form.get('source_id'),prompt=String(form.get('prompt')||'').trim(),aspect=['landscape','portrait','square'].includes(form.get('aspect'))?form.get('aspect'):'landscape',file=form.get('reference');
   if(form.get('confirm_reference')!=='true'||typeof sourceId!=='string'||!/^[a-f0-9]{32}$/.test(sourceId)||prompt.length<8||prompt.length>1500||!file||typeof file.arrayBuffer!=='function'||file.size>250000)return err(422,'Referência ou autorização inválida.');
-  const original=await DB(e,"SELECT body FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",sourceId,e.account.id).first();
+  const original=await DB(e,"SELECT id FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",sourceId,e.account.id).first();
   if(!original)return err(404,'Foto não encontrada nesta conta.');
   const bytes=new Uint8Array(await file.arrayBuffer()),type=imageType(bytes);
-  if(!type)return err(422,'Referência reduzida inválida.');
-  // Reuse successful preparation for the same source, prompt, aspect and bytes, scoped to the account.
-  const frameHash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['frame-v36',e.account.id,sourceId,prompt,aspect,to64(bytes)])));
+  const dimensions=type&&referenceDimensions(bytes,type);
+  if(!dimensions?.width||!dimensions?.height||dimensions.width>=512||dimensions.height>=512)return json({ok:false,code:'FRAME_REFERENCE_DIMENSIONS',detail:'O editor precisa de uma referência JPEG ou PNG com até 511 pixels em cada lado. Reanexe a foto para preparar a versão reduzida.'},422);
+  const base64=to64(bytes);
+  const frameHash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['frame-v37',e.account.id,sourceId,prompt,aspect,base64])));
   const frameKey=Array.from(new Uint8Array(frameHash),b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);
-  const cached=await DB(e,"SELECT id FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",frameKey,e.account.id).first();
-  if(cached)return json({id:cached.id,source_id:sourceId,composition:'cached',reused:true,synthetic:true,provider:'Workers AI FLUX.2 klein 9B'});
-  // No paid gateway or token switch; normal accounts retain internal counters.
-  if(!await quota(e,'video-opening-frame',4,12))return json({ok:false,code:'FRAME_QUOTA',detail:'Limite de preparação de cenas atingido. A foto original continua no chat.'},429);
-  try{
-   const planned=await planMedia(e.AI,prompt,'video',original.body);
-   const image=await composeOpeningFrame(e.AI,prompt,{bytes,mime:'image/'+type},aspect,planned);
-   const generated=decode(image),format=imageType(generated);
-   if(!format||generated.length>1200000)throw Error('FRAME_INVALID');
-   const data='data:image/'+format+';base64,'+image;
-   const composition=await referenceComposition(e.AI,prompt,data,aspect);
-   if(['reject','limited'].includes(composition.decision))return json({ok:false,code:'FRAME_COMPOSITION',detail:'O quadro preparado não contém todos os elementos solicitados. Nenhum vídeo foi enviado à GPU.'},422);
-   const key=frameKey;
-   await DB(e,'INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',key,e.account.id,'LIA_quadro_inicial.'+(format==='jpeg'?'jpg':'png'),'image',data,now()).run();
-   return json({id:key,source_id:sourceId,composition:composition.decision,synthetic:true,provider:'Workers AI FLUX.2 klein 9B'});
-  }catch(error){
-   if(Number(error?.status||error?.statusCode)===429||/quota|rate.limit|neurons/i.test(String(error?.message||'')))return json({ok:false,code:'FRAME_QUOTA',detail:'Cota do editor de imagens atingida. Nenhum vídeo foi enviado à GPU.'},429);
-   return json({ok:false,code:'FRAME_UNAVAILABLE',detail:'O editor não conseguiu preparar a cena. Sua foto original foi preservada.'},503);
+  const cached=await DB(e,"SELECT id,name FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",frameKey,e.account.id).first();
+  if(cached)return json({id:cached.id,source_id:sourceId,composition:'cached',reused:true,synthetic:true,provider:cached.name.includes('_4b.')?'Workers AI FLUX.2 klein 4B':'Workers AI FLUX.2 klein 9B'});
+  if(!await quota(e,'video-opening-frame',4,12))return json({ok:false,code:'FRAME_QUOTA',detail:'Limite diário de preparação de cenas da sua conta atingido. A foto continua no chat.'},429);
+  const mime='image/'+type;
+  const planned=await planMedia(e.AI,prompt,'video','data:'+mime+';base64,'+base64);
+  const frame=await renderOpeningFrame(e.AI,prompt,{bytes,mime},aspect,planned,{signal:r.signal});
+  if(frame.attempts.length)console.warn('LIA video frame',JSON.stringify(frame.attempts));
+  if(!frame.model){
+   const code=frame.attempts.at(-1)?.reason||'FRAME_PROVIDER_ERROR';
+   const errors={
+    FRAME_QUOTA:[429,'A cota externa do editor de imagens foi atingida. Aguarde a renovação da cota.'],
+    FRAME_CONTENT:[422,'O editor de imagens recusou o conteúdo. Revise a descrição ou escolha outra foto.'],
+    FRAME_PROVIDER_ACCESS:[503,'O editor de imagens não está habilitado nesta conta de nuvem.'],
+    FRAME_TIMEOUT:[504,'O editor de imagens excedeu o prazo de resposta. Tente novamente em alguns minutos.'],
+    FRAME_INVALID:[502,'O editor devolveu um arquivo de imagem inválido.'],
+    FRAME_TOO_LARGE:[502,'O quadro retornado excedeu o tamanho aceito pelo motor de vídeo.'],
+    FRAME_PROVIDER_INPUT:[502,'O editor recusou o formato ou as dimensões da referência.'],
+    FRAME_PROVIDER_ERROR:[503,'O provedor do quadro inicial está indisponível.']
+   };
+   const [status,detail]=errors[code];
+   return json({ok:false,code,detail:detail+' Sua foto continua no chat.',attempts:frame.attempts},status);
   }
+  const data='data:image/'+frame.format+';base64,'+frame.payload;
+  const composition=await referenceComposition(e.AI,prompt,data,aspect);
+  if(['reject','limited'].includes(composition.decision))return json({ok:false,code:'FRAME_COMPOSITION',detail:'O quadro preparado não contém todos os elementos solicitados. Tente recompor a cena mantendo a referência.'},422);
+  const variant=frame.model.endsWith('-4b')?'4b':'9b';
+  try {
+   await DB(e,'INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',frameKey,e.account.id,'LIA_quadro_inicial_'+variant+'.'+(frame.format==='jpeg'?'jpg':'png'),'image',data,now()).run();
+  }catch {
+   return json({ok:false,code:'FRAME_STORAGE',detail:'O quadro foi criado, mas o banco da LIA não conseguiu salvá-lo. Sua foto continua no chat.'},503);
+  }
+  return json({id:frameKey,source_id:sourceId,composition:composition.decision,synthetic:true,provider:'Workers AI FLUX.2 klein '+variant.toUpperCase(),...(frame.attempts.length?{attempts:frame.attempts}:{})});
  }
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; 1 imagem por conta/dia, 2 para contas comuns.'):'Gerador ainda indisponível.'});
  if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e),animation:true,generative:ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality','hd'],max_project_seconds:MAX_PROJECT_SECONDS,image_to_video:true,reference_notice:'A foto será enviada a um Space público do Hugging Face e pode ficar temporariamente acessível fora da LIA. Use apenas imagens autorizadas e não sensíveis.',unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:'LTX-Video por GPU pública compartilhada; cota e disponibilidade externas. Sem fallback pago.'});

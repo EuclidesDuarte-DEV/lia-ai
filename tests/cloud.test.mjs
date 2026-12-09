@@ -536,3 +536,52 @@ test('premium vision, uploads and free video have no internal daily quota even w
  e.AI.run=async()=>{throw Object.assign(Error('provider quota'),{status:429});};
  const v=await req(e,'/api/workspace/vision','POST',{file_id:photo.id,question:'Descreva'},a);assert.equal(v.status,429);assert.equal((await v.json()).code,'VISION_PROVIDER_QUOTA');
 });
+
+test('frame preparation diagnoses provider failures, retries a compatible editor and reuses the verified image',async()=>{
+ const {e}=fixture(),cookie=await login(e);
+ e.LIA_PUBLIC_TOOLS='true';
+ // Tiny JPEG header with a start-of-frame segment and known dimensions.
+ const jpeg=Uint8Array.of(255,216,255,192,0,8,8,0,32,0,32,0,255,217);
+ const upload=new FormData();
+ upload.set('file',new Blob([jpeg],{type:'image/jpeg'}),'photo.jpg');
+ const source=await (await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie},body:upload}),e)).json();
+ const models=[];
+ e.AI.run=async(model,input)=>{
+  if(model.includes('gemma'))return {response:'{}'};
+  models.push(model);
+  const form=await new Response(input.multipart.body,{headers:{'content-type':input.multipart.contentType}}).formData();
+  assert.deepEqual(new Uint8Array(await form.get('input_image_0').arrayBuffer()),jpeg);
+  if(model.endsWith('-9b'))throw Object.assign(Error('No such model or task'),{code:5007});
+  return Response.json({result:{image:'data:image/jpeg;base64,'+btoa(String.fromCharCode(...jpeg))}});
+ };
+ function prepare(){
+  const form=new FormData();
+  form.set('reference',new Blob([jpeg],{type:'image/jpeg'}),'photo.jpg');
+  form.set('source_id',source.id);form.set('prompt','A pessoa acena no jardim');form.set('confirm_reference','true');
+  return worker.fetch(new Request(base+'/api/workspace/video/prepare',{method:'POST',headers:{cookie},body:form}),e);
+ }
+ const response=await prepare();
+ assert.equal(response.status,200);
+ const frame=await response.json();
+ assert.equal(frame.attempts[0].provider_code,5007);
+ assert.match(frame.provider,/4B/);
+ const preview=await req(e,'/api/workspace/attachment/'+frame.id+'/image','GET',undefined,cookie);
+ assert.deepEqual(new Uint8Array(await preview.arrayBuffer()),jpeg);
+ const cached=await (await prepare()).json();
+ assert.equal(cached.id,frame.id);
+ assert.equal(cached.reused,true);
+ assert.match(cached.provider,/4B/);
+ assert.equal(models.length,2);
+});
+
+test('frame preparation never retries provider quota, moderation and plan restrictions',async()=>{
+ const {renderOpeningFrame,referenceDimensions}=await import('../src/video-frame.mjs');
+ const jpeg=Uint8Array.of(255,216,255,194,0,8,8,1,255,1,144,0,255,217);
+ assert.deepEqual(referenceDimensions(jpeg,'jpeg'),{width:400,height:511});
+ for(const [message,code,reason] of [['account limit',3036,'FRAME_QUOTA'],['model requires Workers Paid plan',5035,'FRAME_PROVIDER_ACCESS'],['content moderation',null,'FRAME_CONTENT']]){
+  let calls=0;
+  const result=await renderOpeningFrame({run(){calls++;throw Object.assign(Error(message),{code});}},'teste',{bytes:jpeg,mime:'image/jpeg'});
+  assert.equal(result.attempts[0].reason,reason);
+  assert.equal(calls,1);
+ }
+});

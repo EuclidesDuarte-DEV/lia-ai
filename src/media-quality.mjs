@@ -89,13 +89,23 @@ export function openingFramePrompt(prompt,planned=''){
  const start=i.soccer?'Create a single realistic wide-angle sports photograph on a football pitch: the main player from image 0 faces a distinct opposing defender, with a football on the grass by the main player. Both whole bodies, heads and boots are visible. Capture the instant just BEFORE the dribble. Leave space for the action.':'Create one realistic opening frame for the requested action, using the subject from image 0. Compose all requested subjects and objects, with appropriate space for movement. Keep faces and body parts in frame as requested.';
  return [start,'Preserve the visual appearance, facial features, hairstyle and clothing from the reference unless the request explicitly changes them. Respect the requested scene, wardrobe and style. No collage, no inserted portrait, no captions. User request: '+i.original,planned].filter(Boolean).join('\n').slice(0,2200);
 }
-export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape',planned=''){
+export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape',planned='',model=FRAME_EDITOR){
  const [width,height]=aspect==='portrait'?[448,768]:aspect==='square'?[576,576]:[768,448];
  const form=new FormData();
  form.set('prompt',openingFramePrompt(prompt,planned));form.set('width',String(width));form.set('height',String(height));
- form.set('input_image_0',new Blob([reference.bytes],{type:reference.mime}),'reference.jpg');
+ form.set('input_image_0',new Blob([reference.bytes],{type:reference.mime}),reference.mime==='image/png'?'reference.png':'reference.jpg');
  const body=new Response(form);
- const result=await ai.run(FRAME_EDITOR,{multipart:{body:body.body,contentType:body.headers.get('content-type')}});
- if(typeof result?.image!=='string')throw Error('FRAME_INVALID');
- return result.image;
+ const result=await ai.run(model,{multipart:{body:body.body,contentType:body.headers.get('content-type')}});
+ let output=result;
+ if(result instanceof Response){
+  if(!result.ok)throw Object.assign(Error('FRAME_HTTP'),{status:result.status});
+  output=await result.json().catch(()=>null);
+ }
+ if(output?.success===false||output?.errors?.length){
+  const issue=output.errors?.[0];
+  throw Object.assign(Error(issue?.message||'FRAME_HTTP'),{code:issue?.code,status:output.status});
+ }
+ const image=output?.image??output?.result?.image;
+ if(typeof image!=='string'||!image)throw Error('FRAME_INVALID');
+ return image;
 }
