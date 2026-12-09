@@ -15,7 +15,7 @@ export function setupInterface(doc=document,win=window){
  by('liaSidebarBackdrop').onclick=()=>sidebar(false);
  by('liaAvatarToggle').onclick=()=>avatar(body.dataset.avatar!=='open');
  by('liaAvatarClose').onclick=()=>{avatar(false);by('liaAvatarToggle').focus();};
- const floating=by('liaAutoFloat');floating.checked=storage('lia-interface-autofloat')==='true';floating.onchange=()=>storage('lia-interface-autofloat',String(floating.checked));
+ const floating=by('liaAutoFloat');floating.checked=storage('lia-interface-tab-pip')!=='false';floating.onchange=()=>storage('lia-interface-tab-pip',String(floating.checked));
  // Never create a fake chat thread or delete history implicitly.
  by('liaGoChat').onclick=()=>{if(media.matches)sidebar(false);by('userInput').focus();};
  by('liaClearHistory').onclick=()=>by('clearButton').click();

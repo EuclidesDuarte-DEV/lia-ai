@@ -3,10 +3,10 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const file=new URL('../public/assistente.html',import.meta.url);
 let h=readFileSync(file,'utf8');
 function replace(a,b){if(!h.includes(a))throw Error('Interface hook missing: '+a);h=h.replace(a,b);}
-replace('app.js?v=neural22','app.js?v=interface23');
-replace('V2.0 Neural 22','V2.0 Interface 23');
+replace('app.js?v=neural22','app.js?v=interface24');
+replace('V2.0 Neural 22','V2.0 Interface 24');
 replace('<meta name="theme-color" content="#0b101b">','<meta name="theme-color" content="#faf9fc">');
-replace('</head><body>','<link rel="stylesheet" href="/static/css/lia-interface.css?v=23"><script type="module" src="/static/js/lia-interface.mjs?v=23"></script></head><body class="lia-interface">');
+replace('</head><body>','<link rel="stylesheet" href="/static/css/lia-interface.css?v=24"><script type="module" src="/static/js/lia-interface.mjs?v=24"></script></head><body class="lia-interface">');
 replace('<div class="shell">', '<div class="shell"><aside class="lia-sidebar" id="liaSidebar" aria-label="Navegação"><div class="lia-brand"><span aria-hidden="true">✦</span><strong>LIA AI</strong></div><button type="button" class="lia-nav-main" id="liaGoChat">＋ Conversar com a LIA</button><nav class="lia-nav"><a href="/" aria-label="Portal da LIA">⌂ <span>Portal</span></a><a href="/neural">◈ <span>Memória Neural</span></a><button type="button" id="liaOpenTools">▦ <span>Ferramentas</span></button><button type="button" id="liaOpenSettings">⚙ <span>Configurações</span></button></nav><div class="lia-recent"><h2>Nesta conversa</h2><label class="sr-only" for="liaHistorySearch">Buscar mensagens recentes</label><input id="liaHistorySearch" type="search" placeholder="Buscar mensagens…"><div id="liaRecentList" aria-label="Mensagens recentes"></div></div><div class="lia-sidebar-footer"><button type="button" id="liaClearHistory">Limpar histórico</button><small>Memória privada · LIA AI</small></div></aside><button type="button" id="liaSidebarBackdrop" aria-label="Fechar menu lateral"></button>');
 replace('<div class="identity">','<button class="lia-icon" type="button" id="liaSidebarToggle" aria-label="Alternar menu lateral" aria-controls="liaSidebar" aria-expanded="true">☰</button><div class="identity">');
 replace('<div class="top-actions">','<div class="top-actions"><button type="button" id="liaAvatarToggle" class="lia-icon" aria-controls="liaAvatarPanel" aria-expanded="true" title="Mostrar ou recolher a LIA">◉ <span>LIA</span></button><button type="button" id="liaThemeToggle" class="lia-icon" title="Alternar tema" aria-label="Alternar tema claro e escuro">☾</button>');
@@ -25,14 +25,23 @@ replace('id="userInput" rows="2" maxlength="1500"','id="userInput" rows="2" maxl
 h=h.replace(/(id="userInput"[^>]*placeholder=")[^"]*"/,'$1Pergunte algo para a LIA..."');
 replace('id="liaFloatingButton"','id="liaFloatingButton"');
 h=h.replace(/(<p id="liaFloatingNotice"[^>]*>)[\s\S]*?(<\/p>)/,'$1Use a janela flutuante para conversar em outras abas (quando o navegador oferecer suporte).$2');
-replace('<div class="readout" id="readout"','<label class="lia-auto-float"><input type="checkbox" id="liaAutoFloat"> Abrir janela flutuante automaticamente</label><div class="readout" id="readout"');
+replace('<div class="readout" id="readout"','<label class="lia-auto-float"><input type="checkbox" id="liaAutoFloat"> Abrir janela flutuante ao trocar de aba</label><div class="readout" id="readout"');
 replace('<section class="toolbox" aria-label="Ferramentas multimodais da LIA">','<section class="toolbox" aria-label="Ferramentas multimodais da LIA"><button class="lia-icon" id="liaCloseTools" type="button" aria-label="Fechar ferramentas">✕ Fechar</button>');
+// Keep functional IDs, but collapse diagnostics into a compact settings popover.
+const controlGroup=h.match(/<div class="studio-controls">([\s\S]*?)<\/div>\s*(<button[^>]*id="replayVoiceButton"[\s\S]*?<\/button>)/);
+if(!controlGroup)throw Error('Avatar controls missing');
+h=h.replace(controlGroup[0],'<div class="studio-controls" aria-label="Controles de voz">'+controlGroup[1]+controlGroup[2]+'</div>');
+const extras=h.match(/(<button[^>]*id="liaFloatingButton"[\s\S]*?)(<details class="lia-voice-options" open><summary>Ajustes de voz e avatar<\/summary>)/);
+if(!extras)throw Error('Avatar settings missing');
+h=h.replace(extras[0],'<details class="lia-voice-options"><summary title="Ajustes de voz e avatar" aria-label="Ajustes de voz e avatar">⚙</summary><div class="lia-avatar-extra">'+extras[1]+'</div>');
+h=h.replace('id="micButton" type="button"','id="micButton" type="button" title="Iniciar ou parar conversa por voz"').replace('id="stopButton" type="button"','id="stopButton" type="button" aria-label="Interromper fala" title="Interromper fala"').replace('id="replayVoiceButton" type="button"','id="replayVoiceButton" type="button" aria-label="Ouvir última resposta" title="Ouvir última resposta"');
 writeFileSync(file,h);
 const app=new URL('../public/static/js/app.js',import.meta.url);
 let js=readFileSync(app,'utf8');
 for(const [old,next] of [
- ["if(!state.voiceWanted)void floatingLia?.autoOpen();","if(!state.voiceWanted&&$('liaAutoFloat')?.checked)void floatingLia?.autoOpen();"],
- ["if(dom.input.value.trim() && pendingUploads===0)void floatingLia?.autoOpen(dom.input.value);","if($('liaAutoFloat')?.checked && dom.input.value.trim() && pendingUploads===0)void floatingLia?.autoOpen(dom.input.value);"],
+ ["if(!state.voiceWanted)void floatingLia?.autoOpen();",""],
+ ["if(dom.input.value.trim() && pendingUploads===0)void floatingLia?.autoOpen(dom.input.value);",""],
  ["makeMessage('assistant', 'Conversa reiniciada. Em que posso ajudar?');","document.dispatchEvent(new Event('lia-conversation-cleared'));"]
 ]){if(!js.includes(old))throw Error('Original event missing: '+old);js=js.replace(old,next);}
+js=js.replace("lia-floating.mjs?v=13","lia-floating.mjs?v=24").replace("isVoiceActive:()=>state.voiceWanted,","isVoiceActive:()=>state.voiceWanted,autoEnabled:()=>$('liaAutoFloat')?.checked===true,");
 writeFileSync(app,js);

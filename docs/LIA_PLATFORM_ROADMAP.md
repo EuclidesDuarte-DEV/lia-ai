@@ -49,3 +49,6 @@ Gemma 4 preserved; adaptive reasoning, 200/1200/3600 token response plans, longe
 
 ## Interface 23
 Initial approved redesign: light default, dark option, central conversation, collapsible sidebar with real current-conversation messages and search, original avatar on the right (mobile overlay), voice controls, native floating window optional instead of forced auto-open; existing tools and backend unchanged. Single-conversation storage is preserved. Clear history uses existing confirmation. Independent threads/projects remain future work. No synthetic account names or history.
+
+## Interface 24
+Full-height original avatar, contain fit without additional cropping, compact voice icon toolbar, settings popover. No popup on sending text or starting mic; native Media Session enterpictureinpicture callback only when tab hidden, enabled by default, user/browser permission and active eligible media required. Explicit manual fallback lives in settings. Returning to visible tab should preserve active voice; explicit dismissal stops voice. No artificial audio/capture or permission bypass. Actual browser eligibility must be tested.
