@@ -303,7 +303,12 @@ test('authenticated Premium video skips only internal counters; other accounts r
  const r=await req(e,'/api/workspace/video/free','POST',{prompt:'Uma pessoa correndo',confirm_external:true,duration_seconds:8.5},a);assert.equal(r.status,429);assert.equal((await r.json()).code,'FREE_VIDEO_QUOTA');assert.equal(called,1);
  const b=await req(e,'/api/access/register','POST',{name:'Outra pessoa',email:'other-video20@example.test',password:crypto.randomUUID()});const cookie=b.headers.get('set-cookie').split(';')[0];
  const other=await(await req(e,'/api/workspace/video/status','GET',undefined,cookie)).json();assert.equal(other.unlimited_internal,false);
- const blocked=await req(e,'/api/workspace/video/free','POST',{prompt:'Pessoa correndo no parque',confirm_external:true,duration_seconds:6},cookie);assert.equal(blocked.status,429);assert.equal((await blocked.json()).code,'FREE_VIDEO_INTERNAL_QUOTA');assert.equal(called,1);
+ // The old shared daily counter is exhausted, but a new ordinary account may still use its own allowance.
+ globalThis.fetch=async(u,o)=>{called++;assert.equal(o.headers.Authorization,undefined);return new Response('GPU quota exhausted',{status:429});};
+ const payload={prompt:'Pessoa correndo no parque',confirm_external:true,duration_seconds:6};
+ for(let i=0;i<3;i++){const attempt=await req(e,'/api/workspace/video/free','POST',payload,cookie);assert.equal(attempt.status,429);assert.equal((await attempt.json()).code,'FREE_VIDEO_QUOTA');}
+ assert.equal(called,4);
+ const blocked=await req(e,'/api/workspace/video/free','POST',payload,cookie);assert.equal(blocked.status,429);assert.equal((await blocked.json()).code,'FREE_VIDEO_INTERNAL_QUOTA');assert.equal(called,4);
  }finally{globalThis.fetch=original;}
 });
 
