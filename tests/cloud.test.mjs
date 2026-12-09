@@ -425,3 +425,18 @@ test('local motion heuristic distinguishes identical, translated and independent
  assert.equal(classifyVideoMotion([sample(),sample(0,90),sample(0,180)]),'motion');
  assert.equal(classifyVideoMotion([]),'unknown');
 });
+
+test('automatic video prompt settings and conservative composition checks',async()=>{
+ const {automaticVideoOptions}=await import('../public/static/js/lia-video-project.mjs');
+ const {referenceComposition,visualPrompt}=await import('../src/media-quality.mjs');
+ const p='Faça um vídeo do Neymar driblando um zagueiro de 8 segundos em qualidade máxima';
+ assert.deepEqual(automaticVideoOptions(p),{seconds:8,limited:false,aspect:'landscape',quality:'hd',style:'sports',continuity:false,textOnly:false});
+ assert.equal(automaticVideoOptions('Vídeo vertical de 30 segundos sem usar a foto').textOnly,true);
+ const response=(v)=>({run:async(model,args)=>{assert.match(args.messages[0].content,/Never identify/);return {response:JSON.stringify(v)};}});
+ const cropped={face_visible:false,full_body:false,opponent_visible:false,ball_visible:true,named_subject:'Neymar'};
+ assert.equal((await referenceComposition(response(cropped),p,'data:image/png;base64,AA==')).decision,'text');
+ assert.equal((await referenceComposition(response({...cropped,named_subject:'Neymar'}),'Faça um vídeo desse jogador driblando','data:image/png;base64,AA==')).decision,'reject');
+ assert.equal((await referenceComposition(response({...cropped,face_visible:true,full_body:true,opponent_visible:true}),p,'data:image/png;base64,AA==')).decision,'keep');
+ assert.equal((await referenceComposition({run:async()=>({response:'invalid'})},p,'')).decision,'unknown');
+ assert.match(visualPrompt(p,'video'),/^Start immediately.*face/);
+});

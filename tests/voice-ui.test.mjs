@@ -50,14 +50,10 @@ test('video requests use actual video endpoint rather than automatic still-image
  assert.doesNotMatch(js,/await createLocalClip\(message,result\)/);
 });
 
-test('video UI exposes a duration selector and real metadata duration',()=>{
+test('video UI derives options directly from the prompt, without the old generation form',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/projectDuration\(prompt\)/);assert.match(js,/duration_seconds:scenes\[index\]/);assert.match(js,/field\.max=String\(MAX_PROJECT_SECONDS\)/);assert.match(js,/\[5,8,8\.5,15,30,60,90,120\]/);assert.match(js,/loadedmetadata/);
-});
-
-test('studio video UI allows high texture or fast mode and aspect ratio',()=>{
- const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/Alta · textura aprimorada/);assert.match(js,/duration_seconds:scenes\[index\],quality,aspect/);
+ assert.match(js,/automaticVideoOptions\(prompt\)/);assert.match(js,/duration_seconds:scenes\[index\],quality,aspect/);assert.match(js,/loadedmetadata/);
+ assert.doesNotMatch(js,/yes\.textContent='Gerar vídeo gratuito'/);assert.doesNotMatch(js,/field\.max=String\(MAX_PROJECT_SECONDS\)/);
 });
 
 test('native PiP callback respects settings, resets a dismissed session and preserves voice on tab return',async()=>{
@@ -79,20 +75,29 @@ test('native PiP callback respects settings, resets a dismissed session and pres
  }finally{for(const [k,v] of Object.entries(old)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
 });
 
-test('reference video UI asks permission before uploading and labels synthetic media',()=>{
- const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/Foto de referência \(opcional\)/);assert.match(js,/Space público do Hugging Face/);assert.match(js,/!consent\.checked/);assert.match(js,/confirm_reference:true/);assert.match(js,/conteúdo sintético/);
+test('reference video asks authorization only when needed and labels synthetic media',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8'),h=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8');
+ assert.match(js,/referenceId&&!referencePermission/);assert.match(js,/Space público do Hugging Face/);assert.match(js,/confirm_reference:true/);assert.match(js,/conteúdo sintético/);
+ assert.match(h,/id="liaVideoPhotoConsent" type="checkbox"/);assert.doesNotMatch(h,/id="liaVideoPhotoConsent"[^>]*checked/);
 });
 
 test('attached image is routed to video before OCR; multi-scene preserves clips and explicit consent',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  assert.match(js,/imageIdAtSend&&referenceVideoRequest\(message\)/);assert.doesNotMatch(js,/imageIdAtSend && \(action === 'image' \|\| action === 'video'/);
- assert.match(js,/attachedReference&&useAttached&&!consent.checked/);assert.match(js,/referenceId=\(useAttached\?attachedReference:null\)/);assert.match(js,/joinVideoClips\(completed/);assert.match(js,/lastFrame\(url,signal\)/);assert.match(js,/completed\.push\(url\)/);
+ assert.match(js,/referenceId&&!referencePermission/);assert.match(js,/referenceId=plan\.textOnly\?null:attachedReference/);assert.match(js,/joinVideoClips\(completed/);assert.match(js,/lastFrame\(url,signal\)/);assert.match(js,/completed\.push\(url\)/);
 });
 
-test('video 30 keeps full media framing, offers explicit new scene mode and displays heuristic QA',()=>{
+test('video 31 keeps full media framing, automatic recomposition and motion QA',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/cameraOnlyRequest\(prompt\)/);assert.match(js,/Criar cena nova do texto/);
- assert.match(js,/useAttached\?attachedReference:null/);assert.match(js,/inspectVideoMotion\(url\)/);assert.match(js,/objectFit='contain'/);
+ assert.match(js,/cameraOnlyRequest\(prompt\)/);assert.match(js,/Criar só pelo texto/);
+ assert.match(js,/reference_reason==='recomposed'/);assert.match(js,/inspectVideoMotion\(url\)/);assert.match(js,/objectFit='contain'/);
  assert.match(js,/identidade e execução da ação não foram verificados/);
+});
+
+test('sent image is detached locally without deleting the server file before generation',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ const start=js.indexOf('function detachSentImage(id)'),end=js.indexOf('function allSelectedIds()',start);
+ assert.ok(start>=0&&end>start);const block=js.slice(start,end);
+ assert.match(block,/selectedImageId=null/);assert.match(block,/URL\.revokeObjectURL/);assert.match(block,/refreshChips\(\)/);assert.doesNotMatch(block,/DELETE|fetch/);
+ assert.match(js,/detachSentImage\(imageIdAtSend\)/);assert.match(js,/createRequestedVideo\(message,result,imageIdAtSend,referencePermission\)/);
 });

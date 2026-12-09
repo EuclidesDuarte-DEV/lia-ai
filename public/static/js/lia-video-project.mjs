@@ -32,3 +32,12 @@ export function cameraOnlyRequest(prompt){
  if(/\b(?:sem|nao|evite|without|no)\b.{0,22}\b(?:zoom|ken burns|movimento de camera)\b/.test(s))return false;
  return /\b(?:apenas|somente|so)\s+(?:um\s+)?(?:zoom|efeito ken burns|movimento de camera)\b/.test(s)||/^(?:(?:faca|crie|gere|quero|aplique|adicione|coloque)\s+(?:um\s+)?(?:video\s+(?:com|de)\s+)?(?:um\s+)?)?(?:zoom|efeito ken burns|movimento de camera sobre (?:uma )?(?:foto|imagem) estatica)\b/.test(s);
 }
+
+export function automaticVideoOptions(prompt){
+ const s=String(prompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const plan=projectDuration(prompt);
+ const aspect=/\b(?:vertical|reels|stories|tiktok|9:16)\b/.test(s)?'portrait':/\b(?:quadrad[oa]|1:1)\b/.test(s)?'square':'landscape';
+ const quality=/\b(?:qualidade rapida|modo rapido|baixa resolucao)\b/.test(s)?'fast':/\b(?:hd|full hd|4k|qualidade maxima|maxima qualidade|alta resolucao|720p|1080p)\b/.test(s)?'hd':'quality';
+ const style=/\b(?:dribl\w*|zagueir\w*|futebol|esportiv\w*)\b/.test(s)?'sports':/cinematogr/.test(s)?'cinematic':'original';
+ return {...plan,aspect,quality,style,continuity:/\b(?:continuidade|continuar a cena|mesma cena)\b/.test(s)&&!/\b(?:sem|nao)\s+continuidade\b/.test(s),textOnly:/\b(?:sem (?:usar )?(?:a )?foto|sem (?:usar )?(?:a )?imagem|apenas (?:pelo |por )?texto|so (?:pelo |por )?texto|ignorar (?:a )?foto)\b/.test(s)};
+}
