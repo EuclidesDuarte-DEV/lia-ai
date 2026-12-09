@@ -26,3 +26,9 @@ export function scenePrompt(prompt,index,count,style='original'){
  const stage=index===0?'Begin the requested action naturally.':index===count-1?'Continue and complete the requested action naturally.':'Continue the requested action without restarting it.';
  return String(prompt).slice(0,1120)+'\nScene '+(index+1)+' of '+count+'. '+stage+' Keep the same setting, subject, clothing, camera direction and visual style across scenes.'+mode;
 }
+
+export function cameraOnlyRequest(prompt){
+ const s=String(prompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ if(/\b(?:sem|nao|evite|without|no)\b.{0,22}\b(?:zoom|ken burns|movimento de camera)\b/.test(s))return false;
+ return /\b(?:apenas|somente|so)\s+(?:um\s+)?(?:zoom|efeito ken burns|movimento de camera)\b/.test(s)||/^(?:(?:faca|crie|gere|quero|aplique|adicione|coloque)\s+(?:um\s+)?(?:video\s+(?:com|de)\s+)?(?:um\s+)?)?(?:zoom|efeito ken burns|movimento de camera sobre (?:uma )?(?:foto|imagem) estatica)\b/.test(s);
+}

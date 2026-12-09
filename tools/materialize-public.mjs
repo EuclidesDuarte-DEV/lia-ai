@@ -43,6 +43,7 @@ execFileSync(process.execPath,['--test','tests/interface-ui.test.mjs'],{stdio:'i
 execFileSync(process.execPath,['--check','public/static/js/lia-video-clip.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-video-project.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-video-join.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--check','public/static/js/lia-video-motion.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-floating.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-image-intent.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-learning-panel.mjs'],{stdio:'inherit'});

@@ -408,3 +408,20 @@ test('video intent distinguishes colloquial creation from analysis and unrelated
  for(const q of ['faça um resumo do vídeo','faça uma legenda para o vídeo','analise essa foto','crie um roteiro de vídeo','não faça um vídeo','crie um código Python para gerar vídeo'])assert.equal(route(q,true).action,'chat',q);
  assert.equal(route('pode gerar vídeo?',false).action,'capabilities');
 });
+
+test('sports prompts emphasize the complete physical interaction and visible face',async()=>{
+ const {visualPrompt,videoNegativePrompt}=await import('../src/media-quality.mjs');
+ const {cameraOnlyRequest}=await import('../public/static/js/lia-video-project.mjs');
+ const q='Faça um vídeo do Neymar driblando um zagueiro com rosto visível, sem zoom';
+ const p=visualPrompt(q,'video');assert.match(p,/primary face visible/);assert.match(p,/defender approaches/);assert.match(p,/accelerates beyond him/);assert.match(p,/ball rolls/);
+ assert.match(videoNegativePrompt(q),/missing defender/);assert.match(videoNegativePrompt(q),/cropped face/);assert.match(videoNegativePrompt(q),/camera-only zoom/);
+ assert.equal(cameraOnlyRequest(q),false);assert.equal(cameraOnlyRequest('Faça um vídeo do Neymar com zoom durante o drible'),false);assert.equal(cameraOnlyRequest('Faça um zoom na foto'),true);assert.equal(cameraOnlyRequest('quero apenas um zoom'),true);
+});
+test('local motion heuristic distinguishes identical, translated and independently changing frames',async()=>{
+ const {classifyVideoMotion}=await import('../public/static/js/lia-video-motion.mjs');
+ const sample=(shift=0,change=0)=>Uint8Array.from({length:1024},(_,i)=>{const x=i%32+shift,y=Math.floor(i/32);return (x*73+y*37+(x*y*13)+(change&&x>10&&x<21&&y>10&&y<21?change:0))%256;});
+ assert.equal(classifyVideoMotion([sample(),sample(),sample()]),'low');
+ assert.equal(classifyVideoMotion([sample(),sample(2),sample(4)]),'camera');
+ assert.equal(classifyVideoMotion([sample(),sample(0,90),sample(0,180)]),'motion');
+ assert.equal(classifyVideoMotion([]),'unknown');
+});
