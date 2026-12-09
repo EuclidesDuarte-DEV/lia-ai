@@ -33,10 +33,38 @@ async function fixedFetch(fetcher,host,url,options){
  if([301,302,303,307,308].includes(r.status)){if(r.body)void r.body.cancel().catch(()=>{});throw Error('FREE_VIDEO_REDIRECT');}
  return r;
 }
+function quotaRecovery(error,detail,header){
+ if(error.message!=='FREE_VIDEO_QUOTA')return error;
+ const text=String(detail).slice(0,2000);
+ const pair=text.match(/(\d{1,6})s?\s+requested\s+vs\.?\s+(\d{1,6})s?\s+left/i);
+ if(pair){error.requestedGpuSeconds=Number(pair[1]);error.remainingGpuSeconds=Number(pair[2]);}
+ const clock=text.match(/(?:try again in|resets? in)\s+(\d{1,2}):(\d{2}):(\d{2})/i);
+ const seconds=/^\d{1,6}$/.test(header||'')?Number(header):header?(Date.parse(header)-Date.now())/1000:clock?Number(clock[1])*3600+Number(clock[2])*60+Number(clock[3]):0;
+ if(seconds>0&&seconds<=172800)error.retryAfterSeconds=Math.ceil(seconds);
+ return error;
+}
+
+export async function verifyFreeHfToken(token,fetcher=fetch,signal){
+ const auth=hfAuthorization(token);
+ if(!auth.Authorization)return 'FREE_VIDEO_TOKEN_INVALID';
+ const endpoint='https://huggingface.co';
+ const timeout=AbortSignal.timeout(10000);
+ try{
+  const response=await fixedFetch(fetcher,endpoint,endpoint+'/api/whoami-v2',{headers:{...auth,Accept:'application/json'},signal:signal?AbortSignal.any([signal,timeout]):timeout});
+  if(response.status===401||response.status===403){await response.body?.cancel();return 'FREE_VIDEO_TOKEN_INVALID';}
+  if(!response.ok){await response.body?.cancel();return 'FREE_VIDEO_TOKEN_CHECK';}
+  const account=await response.json();
+  return account?.type==='user'&&account.isPro===false&&account.canPay===false&&Array.isArray(account.orgs)&&!account.orgs.length&&account.auth?.accessToken?.role==='read'
+   ? null : 'FREE_VIDEO_TOKEN_PLAN';
+ }catch{
+  return 'FREE_VIDEO_TOKEN_CHECK';
+ }
+}
+
 async function checkResponse(r){
  if(r.ok)return;
  let body='';try{body=(await r.text()).slice(0,2000);}catch{}
- throw Error(providerFailure(r.status,body));
+ throw quotaRecovery(Error(providerFailure(r.status,body)),body,r.headers.get('retry-after'));
 }
 function videoResult(payload,host){
  if(payload===null||Array.isArray(payload)&&(!payload.length||payload[0]===null))throw Error('FREE_VIDEO_REJECTED');
@@ -47,7 +75,7 @@ function videoResult(payload,host){
 
 function raiseProviderError(detail){
  const code=providerFailure(0,detail);
- throw Error(code==='FREE_VIDEO_FAILED'?'FREE_VIDEO_REJECTED':code);
+ throw quotaRecovery(Error(code==='FREE_VIDEO_FAILED'?'FREE_VIDEO_REJECTED':code),detail);
 }
 
 export function parseVideoSSE(raw,host=HOST){

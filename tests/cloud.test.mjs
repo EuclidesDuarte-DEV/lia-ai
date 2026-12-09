@@ -776,3 +776,72 @@ test('a detailed queue disconnect after acceptance does not submit a second job'
  }),{message:'FREE_VIDEO_INTERRUPTED'});
  assert.equal(submits,1);
 });
+
+test('a Premium user can connect a verified personal free account for an unchanged six-second request',async()=>{
+ const {e,sql}=fixture(),cookie=await login(e);
+ e.LIA_PUBLIC_TOOLS='true';
+ e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';
+ const prompt='faça um video de uma pessoa rindo bastante por 6 segundos';
+ const secret='hf_ephemeral1234567890';
+ const tokenHeader={'x-lia-hf-token':secret};
+ const origin='https://lightricks-ltx-video-distilled.hf.space';
+ const url=origin+'/gradio_api/file=/tmp/gradio/test/free-account.mp4';
+ const calls=[];
+ let account={type:'user',isPro:false,canPay:false,orgs:[],auth:{accessToken:{role:'read'}}};
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async(address,options)=>{
+   calls.push({url:address,method:options.method||'GET'});
+   if(address==='https://huggingface.co/api/whoami-v2'){
+    assert.equal(options.headers.Authorization,'Bearer '+secret);
+    assert.equal(options.redirect,'manual');
+    return Response.json(account);
+   }
+   assert.equal(new URL(address).origin,origin);
+   if(!options.headers.Authorization){
+    return new Response('ZeroGPU quota exceeded (120s requested vs. 20s left)',{status:429,headers:{'retry-after':'120'}});
+   }
+   assert.equal(options.headers.Authorization,'Bearer '+secret);
+   if(options.method==='POST'){
+    assert.equal(JSON.parse(options.body).data[7],6.1);
+    assert.match(JSON.parse(options.body).data[0],/rindo bastante/);
+    return Response.json({event_id:'freeAccount123'});
+   }
+   if(address.endsWith('/freeAccount123'))return new Response('event: complete\ndata: '+JSON.stringify([{video:{url}}])+'\n\n');
+   assert.equal(address,url);
+   return new Response('fixture',{headers:{'content-type':'video/mp4'}});
+  };
+  const payload={prompt,confirm_external:true,duration_seconds:6};
+  const initial=await req(e,'/api/workspace/video/free','POST',payload,cookie);
+  assert.equal(initial.status,429);
+  const quota=await initial.json();
+  assert.equal(quota.quota_scope,'shared');
+  assert.equal(quota.retry_after_seconds,120);
+  assert.equal(quota.requested_gpu_seconds,120);
+  assert.equal(quota.remaining_gpu_seconds,20);
+  assert.equal(calls.length,1);
+  const status=await(await req(e,'/api/workspace/video/status','GET',undefined,cookie)).json();
+  assert.equal(status.can_connect_free_account,true);
+  const result=await req(e,'/api/workspace/video/free','POST',payload,cookie,tokenHeader);
+  assert.equal(result.status,200);
+  const clip=await result.json();
+  assert.equal(clip.duration_seconds,6);
+  assert.ok(!JSON.stringify(clip).includes(secret));
+  assert.equal(sql.prepare("SELECT body FROM lia3_outputs WHERE format='video-link'").get().body,url);
+  assert.equal((await req(e,clip.url,'GET',undefined,cookie,tokenHeader)).status,200);
+
+  account={...account,canPay:true};
+  const before=calls.length;
+  const paid=await req(e,'/api/workspace/video/free','POST',payload,cookie,tokenHeader);
+  assert.equal((await paid.json()).code,'FREE_VIDEO_TOKEN_PLAN');
+  assert.equal(calls.length,before+1);
+
+  const ordinary=await req(e,'/api/access/register','POST',{name:'Conta comum',email:'common-hf@example.test',password:crypto.randomUUID()});
+  const otherCookie=ordinary.headers.get('set-cookie').split(';')[0];
+  const denied=await req(e,'/api/workspace/video/free','POST',payload,otherCookie,tokenHeader);
+  assert.equal(denied.status,403);
+  assert.equal(calls.length,before+1);
+ }finally{
+  globalThis.fetch=original;
+ }
+});
