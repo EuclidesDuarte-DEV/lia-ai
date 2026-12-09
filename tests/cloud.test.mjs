@@ -215,7 +215,7 @@ test('free temporal video API uses fixed provider, validates result URLs and pre
  const video='https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abcd/output_12345.mp4';
  let calls=[];const mock=async(url,opts)=>{calls.push({url,opts});return calls.length===1?Response.json({event_id:'job12345678'}):new Response('event: heartbeat\ndata: null\n\nevent: complete\ndata: '+JSON.stringify([{video:{url:video}},42])+'\n\n');};
  assert.equal(await freeVideo('Um homem correndo no parque',mock),video);
- const data=JSON.parse(calls[0].opts.body).data;assert.equal(data[2],null);assert.equal(data[3],null);assert.equal(data[4],320);assert.equal(data[5],448);assert.equal(data[6],'text-to-video');assert.equal(data[7],6);assert.equal(calls.length,2);
+ const data=JSON.parse(calls[0].opts.body).data;assert.equal(data[2],null);assert.equal(data[3],null);assert.equal(data[4],320);assert.equal(data[5],448);assert.equal(data[6],'text-to-video');assert.equal(data[7],6.1);assert.equal(calls.length,2);
  assert.equal(validVideoUrl('https://evil.test/file=/x.mp4'),null);assert.equal(validVideoUrl('/gradio_api/file=/tmp/x.png'),null);
  const file=await serveFreeVideo(video,'bytes=0-10',async(url,opts)=>{assert.equal(opts.headers.Range,'bytes=0-10');return new Response('mp4',{status:206,headers:{'content-type':'video/mp4','content-range':'bytes 0-2/3'}});});assert.equal(file.status,206);assert.equal(file.headers.get('content-type'),'video/mp4');
  await assert.rejects(freeVideo('Um teste',async()=>new Response('',{status:429})),/FREE_VIDEO_QUOTA/);
@@ -430,7 +430,7 @@ test('automatic video prompt settings and conservative composition checks',async
  const {automaticVideoOptions}=await import('../public/static/js/lia-video-project.mjs');
  const {referenceComposition,visualPrompt}=await import('../src/media-quality.mjs');
  const p='Faça um vídeo do Neymar driblando um zagueiro de 8 segundos em qualidade máxima';
- assert.deepEqual(automaticVideoOptions(p),{seconds:8,limited:false,aspect:'landscape',quality:'hd',style:'sports',continuity:false,textOnly:false});
+ assert.deepEqual(automaticVideoOptions(p),{seconds:8,limited:false,aspect:'landscape',quality:'hd',style:'sports',separateScenes:false,continuity:false,textOnly:false});
  assert.equal(automaticVideoOptions('Vídeo vertical de 30 segundos sem usar a foto').textOnly,true);
  assert.equal(automaticVideoOptions('Faça um vídeo de um jogador driblando').quality,'quality');
  assert.equal(automaticVideoOptions('Faça um vídeo de futebol em modo rápido').quality,'fast');
@@ -578,10 +578,54 @@ test('frame preparation never retries provider quota, moderation and plan restri
  const {renderOpeningFrame,referenceDimensions}=await import('../src/video-frame.mjs');
  const jpeg=Uint8Array.of(255,216,255,194,0,8,8,1,255,1,144,0,255,217);
  assert.deepEqual(referenceDimensions(jpeg,'jpeg'),{width:400,height:511});
- for(const [message,code,reason] of [['account limit',3036,'FRAME_QUOTA'],['model requires Workers Paid plan',5035,'FRAME_PROVIDER_ACCESS'],['content moderation',null,'FRAME_CONTENT']]){
+ for(const [message,code,reason] of [['account limit',3036,'FRAME_QUOTA'],['model requires Workers Paid plan',5035,'FRAME_PROVIDER_ACCESS'],['content moderation',null,'FRAME_CONTENT'],['3030: Your output has been flagged',3030,'FRAME_CONTENT'],['3030: Unspecified request rejection',3030,'FRAME_PROVIDER_REJECTED']]){
   let calls=0;
   const result=await renderOpeningFrame({run(){calls++;throw Object.assign(Error(message),{code});}},'teste',{bytes:jpeg,mime:'image/jpeg'});
   assert.equal(result.attempts[0].reason,reason);
   assert.equal(calls,1);
+ }
+});
+
+test('video progress communicates real milestones and saves completed clips in private recent videos',async()=>{
+ const {e}=fixture(),cookie=await login(e);
+ e.LIA_PUBLIC_TOOLS='true';
+ const other=await req(e,'/api/access/register','POST',{name:'Conta comum de teste',email:'recent-video@example.test',password:crypto.randomUUID()});
+ const otherCookie=other.headers.get('set-cookie').split(';')[0];
+ const oldFetch=globalThis.fetch;
+ try{
+  globalThis.fetch=async url=>{
+   if(url.endsWith('/text_to_video'))return Response.json({event_id:'job12345678'});
+   assert.match(url,/job12345678$/);
+   return new Response('event: complete\ndata: [{"video":{"url":"https://lightricks-ltx-video-distilled.hf.space/gradio_api/file=/tmp/gradio/abc/output.mp4"}}]\n\n');
+  };
+  const response=await worker.fetch(new Request(base+'/api/workspace/video/free',{
+   method:'POST',headers:{cookie,Accept:'application/x-ndjson','Content-Type':'application/json'},
+   body:JSON.stringify({prompt:'Uma pessoa caminha pelo parque',confirm_external:true})
+  }),e);
+  assert.match(response.headers.get('content-type'),/application\/x-ndjson/);
+  const events=(await response.text()).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(events.slice(0,-1).map(event=>event.stage),['planning','submit','queue','render','saving']);
+  const result=events.at(-1);
+  assert.equal(result.type,'result');
+  assert.equal(result.status,200);
+  const own=await (await req(e,'/api/workspace/video/recent','GET',undefined,cookie)).json();
+  assert.deepEqual(own.videos.map(item=>item.url),[result.data.url]);
+  assert.deepEqual(await (await req(e,'/api/workspace/video/recent','GET',undefined,otherCookie)).json(),{videos:[]});
+ }finally{globalThis.fetch=oldFetch;}
+});
+
+test('LTX requests respect frame rounding without silently shortening the requested duration',async()=>{
+ const {spaceDuration}=await import('../src/free-video.mjs');
+ assert.equal(spaceDuration(5),5);
+ assert.equal(spaceDuration(6),6.1);
+ assert.equal(spaceDuration(8),8);
+ const {videoDurationRequest}=await import('../public/static/js/lia-video-duration.mjs');
+ assert.equal(videoDurationRequest('Faça um clipe de oito segundos').seconds,8);
+ assert.equal(spaceDuration(8.5),8.5);
+ for(let ticks=3;ticks<=85;ticks++){
+  const request=spaceDuration(ticks/10);
+  const ratio=(Math.round(request*30)-1)/8,lower=Math.floor(ratio);
+  const rounded=ratio-lower===0.5?lower+lower%2:Math.round(ratio);
+  assert.ok((Math.max(9,8*rounded+1))/30>=ticks/10);
  }
 });

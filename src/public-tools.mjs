@@ -31,6 +31,31 @@ async function quota(e,kind,personal,global){
  return await hit('public:'+kind+':'+day+':'+e.account.id,personal)&&await hit('public:'+kind+':'+day,global);
 }
 async function readJson(r){const raw=await r.text();if(raw.length>12000)throw Error('BODY_LIMIT');return JSON.parse(raw||'{}');}
+// Keep the response open for the provider call and stream its real milestones.
+function videoProgress(request,run){
+ const cancel=new AbortController();
+ const signal=AbortSignal.any([request.signal,cancel.signal]);
+ const encoder=new TextEncoder();
+ let closed=false;
+ const body=new ReadableStream({
+  start(controller){
+   const send=event=>{if(!closed)controller.enqueue(encoder.encode(JSON.stringify(event)+'\n'));};
+   void (async()=>{
+    try {
+     const result=await run(signal,stage=>send({type:'stage',stage}));
+     send({type:'result',status:result.status,data:await result.json()});
+    }catch {
+     send({type:'result',status:503,data:{ok:false,code:'FREE_VIDEO_INTERRUPTED',detail:'A conexão foi encerrada antes de confirmar o resultado. Confira os vídeos recentes antes de repetir.'}});
+    }finally {
+     if(!closed){closed=true;controller.close();}
+    }
+   })();
+  },
+  cancel(){closed=true;cancel.abort();}
+ });
+ return new Response(body,{headers:{...head,'content-type':'application/x-ndjson'}});
+}
+
 export function cloudCapabilities(e){const on=ready(e);return {images:{ready:on,model:MODEL,provider:'Workers AI',daily_per_account:unlimitedImages(e)?null:1,daily_global:unlimitedImages(e)?null:2,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,references:{available:on,providers:['Openverse','Wikimedia Commons'],mode:'opt-in textual metadata'}},videos:{ready:on,animation:true,generative:on&&e.LIA_FREE_VIDEO_DISABLED!=='true',free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),model:FREE_VIDEO_MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,max_duration_seconds:MAX_VIDEO_SECONDS},vision:{ready:on,model:VISION,unlimited_internal:unlimitedImages(e),provider_quota_applies:true},documentsInput:{ready:on&&typeof e.AI?.toMarkdown==='function',unlimited_internal:unlimitedImages(e),provider_quota_applies:true},research:{ready:on,unlimited_internal:unlimitedImages(e),provider:'Wikipédia PT',scope:'pesquisa enciclopédica, não busca geral da web'}};}
 export async function publicUpload(e,f,name){
  if(!ready(e))return err(503,'Ferramentas de nuvem ainda indisponíveis.');
@@ -87,6 +112,8 @@ export async function publicTools(r,e,p,m){
   if(!frame.model){
    const code=frame.attempts.at(-1)?.reason||'FRAME_PROVIDER_ERROR';
    const errors={
+    FRAME_PROVIDER_CAPACITY:[503,'O editor está com capacidade temporariamente esgotada. Tente novamente mais tarde.'],
+    FRAME_PROVIDER_REJECTED:[422,'O editor recusou a combinação de foto e descrição.'],
     FRAME_QUOTA:[429,'A cota externa do editor de imagens foi atingida. Aguarde a renovação da cota.'],
     FRAME_CONTENT:[422,'O editor de imagens recusou o conteúdo. Revise a descrição ou escolha outra foto.'],
     FRAME_PROVIDER_ACCESS:[503,'O editor de imagens não está habilitado nesta conta de nuvem.'],
@@ -138,17 +165,28 @@ export async function publicTools(r,e,p,m){
   // Premium is independent of HF authentication; external quota and authentication still apply.
   // Hugging Face still enforces its own quota; do not switch tokens or retry quota failures.
   if(!await quota(e,'free-video-v17',3,4))return json({ok:false,detail:'Limite diário interno da LIA atingido para esta conta.',code:'FREE_VIDEO_INTERNAL_QUOTA'},429);
-  try{
-   const planned=await planMedia(e.AI,prompt,'video',reference?referenceData:null);
-   const url=await freeVideo(prompt,fetch,r.signal,{token:videoToken(e),duration,quality,aspect,planned,reference}),key=id();
-   try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
-   return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,duration_seconds:duration,quality,...videoProfile(quality,aspect,!!reference),temporary:true});
-  }catch(error){
-   const code=error?.name==='TimeoutError'?'FREE_VIDEO_TIMEOUT':error?.message;
-   const errors={FREE_VIDEO_QUOTA:[429,'A cota externa da GPU gratuita foi atingida. Aguarde a renovação do provedor.'],FREE_VIDEO_AUTH:[503,'O Hugging Face exige autenticação para esta GPU. Uma conta gratuita autorizada é necessária.'],FREE_VIDEO_INPUT:[502,'O motor recusou os parâmetros de geração.'],FREE_VIDEO_ENDPOINT:[503,'A API pública de vídeo não está disponível neste endereço.'],FREE_VIDEO_OFFLINE:[503,'A GPU externa está offline ou com fila cheia.'],FREE_VIDEO_TIMEOUT:[504,'O motor excedeu o tempo de geração.'],FREE_VIDEO_TIMEOUT_SUBMIT:[504,'O servidor Hugging Face não aceitou a solicitação a tempo.'],FREE_VIDEO_TIMEOUT_QUEUE:[504,'O servidor não abriu a fila de geração a tempo.'],FREE_VIDEO_TIMEOUT_RENDER:[504,'O motor não concluiu a geração a tempo.'],FREE_VIDEO_RESULT:[502,'O motor retornou um resultado de vídeo inválido.'],FREE_VIDEO_FAILED:[502,'O provedor não aceitou a solicitação.'],FREE_VIDEO_REJECTED:[502,'O motor encerrou a geração sem entregar vídeo.'],FREE_VIDEO_RESOURCE:[502,'A GPU não teve memória suficiente para esta configuração.'],FREE_VIDEO_INTERRUPTED:[502,'O fluxo de resposta foi interrompido sem confirmar o término do trabalho. Não repetimos automaticamente para evitar duplicidade.'],FREE_VIDEO_REDIRECT:[502,'O servidor retornou um redirecionamento não autorizado.'],FREE_VIDEO_NETWORK_SUBMIT:[503,'Falha na conexão ao enviar o pedido de vídeo.'],FREE_VIDEO_NETWORK_QUEUE:[503,'Falha na conexão ao abrir a fila do vídeo.'],FREE_VIDEO_NETWORK_RENDER:[503,'A conexão caiu durante a geração.'],FREE_VIDEO_REFERENCE:[502,'O motor não aceitou a foto de referência.'],FREE_VIDEO_TIMEOUT_UPLOAD:[504,'O envio da foto excedeu o tempo permitido.'],FREE_VIDEO_NETWORK_UPLOAD:[503,'Falha no envio da foto ao motor.'],FREE_VIDEO_STORAGE:[500,'O motor retornou um vídeo, mas não foi possível registrar o arquivo na LIA.']};
-   const [status,detail]=errors[code]||[503,'Falha de comunicação com o servidor de vídeo.'];
-   return json({ok:false,detail,code:errors[code]?code:'FREE_VIDEO_NETWORK',reference_reason:referenceReason},status);
-  }
+  const generate=async(signal,onStage=()=>{})=>{
+   try{
+    onStage('planning');
+    const planned=await planMedia(e.AI,prompt,'video',reference?referenceData:null);
+    signal.throwIfAborted();
+    const url=await freeVideo(prompt,fetch,signal,{token:videoToken(e),duration,quality,aspect,planned,reference,onStage}),key=id();
+    onStage('saving');
+    try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
+    return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider:FREE_VIDEO_MODEL,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,duration_seconds:duration,quality,...videoProfile(quality,aspect,!!reference),temporary:true});
+   }catch(error){
+    const code=error?.name==='TimeoutError'?'FREE_VIDEO_TIMEOUT':error?.message;
+    const errors={FREE_VIDEO_QUOTA:[429,'A cota externa da GPU gratuita foi atingida. Aguarde a renovação do provedor.'],FREE_VIDEO_AUTH:[503,'O Hugging Face exige autenticação para esta GPU. Uma conta gratuita autorizada é necessária.'],FREE_VIDEO_INPUT:[502,'O motor recusou os parâmetros de geração.'],FREE_VIDEO_ENDPOINT:[503,'A API pública de vídeo não está disponível neste endereço.'],FREE_VIDEO_OFFLINE:[503,'A GPU externa está offline ou com fila cheia.'],FREE_VIDEO_TIMEOUT:[504,'O motor excedeu o tempo de geração.'],FREE_VIDEO_TIMEOUT_SUBMIT:[504,'O servidor Hugging Face não aceitou a solicitação a tempo.'],FREE_VIDEO_TIMEOUT_QUEUE:[504,'O servidor não abriu a fila de geração a tempo.'],FREE_VIDEO_TIMEOUT_RENDER:[504,'O motor não concluiu a geração a tempo.'],FREE_VIDEO_RESULT:[502,'O motor retornou um resultado de vídeo inválido.'],FREE_VIDEO_FAILED:[502,'O provedor não aceitou a solicitação.'],FREE_VIDEO_REJECTED:[502,'O motor encerrou a geração sem entregar vídeo.'],FREE_VIDEO_RESOURCE:[502,'A GPU não teve memória suficiente para esta configuração.'],FREE_VIDEO_INTERRUPTED:[502,'O fluxo de resposta foi interrompido sem confirmar o término do trabalho. Não repetimos automaticamente para evitar duplicidade.'],FREE_VIDEO_REDIRECT:[502,'O servidor retornou um redirecionamento não autorizado.'],FREE_VIDEO_NETWORK_SUBMIT:[503,'Falha na conexão ao enviar o pedido de vídeo.'],FREE_VIDEO_NETWORK_QUEUE:[503,'Falha na conexão ao abrir a fila do vídeo.'],FREE_VIDEO_NETWORK_RENDER:[503,'A conexão caiu durante a geração.'],FREE_VIDEO_REFERENCE:[502,'O motor não aceitou a foto de referência.'],FREE_VIDEO_TIMEOUT_UPLOAD:[504,'O envio da foto excedeu o tempo permitido.'],FREE_VIDEO_NETWORK_UPLOAD:[503,'Falha no envio da foto ao motor.'],FREE_VIDEO_STORAGE:[500,'O motor retornou um vídeo, mas não foi possível registrar o arquivo na LIA.']};
+    const [status,detail]=errors[code]||[503,'Falha de comunicação com o servidor de vídeo.'];
+    return json({ok:false,detail,code:errors[code]?code:'FREE_VIDEO_NETWORK',reference_reason:referenceReason},status);
+   }
+  };
+  if(r.headers.get('accept')?.includes('application/x-ndjson'))return videoProgress(r,generate);
+  return generate(r.signal);
+ }
+ if(p==='/api/workspace/video/recent'&&m==='GET'){
+  const {results}=await DB(e,"SELECT id,created_at FROM lia3_outputs WHERE user_id=? AND format='video-link' ORDER BY created_at DESC,id DESC LIMIT 8",e.account.id).all();
+  return json({videos:results.map(item=>({url:'/api/workspace/video/free/'+item.id,created_at:item.created_at,synthetic:true}))});
  }
  const freeFile=p.match(/^\/api\/workspace\/video\/free\/([a-f0-9]{32})$/);
  if(freeFile&&m==='GET'){

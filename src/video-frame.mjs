@@ -39,12 +39,14 @@ function providerFailure(error){
  const code=Number.isInteger(number)&&number>=1000&&number<=9999?number:Number(message.match(/(?:^|\b(?:code|error)[: ]+)([345]\d{3})\b/i)?.[1])||null;
  const status=Number(error?.status??error?.statusCode);
  let reason='FRAME_PROVIDER_ERROR';
- if(status===429||code===3036||/quota|rate.limit|neuron/i.test(message))reason='FRAME_QUOTA';
- else if(/safety|moderation|content policy|content filter|prohibited/i.test(message))reason='FRAME_CONTENT';
- else if([401,402,403].includes(status)||[5018,5035].includes(code)||/unauthori[sz]ed|permission|plan required|requires.*paid|not allowed to access/i.test(message))reason='FRAME_PROVIDER_ACCESS';
- else if(error?.name==='TimeoutError'||message==='FRAME_TIMEOUT'||/deadline|timeout|timed out/i.test(message))reason='FRAME_TIMEOUT';
+ if(code===3040||/capacity temporarily exceeded|overloaded/i.test(message))reason='FRAME_PROVIDER_CAPACITY';
+ else if(status===429||code===3036||/quota|rate.limit|neuron/i.test(message))reason='FRAME_QUOTA';
+ else if(/safety|moderation|content policy|content filter|prohibited|flagged|nsfw/i.test(message))reason='FRAME_CONTENT';
+ else if([401,402,403].includes(status)||[3041,5016,5018,5035].includes(code)||/unauthori[sz]ed|permission|plan required|requires.*paid|not allowed to access/i.test(message))reason='FRAME_PROVIDER_ACCESS';
+ else if(error?.name==='TimeoutError'||code===3007||message==='FRAME_TIMEOUT'||/deadline|timeout|timed out/i.test(message))reason='FRAME_TIMEOUT';
  else if(message==='FRAME_INVALID'||message==='FRAME_TOO_LARGE')reason=message;
- else if(status===400||status===422||/validation|invalid (?:input|image|multipart|dimensions)|unprocessable|unsupported (?:file|image)/i.test(message))reason='FRAME_PROVIDER_INPUT';
+ else if(status===400||status===422||/model input is not valid|missing required input|validation|invalid (?:input|image|multipart|dimensions)|unprocessable|unsupported (?:file|image)/i.test(message))reason='FRAME_PROVIDER_INPUT';
+ else if(code===3030)reason='FRAME_PROVIDER_REJECTED';
  return {reason,provider_code:code,provider_status:status>=400&&status<=599?status:null};
 }
 
@@ -77,7 +79,7 @@ export async function renderOpeningFrame(ai,prompt,reference,aspect,planned,{sig
    const failure=providerFailure(error);
    attempts.push({model,...failure});
    // Access restrictions, moderation, quota and an unfinished call are terminal.
-   if(['FRAME_QUOTA','FRAME_CONTENT','FRAME_PROVIDER_ACCESS','FRAME_TIMEOUT'].includes(failure.reason))break;
+   if(['FRAME_QUOTA','FRAME_CONTENT','FRAME_PROVIDER_ACCESS','FRAME_TIMEOUT','FRAME_PROVIDER_REJECTED'].includes(failure.reason))break;
   }finally{
    clearTimeout(timeout);
   }
