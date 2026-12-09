@@ -12,3 +12,14 @@ test('Interface 28 sidebar uses actual chat DOM and clear history confirmation; 
  assert.match(js,/querySelectorAll\('\.message\.user'\)/);assert.match(js,/msg\.scrollIntoView/);assert.match(js,/by\('clearButton'\)\.click/);assert.match(app,/confirm\('Apagar o histórico da LIA/);
  assert.match(js,/lia-conversation-cleared/);assert.match(js,/template\.cloneNode\(true\)/);assert.match(js,/media\.addEventListener\('change'/);assert.match(css,/max-width:880px/);assert.match(css,/data-theme=dark/);assert.match(css,/data-avatar=closed/);assert.match(app,/liaAutoFloat'\)\?\.checked/);assert.doesNotMatch(app,/floatingLia\?\.autoOpen/);assert.match(css,/object-fit:contain!important/);assert.match(css,/\.lia-voice-options\[open\]/);
 });
+
+test('Clean chat keeps creation privacy controls collapsed and removes technical avatar labels',()=>{
+ const h=load('public/assistente.html');
+ const panel=h.match(/<details class="lia-video-permissions">[\s\S]*?<\/details>/)?.[0];
+ assert.ok(panel);assert.match(panel,/<summary>Criação e privacidade<\/summary>/);
+ assert.match(panel,/id="liaReferenceSearch" type="checkbox"/);
+ assert.match(panel,/id="liaVideoPhotoConsent" type="checkbox"/);
+ assert.match(panel,/Hugging Face/);assert.match(panel,/Openverse e Wikimedia Commons/);
+ assert.doesNotMatch(h,/V2\.0 Interface 28 · Vídeo 43|V2\.0 Neural 22/);
+ assert.doesNotMatch(h,/<summary>Vídeos: motor próprio e Hugging Face<\/summary>/);
+});
