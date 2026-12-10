@@ -139,3 +139,30 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
 .lia-interface .message.user .lia-sent-photo{display:block;max-width:min(100%,230px);max-height:260px;width:auto;height:auto;object-fit:contain;border-radius:12px;margin:10px 0 0 auto;cursor:default}
 
 .lia-interface .lia-opening-frame img{display:block;max-width:100%;max-height:240px;object-fit:contain;margin-top:8px}.lia-interface .lia-opening-frame summary{cursor:pointer}
+.lia-thread-label{font-size:.8rem;color:var(--muted);margin-bottom:-12px}
+#liaThreadPicker{width:100%;min-width:0;padding:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#liaThreadNotice:empty{display:none}
+@media(max-width:1024px){
+ html:has(body.lia-interface),body.lia-interface{width:100%;max-width:100%;height:100%;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden;overscroll-behavior:none}
+ .lia-interface .shell,.lia-interface[data-sidebar] .shell{width:100%;max-width:100%;height:var(--lia-view-height,100dvh);min-height:0!important;grid-template-columns:0 minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:0!important;margin:0!important;overflow:hidden}
+ .lia-interface .topbar{height:auto;min-height:44px;padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left))}
+ .lia-interface .main,.lia-interface[data-avatar] .main{display:flex!important;min-height:0!important;height:100%!important;max-height:100%;padding:0!important;gap:0}
+ .lia-interface .conversation{flex:1 1 auto;width:100%!important;padding:0 max(7px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))!important;height:100%!important;box-sizing:border-box}
+ .lia-interface .conversation-head{flex:0 0 auto;padding:7px 4px}
+ .lia-interface .chat,.lia-interface .conversation:has(#chat .welcome) .chat{min-height:0!important;max-width:none;width:100%;flex:1 1 0;overflow:auto;overscroll-behavior:contain;padding:10px 4px}
+ .lia-interface .conversation:has(#chat .welcome){justify-content:flex-start}
+ .lia-interface .composer{width:100%;max-width:none;margin:4px 0;box-sizing:border-box}
+ .lia-interface .composer textarea{font-size:16px;max-height:min(25dvh,115px)}
+ .lia-interface .chat-result,.lia-interface .message{min-width:0;max-width:100%}
+ .lia-interface .chat-result :is(img,video),.lia-interface .message img{object-fit:contain;max-width:100%;height:auto}
+ .lia-interface .lia-sidebar{position:fixed;inset:0 auto 0 0;width:min(290px,85vw);max-height:var(--lia-view-height,100dvh);z-index:900;overflow:auto}
+ .lia-interface:not([data-sidebar=open]) .lia-sidebar{display:none}
+ .lia-interface[data-sidebar=open] #liaSidebarBackdrop{display:block;position:fixed;inset:0;background:#17112466;border:0;z-index:899}
+ .lia-interface .studio{position:fixed;top:max(52px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));bottom:auto;width:min(320px,85vw);max-height:calc(var(--lia-view-height,100dvh) - 62px);overflow:auto;z-index:800}
+ .lia-interface .portrait{height:clamp(110px,32dvh,290px)!important}
+ .lia-interface .lia-video-permissions[open]{max-height:24dvh;overflow:auto}
+}
+@media(max-height:500px) and (max-width:1024px){
+ .lia-interface .conversation-head,.lia-interface .conversation:has(.welcome) .chat-suggestions{display:none}
+ .lia-interface .topbar{min-height:36px}.lia-interface .welcome .sparkle{display:none}
+}

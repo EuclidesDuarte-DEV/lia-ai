@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const file=new URL('../public/assistente.html',import.meta.url);
 let h=readFileSync(file,'utf8');
 function replace(a,b){if(!h.includes(a))throw Error('Interface hook missing: '+a);h=h.replace(a,b);}
-replace('app.js?v=neural22','app.js?v=interface28-video48-voice45-plan1-ref1-consent2');
+replace('app.js?v=neural22','app.js?v=interface28-video48-voice45-plan1-ref1-consent2-focus49');
 // Keep the technical release in the health endpoint, not over the avatar.
 if(!h.includes('V2.0 Neural 22'))throw Error('Avatar version hook missing');
 h=h.replace(/<(span|div|small|p|b|strong)\b[^>]*>\s*V2\.0 Neural 22\s*<\/\1>/, '');
@@ -18,8 +18,8 @@ h=h.replace(referenceSettings[0],'');
 if(footnote)h=h.replace(footnote[0],'');
 h=h.replace(mediaSettings[0],combined);
 replace('<meta name="theme-color" content="#0b101b">','<meta name="theme-color" content="#faf9fc">');
-replace('</head><body>','<link rel="stylesheet" href="/static/css/lia-interface.css?v=28"><script type="module" src="/static/js/lia-interface.mjs?v=28"></script></head><body class="lia-interface">');
-replace('<div class="shell">', '<div class="shell"><aside class="lia-sidebar" id="liaSidebar" aria-label="Navegação"><div class="lia-brand"><span aria-hidden="true">✦</span><strong>LIA AI</strong></div><button type="button" class="lia-nav-main" id="liaGoChat">＋ Conversar com a LIA</button><nav class="lia-nav"><a href="/" aria-label="Portal da LIA">⌂ <span>Portal</span></a><a href="/neural">◈ <span>Memória Neural</span></a><button type="button" id="liaOpenTools">▦ <span>Ferramentas</span></button><button type="button" id="liaOpenSettings">⚙ <span>Configurações</span></button></nav><div class="lia-recent"><h2>Nesta conversa</h2><label class="sr-only" for="liaHistorySearch">Buscar mensagens recentes</label><input id="liaHistorySearch" type="search" placeholder="Buscar mensagens…"><div id="liaRecentList" aria-label="Mensagens recentes"></div></div><div class="lia-sidebar-footer"><button type="button" id="liaClearHistory">Limpar histórico</button><small>Memória privada · LIA AI</small></div></aside><button type="button" id="liaSidebarBackdrop" aria-label="Fechar menu lateral"></button>');
+replace('</head><body>','<link rel="stylesheet" href="/static/css/lia-interface.css?v=28-focus1"><script type="module" src="/static/js/lia-interface.mjs?v=28-focus1"></script></head><body class="lia-interface">');
+replace('<div class="shell">', '<div class="shell"><aside class="lia-sidebar" id="liaSidebar" aria-label="Navegação"><div class="lia-brand"><span aria-hidden="true">✦</span><strong>LIA AI</strong></div><button type="button" class="lia-nav-main" id="liaGoChat">＋ Nova conversa</button><label class="lia-thread-label" for="liaThreadPicker">Conversas</label><select id="liaThreadPicker" aria-label="Selecionar conversa"><option value="">Conversa principal</option></select><small id="liaThreadNotice" role="status"></small><nav class="lia-nav"><a href="/" aria-label="Portal da LIA">⌂ <span>Portal</span></a><a href="/neural">◈ <span>Memória Neural</span></a><button type="button" id="liaOpenTools">▦ <span>Ferramentas</span></button><button type="button" id="liaOpenSettings">⚙ <span>Configurações</span></button></nav><div class="lia-recent"><h2>Nesta conversa</h2><label class="sr-only" for="liaHistorySearch">Buscar mensagens recentes</label><input id="liaHistorySearch" type="search" placeholder="Buscar mensagens…"><div id="liaRecentList" aria-label="Mensagens recentes"></div></div><div class="lia-sidebar-footer"><button type="button" id="liaClearHistory">Limpar histórico</button><small>Memória privada · LIA AI</small></div></aside><button type="button" id="liaSidebarBackdrop" aria-label="Fechar menu lateral"></button>');
 replace('<div class="identity">','<button class="lia-icon" type="button" id="liaSidebarToggle" aria-label="Alternar menu lateral" aria-controls="liaSidebar" aria-expanded="true">☰</button><div class="identity">');
 replace('<div class="top-actions">','<div class="top-actions"><button type="button" id="liaAvatarToggle" class="lia-icon" aria-controls="liaAvatarPanel" aria-expanded="true" title="Mostrar ou recolher a LIA">◉ <span>LIA</span></button><button type="button" id="liaThemeToggle" class="lia-icon" title="Alternar tema" aria-label="Alternar tema claro e escuro">☾</button>');
 replace('<section class="studio" aria-label="Avatar LIA">','<section class="studio" id="liaAvatarPanel" aria-label="Avatar LIA"><div class="lia-panel-title"><strong><span>✦</span> LIA</strong><button type="button" id="liaAvatarClose" class="lia-icon" aria-label="Recolher avatar">−</button></div>');
@@ -116,4 +116,12 @@ const inlineSendButton=$('sendButton');
 if(inlineSendButton&&typeof MutationObserver==='function')new MutationObserver(syncInlineVideoNotice).observe(inlineSendButton,{attributes:true,attributeFilter:['disabled']});
 syncInlineVideoNotice();
 `;
+const hook='async function fetchOk(url, init = {}) {';
+if(!js.includes(hook)||!js.includes("fetch('/api/history')"))throw Error('Conversation transport missing');
+js=js.replace(hook,hook+`
+  const thread=new URLSearchParams(location.search).get('chat');
+  if(thread&&String(url).startsWith('/api/')){const headers=new Headers(init.headers);headers.set('x-lia-conversation',thread);init={...init,headers};}`);
+js=js.replace("fetch('/api/history')","fetchOk('/api/history')");
+js=js.replace("if ((imageIntent || imageIdAtSend ||", "if ((imageIntent || imageIdAtSend || (!docsAtSend.length&&/^(?:qual|quais|quem|quanto|quando|onde|o que)\\b/i.test(message)&&/hoje|atual|nesta semana|mais recente/i.test(message)) ||");
+js=js.replace("headers:{'Content-Type':'application/json',Accept:'application/x-ndjson',...tokenHeader()}","headers:{'Content-Type':'application/json',Accept:'application/x-ndjson','x-lia-conversation':new URLSearchParams(location.search).get('chat')||'',...tokenHeader()}");
 writeFileSync(app,js);

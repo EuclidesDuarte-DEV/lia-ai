@@ -25,7 +25,19 @@ const statements=[
 ];
 export async function ensureSchema(env){
  if(!env.DB)throw Error('D1 binding missing');
- try{const row=await env.DB.prepare("SELECT value FROM lia3_meta WHERE key='schema_version'").bind().first();if(row?.value==='4')return;}catch{}
- const sql=[...statements,"CREATE TABLE IF NOT EXISTS lia3_meta (key TEXT PRIMARY KEY,value TEXT NOT NULL)","INSERT OR REPLACE INTO lia3_meta VALUES('schema_version','4')"];
+ try{const row=await env.DB.prepare("SELECT value FROM lia3_meta WHERE key='schema_version'").bind().first();if(row?.value==='5')return;}catch{}
+ await env.DB.batch(statements.map(q=>env.DB.prepare(q)));
+ const columns=()=>env.DB.prepare('PRAGMA table_info(lia3_turns)').bind().all();
+ if(!(await columns()).results.some(c=>c.name==='thread_id')){
+  try{await env.DB.prepare("ALTER TABLE lia3_turns ADD COLUMN thread_id TEXT NOT NULL DEFAULT ''").bind().run();}
+  catch(error){if(!(await columns()).results.some(c=>c.name==='thread_id'))throw error;}
+ }
+ const sql=[
+  'CREATE TABLE IF NOT EXISTS lia5_threads(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,created_at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS lia5_threads_owner ON lia5_threads(user_id,created_at)',
+  'CREATE INDEX IF NOT EXISTS lia5_turns_thread ON lia3_turns(user_id,thread_id,id)',
+  'CREATE TABLE IF NOT EXISTS lia3_meta (key TEXT PRIMARY KEY,value TEXT NOT NULL)',
+  "INSERT OR REPLACE INTO lia3_meta VALUES('schema_version','5')"
+ ];
  await env.DB.batch(sql.map(q=>env.DB.prepare(q)));
 }

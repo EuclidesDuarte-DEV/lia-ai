@@ -1,7 +1,7 @@
 export const clean = v => String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const stop=new Set('para como voce quero isso estou pode sobre porque preciso agora aqui tudo entao esse essa quem fazer uma com que dos das'.split(' '));
 export const terms = v => [...new Set(clean(v).match(/[a-z0-9]{3,}/g)||[])].filter(w=>!stop.has(w)).slice(0,12);
-export function rankNotes(rows,query){const t=terms(query);return rows.filter(r=>r.status==='published').map(r=>({r,score:t.reduce((s,w)=>s+6*Number(clean(r.title).includes(w))+3*Number(clean(r.keywords).includes(w))+Number(clean(r.content).includes(w)),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.r);}
+export function rankNotes(rows,query){const t=terms(query);return rows.filter(r=>r.status==='published').map(r=>({r,score:t.reduce((s,w)=>s+6*Number(clean(r.title).includes(w))+3*Number(clean(r.keywords).includes(w))+Number(clean(r.content).includes(w)),0)})).filter(x=>x.score>=3).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.r);}
 export const trusted = source => {try {const u=new URL(source);return u.protocol==='https:'&&['gov.br','bcb.gov.br','cert.br','nic.br','febraban.org.br'].some(h=>u.hostname===h||u.hostname.endsWith('.'+h));}catch{return false;}};
 export function importable(n){return !!(n&&typeof n.id==='string'&&/^[\w-]{4,90}$/.test(n.id)&&['conhecimento','cenario','decisao'].includes(n.category)&&n.status==='published'&&n.visibility==='public'&&trusted(n.source)&&typeof n.content==='string'&&n.content.trim()&&n.content.length<=18000&&!/\b(?:\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}|[\w.+-]+@[\w.-]+\.[a-z]{2,})\b/i.test(n.content+' '+n.summary));}
 const db=(env,q,...p)=>env.DB.prepare(q).bind(...p);

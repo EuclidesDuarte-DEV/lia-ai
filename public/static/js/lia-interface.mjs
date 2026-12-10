@@ -2,7 +2,7 @@
 export function setupInterface(doc=document,win=window){
  const by=id=>doc.getElementById(id),body=doc.body,chat=by('chat');
  if(!body?.classList.contains('lia-interface')||!chat)return;
- const media=win.matchMedia('(max-width: 880px)');
+ const media=win.matchMedia('(max-width: 1024px)');
  const storage=(k,v)=>{try{if(v===undefined)return win.localStorage.getItem(k);win.localStorage.setItem(k,v);}catch{}};
  const toggle=(key,value,button)=>{body.dataset[key]=value?'open':'closed';by(button)?.setAttribute('aria-expanded',String(value));};
  const sidebar=v=>toggle('sidebar',v,'liaSidebarToggle'),avatar=v=>toggle('avatar',v,'liaAvatarToggle');
@@ -16,8 +16,26 @@ export function setupInterface(doc=document,win=window){
  by('liaAvatarToggle').onclick=()=>avatar(body.dataset.avatar!=='open');
  by('liaAvatarClose').onclick=()=>{avatar(false);by('liaAvatarToggle').focus();};
  const floating=by('liaAutoFloat');floating.checked=storage('lia-interface-tab-pip')!=='false';floating.onchange=()=>storage('lia-interface-tab-pip',String(floating.checked));
- // Never create a fake chat thread or delete history implicitly.
- by('liaGoChat').onclick=()=>{if(media.matches)sidebar(false);by('userInput').focus();};
+ const viewport=win.visualViewport;
+ const resize=()=>{if(viewport&&viewport.scale===1)body.style.setProperty('--lia-view-height',Math.round(viewport.height)+'px');};
+ resize();viewport?.addEventListener('resize',resize);
+ const selector=by('liaThreadPicker'),start=by('liaGoChat'),notice=by('liaThreadNotice');
+ const active=new URL(win.location.href).searchParams.get('chat')||'';
+ const navigate=id=>{const url=new URL(win.location.href);if(id)url.searchParams.set('chat',id);else url.searchParams.delete('chat');win.location.assign(url);};
+ const loadThreads=async()=>{
+  try{
+   const response=await fetch('/api/conversations',{cache:'no-store'});if(!response.ok)return;
+   const {conversations}=await response.json();
+   selector.replaceChildren(...conversations.map(item=>new Option(item.title,item.id,item.id===active,item.id===active)));
+  }catch{notice.textContent='Não consegui carregar as conversas.';}
+ };
+ void loadThreads();win.addEventListener('lia-account-ready',loadThreads);
+ selector.onchange=()=>navigate(selector.value);
+ start.onclick=async()=>{
+  start.disabled=true;
+  try{const response=await fetch('/api/conversations',{method:'POST'});if(!response.ok)throw Error();navigate((await response.json()).id);}
+  catch{notice.textContent='Não consegui abrir uma nova conversa.';start.disabled=false;}
+ };
  by('liaClearHistory').onclick=()=>by('clearButton').click();
  by('liaOpenSettings').onclick=()=>{if(media.matches)sidebar(false);by('settingsButton').click();};
  const tools=by('advancedTools');
