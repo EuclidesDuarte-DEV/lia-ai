@@ -38,7 +38,7 @@ export async function inspectVideoMotion(url){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return 'unknown';
   const frames=[];
-  for(const fraction of [0.08,0.30,0.52,0.74,0.92]){
+  for(const fraction of [0.04,0.19,0.34,0.50,0.66,0.81,0.96]){
    const target=video.duration*fraction;if(Math.abs(video.currentTime-target)>0.02){const seek=waitFor(video,'seeked');video.currentTime=target;await seek;}
    ctx.drawImage(video,0,0,size,size);const data=ctx.getImageData(0,0,size,size).data,gray=new Uint8Array(size*size);
    for(let i=0;i<gray.length;i++)gray[i]=Math.round(data[i*4]*0.299+data[i*4+1]*0.587+data[i*4+2]*0.114);
@@ -46,4 +46,12 @@ export async function inspectVideoMotion(url){
   }
   return classifyVideoMotion(frames);
  }catch{return 'unknown';}finally{video.removeAttribute('src');video.load();}
+}
+
+// A generated file can be a valid MP4 but contain no meaningful action.
+export function videoMotionAssessment(result,allowsCameraOnly=false){
+ if(result==='motion')return {accepted:true,verified:true};
+ if(result==='camera'&&allowsCameraOnly)return {accepted:true,verified:true};
+ if(result==='low'||result==='camera')return {accepted:false,verified:true,code:'VIDEO_INSUFFICIENT_MOTION'};
+ return {accepted:true,verified:false};
 }

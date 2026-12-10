@@ -90,7 +90,7 @@ test('attached image is routed to video before OCR; multi-scene preserves clips 
 test('video 31 keeps full media framing, automatic recomposition and motion QA',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  assert.match(js,/cameraOnlyRequest\(prompt\)/);assert.match(js,/Criar só pelo texto/);
- assert.match(js,/reference_reason==='limited'/);assert.match(js,/referenceId&&data.reference_used!==true/);assert.match(js,/inspectVideoMotion\(url\)/);assert.match(js,/objectFit='contain'/);
+ assert.match(js,/reference_reason==='limited'/);assert.match(js,/referenceId&&data.reference_used!==true/);assert.match(js,/await inspectVideoMotion\(url\)/);assert.match(js,/objectFit='contain'/);
  assert.match(js,/identidade e execução da ação não foram verificados/);
 });
 
@@ -142,7 +142,7 @@ test('voice45 uses an installed Portuguese voice immediately during cold neural 
 });
 test('voice45 browser uses new voice assets and warms before the first message',()=>{
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8'),js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(html,/app\.js\?v=interface28-video44-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
+ assert.match(html,/app\.js\?v=interface28-video45-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
 });
 
 test('photo video consent is disclosed inline before send, scoped to the exact photo and prompt',()=>{
@@ -164,4 +164,15 @@ test('video44 separates reference animation from explicit image editing and pres
  assert.match(js,/if\(!canContinueWithOriginalFrame\(err.code\)\)/);
  assert.match(js,/Gerar com a foto original/);
  assert.match(js,/referenceId=attachedReference/);
+});
+
+test('video45 checks decoded motion before showing or joining a generated video',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ const gate=js.indexOf('const assessment=videoMotionAssessment(motionResult,cameraOnlyRequest(prompt));');
+ const accept=js.indexOf("if(scenes.length===1){",gate);
+ assert.ok(gate>=0&&accept>gate);
+ assert.match(js.slice(gate,accept),/if\(!assessment.accepted\)/);
+ assert.match(js,/Prévia com movimento não verificado/);
+ assert.match(js,/if\(!assessment.verified\).*VIDEO_MOTION_UNVERIFIED/);
+ assert.match(js,/Tentar nova animação/);
 });

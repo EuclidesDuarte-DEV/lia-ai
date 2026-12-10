@@ -1125,3 +1125,12 @@ test('ordinary reference animation does not need a separate scene editor; explic
  for(const code of ['FRAME_CONTENT','FRAME_PROVIDER_REJECTED','FRAME_PROVIDER_ACCESS','FRAME_TIMEOUT',''])assert.equal(canContinueWithOriginalFrame(code),false,code);
  for(const code of ['FRAME_COMPOSITION','FRAME_PROVIDER_CAPACITY','FRAME_REFERENCE_DIMENSIONS'])assert.equal(canContinueWithOriginalFrame(code),true,code);
 });
+
+test('motion acceptance rejects static and camera-only clips without claiming action verification',async()=>{
+ const {videoMotionAssessment}=await import('../public/static/js/lia-video-motion.mjs');
+ assert.deepEqual(videoMotionAssessment('low'),{accepted:false,verified:true,code:'VIDEO_INSUFFICIENT_MOTION'});
+ assert.equal(videoMotionAssessment('camera').accepted,false);
+ assert.equal(videoMotionAssessment('camera',true).accepted,true);
+ assert.deepEqual(videoMotionAssessment('unknown'),{accepted:true,verified:false});
+ assert.deepEqual(videoMotionAssessment('motion'),{accepted:true,verified:true});
+});
