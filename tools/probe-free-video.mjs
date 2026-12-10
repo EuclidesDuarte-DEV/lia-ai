@@ -21,6 +21,12 @@ async function upload(bytes,name){
 async function vision(id,question){
  const d=await data(await call('/api/workspace/vision',{body:{file_id:id,question}}),'VISION');assert.ok(d.response?.trim());return d.response;
 }
+function toJpeg(input){
+ for(const [cmd,args] of [['ffmpeg',['-hide_banner','-loglevel','error','-i','pipe:0','-vf','scale=480:480:force_original_aspect_ratio=decrease','-frames:v','1','-f','image2pipe','-vcodec','mjpeg','pipe:1']],['magick',['-','-resize','480x480','-quality','88','jpeg:-']],['convert',['-','-resize','480x480','-quality','88','jpeg:-']]]){
+  const result=spawnSync(cmd,args,{input,maxBuffer:2e6});if(result.status===0&&result.stdout?.length>1000)return result;
+ }
+ throw Error('IMAGE_FIXTURE_CONVERSION_FAILED');
+}
 async function main(){
  const health=await data(await call('/api/health'),'HEALTH');
  assert.equal(health.visual_reference_revision,'r2');assert.equal(health.plan_revision,'daily-plan-r1');assert.equal(health.paid_video_enabled,false);
@@ -29,7 +35,7 @@ async function main(){
   const source=await fetch('https://raw.githubusercontent.com/scikit-image/scikit-image/v0.22.0/skimage/data/astronaut.png',{signal:AbortSignal.timeout(30000)});
   assert.ok(source.ok,'PUBLIC_FIXTURE_UNAVAILABLE');
   const input=Buffer.from(await source.arrayBuffer());
-  const conversion=spawnSync('convert',['png:-','-resize','480x480','-quality','88','jpeg:-'],{input,maxBuffer:2e6});
+  const conversion=toJpeg(input);
   assert.equal(conversion.status,0,'IMAGE_FIXTURE_CONVERSION_FAILED');
   const bytes=conversion.stdout;assert.ok(bytes.length>1000&&bytes.length<250000);
   const id=await upload(bytes,'nasa-public-test.jpg');
@@ -44,7 +50,7 @@ async function main(){
     assert.equal(d.reference_used,true);assert.equal(d.reference_id,id);
     const r=await call(d.image_url);assert.ok(r.ok);const out=Buffer.from(await r.arrayBuffer());assert.ok(out.length>1000);assert.notDeepEqual(out,bytes);
     console.log('LIVE_EDIT_OK',d.provider,'bytes',out.length,'content_type',r.headers.get('content-type'));
-    const jpeg=spawnSync('convert',['-','-resize','480x480','-quality','88','jpeg:-'],{input:out,maxBuffer:2e6});assert.equal(jpeg.status,0);
+    const jpeg=toJpeg(out);assert.equal(jpeg.status,0);
     const edited=await upload(jpeg.stdout,'nasa-edited-test.jpg');
     const description=await vision(edited,'Descreva objetivamente a cor do fundo, a roupa, o cabelo e a expressão da pessoa. Não identifique a pessoa.');
     console.log('LIVE_EDIT_VISUAL_DESCRIPTION',description.slice(0,700));
