@@ -41,3 +41,19 @@ guestEdit("const path=new URL(url,location.href).pathname;","const target=new UR
 guestEdit("if(!session.authenticated){openModal('login');return;}","if(!session.authenticated||session.guest){openModal('login');return;}");
 guestEdit("if(!session.authenticated){openModal('login');e.preventDefault();e.stopImmediatePropagation();}","if(!session.authenticated&&session.remaining===0){openModal('login');e.preventDefault();e.stopImmediatePropagation();}");
 writeFileSync(path,s);
+
+// Login prompts are only for explicitly account-required mode. Visitor bootstrap
+// failures are reported as service errors, never a demand to register.
+guestEdit("function blocked(){if(!session.authenticated&&session.remaining===0){openModal('login');return true;}return false;}","function blocked(){if(!session.authenticated&&session.requires_account===true&&!session.guest_available){openModal('login');return true;}return false;}");
+guestEdit("if(!session.authenticated && options?.method?.toUpperCase()==='POST' && (path.startsWith('/api/workspace/') || path==='/api/assistant/route') && session.remaining===0)","if(!session.authenticated && options?.method?.toUpperCase()==='POST' && (path.startsWith('/api/workspace/') || path==='/api/assistant/route') && session.requires_account===true&&!session.guest_available)");
+guestEdit("&&!session.authenticated&&session.remaining!==0)await refresh();","&&!session.authenticated)await refresh();");
+guestEdit("if(d.code==='signup_required'){session.remaining=0;updateIndicator();openModal('login');}","if(d.code==='signup_required'){void refresh().then(()=>{if(session.requires_account===true&&!session.guest_available&&!session.authenticated)openModal('login');});}");
+guestEdit("if(!session.authenticated&&session.remaining===0){openModal('login');e.preventDefault();e.stopImmediatePropagation();}","if(blocked()){e.preventDefault();e.stopImmediatePropagation();}");
+guestEdit("if(indicator)updateIndicator();","if(indicator)updateIndicator();if(session.guest&&modal)closeModal();");
+writeFileSync(path,s);
+// Force browsers to fetch the corrected script instead of retaining the old login gate.
+const assistant=new URL('../public/assistente.html',import.meta.url);
+const html=readFileSync(assistant,'utf8');
+const updated=html.replace(/(\/?portal-assets\/lia-access\.js)(?:\?[^"'\s<>]*)?/g,'$1?v=guest-auto-r2');
+if(updated===html&&!html.includes('lia-access.js?v=guest-auto-r2'))throw Error('Guest script cache hook missing');
+writeFileSync(assistant,updated);
