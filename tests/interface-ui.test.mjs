@@ -23,3 +23,11 @@ test('Clean chat keeps creation privacy controls collapsed and removes technical
  assert.doesNotMatch(h,/V2\.0 Interface 28 · Vídeo 43|V2\.0 Neural 22/);
  assert.doesNotMatch(h,/<summary>Vídeos: motor próprio e Hugging Face<\/summary>/);
 });
+
+test('guest client does not require login before visitor bootstrap and serves a fresh script',()=>{
+ const h=load('public/assistente.html'),js=load('public/portal-assets/lia-access.js');
+ assert.match(h,/lia-access\.js\?v=guest-auto-r2/);
+ assert.match(js,/function blocked\(\)\{if\(!session\.authenticated&&session\.requires_account===true&&!session\.guest_available\)/);
+ assert.match(js,/call\('\/api\/access\/guest',\{method:'POST'\}\)/);
+ assert.doesNotMatch(js,/if\(!session\.authenticated&&session\.remaining===0\)\{openModal/);
+});
