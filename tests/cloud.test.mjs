@@ -960,3 +960,18 @@ test('visitor mode issues isolated expiring sessions and does not elevate existi
  assert.equal((await req(e,'/api/access/register','POST',{name:'Test',email:guest.email,password:crypto.randomUUID()})).status,422);
  e.LIA_GUEST_ENABLED='false';assert.equal((await req(e,'/api/access/guest','POST')).status,403);assert.equal((await req(e,'/api/history','GET',undefined,a)).status,403);assert.equal((await req(e,'/api/history','GET',undefined,owner)).status,200);
 });
+
+test('visitor opening chat or sending a first message needs no login; no shared or elevated session',async()=>{
+ const {e}=fixture();e.LIA_GUEST_ENABLED='true';
+ const page=await req(e,'/conversar');assert.equal(page.status,200);const cookie=page.headers.get('set-cookie').split(';')[0];assert.match(cookie,/^lia3_session=[a-f0-9]{64}$/);
+ assert.equal((await(await req(e,'/api/access/status','GET',undefined,cookie)).json()).guest,true);
+ assert.equal((await req(e,'/conversar','GET',undefined,cookie)).headers.get('set-cookie'),null);
+ const first=await req(e,'/api/chat','POST',{message:'Lembre que minha sessão visitante é separada'});assert.equal(first.status,200);assert.match(first.headers.get('set-cookie'),/HttpOnly/);await first.text();
+ const b=first.headers.get('set-cookie').split(';')[0];assert.notEqual(b,cookie);
+ assert.equal((await(await req(e,'/api/history','GET',undefined,b)).json()).turns.length,1);
+ assert.equal((await(await req(e,'/api/history','GET',undefined,cookie)).json()).turns.length,0);
+ const noCookie=await req(e,'/api/history');assert.equal(noCookie.status,403);assert.equal((await noCookie.json()).code,'guest_session_required');assert.equal(noCookie.headers.get('set-cookie'),null);
+ const route=await req(e,'/api/assistant/route','POST',{message:'Crie uma imagem de uma flor'});assert.equal(route.status,200);assert.ok(route.headers.get('set-cookie'));
+ const owner=await login(e);assert.equal((await req(e,'/conversar','GET',undefined,owner)).headers.get('set-cookie'),null);
+ e.LIA_GUEST_ENABLED='false';assert.equal((await req(e,'/conversar')).headers.get('set-cookie'),null);assert.equal((await req(e,'/api/chat','POST',{message:'Oi'})).status,403);
+});
