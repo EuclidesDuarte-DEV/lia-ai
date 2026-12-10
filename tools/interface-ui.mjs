@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const file=new URL('../public/assistente.html',import.meta.url);
 let h=readFileSync(file,'utf8');
 function replace(a,b){if(!h.includes(a))throw Error('Interface hook missing: '+a);h=h.replace(a,b);}
-replace('app.js?v=neural22','app.js?v=interface28-video47-voice45-plan1-ref1-consent2');
+replace('app.js?v=neural22','app.js?v=interface28-video48-voice45-plan1-ref1-consent2');
 // Keep the technical release in the health endpoint, not over the avatar.
 if(!h.includes('V2.0 Neural 22'))throw Error('Avatar version hook missing');
 h=h.replace(/<(span|div|small|p|b|strong)\b[^>]*>\s*V2\.0 Neural 22\s*<\/\1>/, '');

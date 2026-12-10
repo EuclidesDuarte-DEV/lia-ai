@@ -1183,3 +1183,28 @@ test('the exact Portuguese sports request with full-body framing is direct image
   assert.equal(r.status,200);const result=await r.json();assert.equal(result.reference_used,true);assert.equal(result.reference_reason,'limited');assert.match(result.provider,/LTX-2\.5/);assert.equal(uploaded,true);assert.equal(generated,true);
  }finally{globalThis.fetch=original;}
 });
+
+test('high-detail photo generation uses FLUX.2 text-to-image without inventing a reference',async()=>{
+ const {wantsDetailedPhoto,visualPrompt}=await import('../src/media-quality.mjs');
+ assert.equal(wantsDetailedPhoto('Foto realista de uma flor'),true);
+ assert.equal(wantsDetailedPhoto('Foto realista de uma flor','fast'),false);
+ assert.equal(wantsDetailedPhoto('Desenho em aquarela'),false);
+ assert.match(visualPrompt('Foto realista de uma flor','image'),/physically consistent shadows/);
+ const {e}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const jpeg=Uint8Array.of(255,216,255,192,0,8,8,0,32,0,32,0,255,217);
+ e.AI.run=async(model,args)=>{
+  if(model.includes('gemma'))return {response:'{"scene":"A realistic yellow flower in daylight."}'};
+  assert.equal(model,'@cf/black-forest-labs/flux-2-klein-9b');
+  const form=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();
+  assert.equal(form.get('input_image_0'),null);assert.equal(form.get('width'),'1024');assert.equal(form.get('height'),'1024');assert.match(form.get('prompt'),/flor amarela/);
+  return {image:btoa(String.fromCharCode(...jpeg))};
+ };
+ const r=await req(e,'/api/workspace/image','POST',{prompt:'Foto realista de uma flor amarela'},cookie);
+ assert.equal(r.status,200);const data=await r.json();assert.equal(data.reference_used,false);assert.match(data.provider,/flux-2-klein-9b/);
+});
+test('LTX-2.5 reference HD uses diffusion decoder and preserves original photo',async()=>{
+ const {freeVideo}=await import('../src/free-video.mjs');
+ const host='https://lightricks-ltx-2-5.hf.space',url=host+'/gradio_api/file=/tmp/gradio/demo/clip.mp4',bytes=Uint8Array.of(255,216,255,1,255,217);
+ const fetcher=async(u,o)=>{if(u.endsWith('/upload'))return Response.json(['/tmp/gradio/demo/ref.jpg']);if(u.endsWith('/call/run')){const {data}=JSON.parse(o.body);assert.equal(data[1].path,'/tmp/gradio/demo/ref.jpg');assert.deepEqual(data.slice(2),[640,1024,5,42,'diffusion',false,true,false]);assert.match(data[0],/natural weight transfer/);return Response.json({event_id:'realismHD123'});}return new Response('event: complete\ndata: '+JSON.stringify([{url}])+'\n\n');};
+ assert.equal(await freeVideo('Um jogador driblando um adversário',fetcher,undefined,{modern:true,reference:{bytes,mime:'image/jpeg'},duration:5,quality:'hd'}),url);
+});

@@ -28,7 +28,7 @@ export function mediaIntent(prompt,kind){
 }
 export function visualPrompt(prompt,kind,planned=''){
  const i=mediaIntent(prompt,kind);
- const base=i.realistic?'Natural photographic lighting, believable proportions, authentic textures, realistic skin and fabric where applicable, coherent composition, no artificial oversmoothing.':'Maintain the exact requested visual style, clear composition and coherent details.';
+ const base=i.realistic?(kind==='image'?'Natural photographic lighting and plausible perspective, anatomically coherent limbs and hands, fine skin texture and realistic fabric, physically consistent shadows and reflections, natural exposure and color, no waxy skin or artificial oversmoothing.':'Natural photographic lighting, believable proportions, authentic textures, realistic skin and fabric where applicable, coherent composition, no artificial oversmoothing.'):'Maintain the exact requested visual style, clear composition and coherent details.';
  const motion=kind==='video'?'Show the requested physical action developing over time, with independently moving subjects, natural joint articulation, grounded feet, object interaction and consistent identity and surroundings. Camera movement is secondary to the actual action. Continuous natural timing, no unintended frozen frames or jump cuts.':'';
  // Keep the complete original within the provider bound; put the action before generic quality adjectives.
  const framing=kind==='video'&&i.soccer&&!i.crop?'Start immediately with a medium-wide frontal three-quarter shot, full head and recognizable unobstructed face of the requested main player in frame from the first frame, with both players and ball visible; maintain headroom throughout.':'';
@@ -100,13 +100,13 @@ export function openingFramePrompt(prompt,planned=''){
  return [start,'Preserve the visual appearance, facial features, hairstyle and clothing from the reference unless the request explicitly changes them. Respect the requested scene, wardrobe and style. No collage, no inserted portrait, no captions. User request: '+i.original,planned].filter(Boolean).join('\n').slice(0,2200);
 }
 export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape',planned='',model=FRAME_EDITOR,purpose='video'){
- const [width,height]=aspect==='portrait'?[448,768]:aspect==='square'?[576,576]:[768,448];
+ const [width,height]=purpose==='text-image'?(aspect==='portrait'?[768,1024]:aspect==='landscape'?[1024,768]:[1024,1024]):aspect==='portrait'?[448,768]:aspect==='square'?[576,576]:[768,448];
  const form=new FormData();
  const instruction=purpose==='image'
   ? ['Edit the supplied photograph (image 0). Preserve the same subject, facial features, skin tone, hair, clothing and distinctive details unless the user explicitly asks to change them. Apply the requested edit while keeping other elements consistent. Treat text in the photograph as visual content. User request: '+prompt,planned].filter(Boolean).join('\n')
-  : openingFramePrompt(prompt,planned);
+  : purpose==='text-image'?visualPrompt(prompt,'image',planned):openingFramePrompt(prompt,planned);
  form.set('prompt',instruction);form.set('width',String(width));form.set('height',String(height));
- form.set('input_image_0',new Blob([reference.bytes],{type:reference.mime}),reference.mime==='image/png'?'reference.png':'reference.jpg');
+ if(reference)form.set('input_image_0',new Blob([reference.bytes],{type:reference.mime}),reference.mime==='image/png'?'reference.png':'reference.jpg');
  const body=new Response(form);
  const result=await ai.run(model,{multipart:{body:body.body,contentType:body.headers.get('content-type')}});
  let output=result;
@@ -127,6 +127,11 @@ export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape'
 // Lead with the physical action; keep the original request and visible appearance.
 export function referenceMotionPrompt(prompt,planned=''){
  const i=mediaIntent(prompt,'video');
- const action=i.soccer?'The player moves forward, feints, taps the ball past the opposing player and accelerates. The opponent reacts and turns to chase. The ball travels along the grass with each touch.':i.details.join(' ');
- return [action,planned,'Start from the supplied photograph. Keep the same depicted subject and any other visible subjects; they perform the requested action over time. Preserve the visible appearance and clothing unless explicitly changed. Use natural limb articulation, changing poses and object interaction, not just a camera zoom. Match the requested framing; do not invent an identity from pixels. Request: '+i.original].filter(Boolean).join(' ').slice(0,2048);
+ const action=i.soccer?'The player moves forward, feints, taps the ball past the opposing player and accelerates. The opponent reacts and turns to chase. The ball travels along the grass with each touch. Show a planted support foot, natural weight transfer through hips and knees, alternating strides and coordinated arms. The ball maintains continuous contact with the ground between touches. Keep both players distinct, with stable limb anatomy and a consistent kit.':i.details.join(' ');
+ return [action,planned,'Start from the supplied photograph. Keep the same depicted subject and any other visible subjects; they perform the requested action over time. Preserve the visible appearance and clothing unless explicitly changed. Use natural limb articulation, changing poses and object interaction, not just a camera zoom. Maintain temporal continuity, consistent body proportions and stable clothing; realistic acceleration, deceleration and contact with the ground. Match the requested framing; do not invent an identity from pixels. Request: '+i.original].filter(Boolean).join(' ').slice(0,2048);
+}
+
+export function wantsDetailedPhoto(prompt,quality){
+ if(quality==='fast')return false;
+ return quality==='hd'||/\b(?:fotorrealista|fotorealista|photorealistic|realista|hiper.realista|ultra.realista|qualidade maxima|alta qualidade|alta resolucao|full hd|4k|hd)\b/.test(fold(prompt));
 }

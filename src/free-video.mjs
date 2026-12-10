@@ -6,7 +6,7 @@ const MODERN_HOST='https://lightricks-ltx-2-5.hf.space';
 export const FREE_VIDEO_MODEL='LTX-Video 13B Distilled (Hugging Face ZeroGPU)';
 export const MODERN_VIDEO_MODEL='LTX-2.5 Distilled (Hugging Face ZeroGPU)';
 export function modernVideoProfile(quality,aspect,compact=false){
- const short=512,long=compact?(quality==='fast'?576:640):(quality==='fast'?768:832);
+ const short=quality==='hd'?640:512,long=quality==='hd'?(compact?768:1024):compact?(quality==='fast'?576:640):(quality==='fast'?768:832);
  const [height,width]=aspect==='portrait'?[long,short]:aspect==='square'?(compact?[512,512]:[576,576]):[short,long];
  return {height,width,texture:true,quality};
 }
@@ -193,7 +193,7 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  const conditioned=file?referenceMotionPrompt(prompt,planned):actionDescription.slice(0,2048);
  mark('submit');
  const data=modern
-  ? [file?conditioned:mediaIntent(prompt,'video').soccer?sportsVideoPrompt(prompt,planned):visualPrompt(prompt,'video',planned),file,profile.height,profile.width,modernDuration(duration),42,'conv',false,true,false]
+  ? [file?conditioned:mediaIntent(prompt,'video').soccer?sportsVideoPrompt(prompt,planned):visualPrompt(prompt,'video',planned),file,profile.height,profile.width,modernDuration(duration),42,quality==='hd'?'diffusion':'conv',false,true,false]
   : [conditioned,videoNegativePrompt(prompt)+(file?', unintended identity changes, face distortion, inconsistent appearance':''),file,null,profile.height,profile.width,file?'image-to-video':'text-to-video',spaceDuration(duration),9,42,true,3,profile.texture];
  const auth=hfAuthorization(token);
  const fn=detailedQueue?await queueFunction(fetcher,host,apiName,data.length,auth,requestSignal):null;
