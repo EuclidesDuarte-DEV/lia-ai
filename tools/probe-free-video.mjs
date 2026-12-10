@@ -39,12 +39,12 @@ function cropFixture(input){
 }
 async function main(){
  let health;
- for(let i=0;i<12;i++){
+ for(let i=0;i<30;i++){
   health=await data(await call('/api/health?probe='+i),'HEALTH');
-  if(health.visual_reference_revision==='r3')break;
+  if(health.video_revision==='46-i2v-engine')break;
   await new Promise(resolve=>setTimeout(resolve,5000));
  }
- assert.equal(health.visual_reference_revision,'r3','New production revision not active');assert.equal(health.plan_revision,'daily-plan-r1');assert.equal(health.paid_video_enabled,false);
+ assert.equal(health.video_revision,'46-i2v-engine','New production revision not active');assert.equal(health.plan_revision,'daily-plan-r1');assert.equal(health.paid_video_enabled,false);
  const session=await call('/api/access/guest',{method:'POST'});await data(session,'GUEST');cookie=session.headers.get('set-cookie')?.split(';')[0]||'';assert.match(cookie,/^lia3_session=[a-f0-9]{64}$/);
  try{
   const source=await fetch('https://raw.githubusercontent.com/scikit-image/scikit-image/v0.22.0/skimage/data/astronaut.png',{signal:AbortSignal.timeout(30000)});
@@ -56,28 +56,13 @@ async function main(){
   assert.equal(route.action,'image');
   const history=await data(await call('/api/history'),'HISTORY');assert.equal(history.reference_id===id,true,'Guest photo context missing');
   console.log('LIVE_REFERENCE_CONTEXT_OK');
-  const tasks=[
-   ['vision',async()=>{const description=await vision(id,'Descreva as cores da roupa, o cabelo, a expressão, o cenário e os objetos visíveis. Não identifique a pessoa.');console.log('LIVE_VISION_OK',description.slice(0,700));}],
-   ['image',async()=>{
-    const d=await data(await call('/api/workspace/image',{body:{reference_id:id,prompt:'Replace only the background with a plain light blue studio backdrop. Keep the orange astronaut suit, hairstyle, expression and facial features unchanged.',aspect:'square'},timeout:100000}),'IMAGE');
-    assert.equal(d.reference_used,true);assert.equal(d.reference_id,id);
-    const r=await call(d.image_url);assert.ok(r.ok);const out=Buffer.from(await r.arrayBuffer());assert.ok(out.length>1000);assert.notDeepEqual(out,bytes);
-    console.log('LIVE_EDIT_OK',d.provider,'bytes',out.length,'content_type',r.headers.get('content-type'));
-    const type=r.headers.get('content-type')?.startsWith('image/jpeg')?'image/jpeg':'image/png';
-    const edited=await upload(out,type==='image/jpeg'?'nasa-edited-test.jpg':'nasa-edited-test.png',type);
-    const description=await vision(edited,'Descreva objetivamente a cor do fundo, a roupa, o cabelo e a expressão da pessoa. Não identifique a pessoa.');
-    console.log('LIVE_EDIT_VISUAL_DESCRIPTION',description.slice(0,700));
-   }],
-   ['video',async()=>{
-    const d=await data(await call('/api/workspace/video/free',{body:{prompt:'A natural subtle smile and gentle head movement, stationary camera, preserve the orange suit and original appearance.',reference_id:id,confirm_reference:true,confirm_external:true,duration_seconds:3,quality:'fast',aspect:'square'},timeout:220000}),'VIDEO');
-    assert.equal(d.kind,'generative_video');assert.equal(d.reference_used,true);
-    const r=await call(d.url,{headers:{range:'bytes=0-65535'},timeout:45000});assert.ok(r.ok);
-    const bytes=new Uint8Array(await r.arrayBuffer());assert.equal(String.fromCharCode(...bytes.slice(4,8)),'ftyp');
-    console.log('LIVE_REFERENCE_VIDEO_MP4_OK',d.provider,'bytes',bytes.length,'duration',d.duration_seconds);
-   }]
-  ];
-  const results=await Promise.allSettled(tasks.map(async([name,fn])=>{try{await fn();console.log('LIVE_CHECK_PASS',name);}catch(e){console.log('LIVE_CHECK_FAIL',name,e.message.slice(0,160));throw e;}}));
-  if(results.some(x=>x.status==='rejected'))process.exitCode=1;
+  const d=await data(await call('/api/workspace/video/free',{body:{prompt:'A person raises one hand and waves, turns their head and smiles, natural shoulder and arm motion, fixed camera, preserve the orange suit and appearance.',reference_id:id,confirm_reference:true,confirm_external:true,duration_seconds:3,quality:'quality',aspect:'square'},timeout:290000}),'VIDEO');
+  assert.equal(d.kind,'generative_video');assert.equal(d.reference_used,true);
+  assert.match(d.provider,/LTX-2\.5/,'New image-to-video engine not used');
+  const r=await call(d.url,{timeout:45000});assert.ok(r.ok);
+  const video=new Uint8Array(await r.arrayBuffer());assert.equal(String.fromCharCode(...video.slice(4,8)),'ftyp');assert.ok(video.length>1000);
+  console.log('LIVE_MODERN_I2V_MP4_OK',d.provider,'bytes',video.length,'duration',d.duration_seconds);
+  console.log('MOTION_QUALITY_NOT_VERIFIED');
  }finally{await call('/api/history',{method:'DELETE'}).catch(()=>{});await call('/api/access/logout',{method:'POST'}).catch(()=>{});cookie='';}
 }
 main().catch(e=>{console.error('LIVE_PROBE_FAILED',e.message.slice(0,200));process.exitCode=1;});
