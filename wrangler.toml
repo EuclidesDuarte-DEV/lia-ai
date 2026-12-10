@@ -19,6 +19,7 @@ binding = "AI"
 [vars]
 # Temporary public testing; visitor data is isolated and expires.
 LIA_GUEST_ENABLED = "true"
+LIA_PLAN_LIMITS = "true"
 # LIA Creative: prohibit paid video inference in production.
 LIA_PAID_VIDEO_ENABLED = "false"
 CLOUD_AI_ENABLED = "true"
@@ -36,6 +37,7 @@ crons = ["17 4 * * *"]
 # Never bind previews to the production D1 or production inference engines.
 [previews.vars]
 LIA_GUEST_ENABLED = "false"
+LIA_PLAN_LIMITS = "false"
 LIA_PAID_VIDEO_ENABLED = "false"
 LIA_PREVIEW = "true"
 LIA_PUBLIC_TOOLS = "false"
