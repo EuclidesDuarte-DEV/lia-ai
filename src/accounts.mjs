@@ -17,12 +17,8 @@ export const isOwner=e=>e.account?.id==='legacy-owner';
 async function throttle(e,key,max,seconds){const bucket=Math.floor(now()/seconds);const r=await db(e,'INSERT INTO lia3_auth_limits(key,hits,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits',key+':'+bucket,(bucket+1)*seconds).first();return r.hits<=max;}
 export const accountQuota=(e,kind,max)=>throttle(e,kind+':'+e.account.id,max,86400);
 async function issue(e,id){const token=hex(crypto.getRandomValues(new Uint8Array(32))),ttl=isGuestId(id)?86400:604800;await db(e,'INSERT INTO lia3_sessions(hash,user_id,expires) VALUES(?,?,?)',await sha(token),id,now()+ttl).run();return json({ok:true,guest:isGuestId(id)},200,{'set-cookie':'lia3_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+ttl});}
-export async function access(r,e,p,m){
- if(!['/api/access/status','/api/access/login','/api/access/register','/api/access/logout','/api/access/guest'].includes(p))return null;
- await ensureSchema(e);
- if(p.endsWith('/status')&&m==='GET'){const a=await accountSession(r,e);return json({authenticated:!!a,guest:!!a?.guest,guest_available:guestEnabled(e),name:a?.name||null,remaining:a?null:0,trial_limit:0,requires_account:!a&&!guestEnabled(e),registration_open:true});}
- if(m!=='POST')return fail(405,'Método não permitido.');
- if(p.endsWith('/guest')){
+// Use the same bounded guest bootstrap for page navigation and the API.
+export async function startGuest(r,e){
   if(!guestEnabled(e))return fail(403,'Modo visitante desativado.','signup_required');
   const existing=await accountSession(r,e);if(existing)return json({ok:true,guest:!!existing.guest});
   const ip=await sha(r.headers.get('cf-connecting-ip')||'unknown');
@@ -30,7 +26,13 @@ export async function access(r,e,p,m){
   const id='guest-'+crypto.randomUUID();
   await db(e,'INSERT INTO lia3_users(id,email,name,salt,password_hash,created_at) VALUES(?,?,?,?,?,?)',id,id+'@guest.invalid','Visitante','','',now()).run();
   return issue(e,id);
- }
+}
+export async function access(r,e,p,m){
+ if(!['/api/access/status','/api/access/login','/api/access/register','/api/access/logout','/api/access/guest'].includes(p))return null;
+ await ensureSchema(e);
+ if(p.endsWith('/status')&&m==='GET'){const a=await accountSession(r,e);return json({authenticated:!!a,guest:!!a?.guest,guest_available:guestEnabled(e),name:a?.name||null,remaining:a?null:0,trial_limit:0,requires_account:!a&&!guestEnabled(e),registration_open:true});}
+ if(m!=='POST')return fail(405,'Método não permitido.');
+ if(p.endsWith('/guest'))return startGuest(r,e);
  if(p.endsWith('/logout')){await db(e,'DELETE FROM lia3_sessions WHERE hash=?',await sha(cookie(r))).run();return json({ok:true},200,{'set-cookie':'lia3_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'});}
  if(Number(r.headers.get('content-length')||0)>4000)return fail(413,'Pedido grande demais.');
  const raw=await r.text();if(raw.length>4000)return fail(413,'Pedido grande demais.');
