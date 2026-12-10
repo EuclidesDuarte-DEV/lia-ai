@@ -298,7 +298,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
     }
     if(scenes.length===1){
      const video=showClip(url,1,'mp4',false,data.reference_used===true,motionResult);
-     const report=(seconds)=>smartText(node,(assessment.verified?'Vídeo com movimento detectado':'Prévia com movimento não verificado')+(Number.isFinite(seconds)?' · '+seconds.toFixed(1).replace('.',',')+' s':'')+'. Confira se a ação corresponde ao pedido.');
+     const report=(seconds)=>smartText(node,(adapted?'Prévia adaptada · ':'')+(assessment.verified?'Vídeo com movimento detectado':'Prévia com movimento não verificado')+(Number.isFinite(seconds)?' · '+seconds.toFixed(1).replace('.',',')+' s':'')+'. Confira se a ação corresponde ao pedido.');
      report(NaN);video.addEventListener('loadedmetadata',()=>report(video.duration),{once:true});video.addEventListener('error',()=>smartText(node,'O arquivo do motor não pôde ser reproduzido.'),{once:true});
      return assessment.verified?'Vídeo produzido; movimento detectado, ação não verificada.':'Prévia de vídeo; movimento não verificado.';
     }
