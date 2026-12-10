@@ -38,8 +38,13 @@ function cropFixture(input){
  return Buffer.concat([sig,chunk('IHDR',header),chunk('IDAT',deflateSync(crop)),chunk('IEND',Buffer.alloc(0))]);
 }
 async function main(){
- const health=await data(await call('/api/health'),'HEALTH');
- assert.equal(health.visual_reference_revision,'r2');assert.equal(health.plan_revision,'daily-plan-r1');assert.equal(health.paid_video_enabled,false);
+ let health;
+ for(let i=0;i<12;i++){
+  health=await data(await call('/api/health?probe='+i),'HEALTH');
+  if(health.visual_reference_revision==='r3')break;
+  await new Promise(resolve=>setTimeout(resolve,5000));
+ }
+ assert.equal(health.visual_reference_revision,'r3','New production revision not active');assert.equal(health.plan_revision,'daily-plan-r1');assert.equal(health.paid_video_enabled,false);
  const session=await call('/api/access/guest',{method:'POST'});await data(session,'GUEST');cookie=session.headers.get('set-cookie')?.split(';')[0]||'';assert.match(cookie,/^lia3_session=[a-f0-9]{64}$/);
  try{
   const source=await fetch('https://raw.githubusercontent.com/scikit-image/scikit-image/v0.22.0/skimage/data/astronaut.png',{signal:AbortSignal.timeout(30000)});
@@ -49,7 +54,7 @@ async function main(){
   const id=await upload(bytes,'nasa-public-test.png');
   const route=await data(await call('/api/assistant/route',{body:{message:'Troque o fundo para azul, mantendo o rosto e o traje laranja',has_image:true,reference_id:id}}),'ROUTE');
   assert.equal(route.action,'image');
-  const history=await data(await call('/api/history'),'HISTORY');assert.equal(history.reference_id,id);
+  const history=await data(await call('/api/history'),'HISTORY');assert.equal(history.reference_id===id,true,'Guest photo context missing');
   console.log('LIVE_REFERENCE_CONTEXT_OK');
   const tasks=[
    ['vision',async()=>{const description=await vision(id,'Descreva as cores da roupa, o cabelo, a expressão, o cenário e os objetos visíveis. Não identifique a pessoa.');console.log('LIVE_VISION_OK',description.slice(0,700));}],

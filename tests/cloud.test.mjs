@@ -1091,3 +1091,29 @@ test('visual endpoint disables reasoning, passes actual private image and parses
  const stream=await req(e,'/api/workspace/vision-stream','POST',{file_id:id,question:'O que aparece?'},cookie);
  assert.equal(stream.status,200);assert.match(await stream.text(),/Uma imagem pequena/);
 });
+
+test('guest visual reference persists across navigation only inside the expiring isolated session',async()=>{
+ const {e,sql}=fixture();e.LIA_GUEST_ENABLED='true';e.LIA_PLAN_LIMITS='true';e.LIA_PUBLIC_TOOLS='true';
+ const make=async()=>{const r=await req(e,'/api/access/guest','POST');assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const a=await make(),b=await make();
+ const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+ const form=new FormData();form.set('file',new File([bytes],'guest.png',{type:'image/png'}));
+ const upload=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie:a},body:form}),e);
+ const {id}=await upload.json();assert.ok(id);
+ const payload={message:'Troque o fundo para azul',has_image:true,reference_id:id};
+ assert.equal((await req(e,'/api/assistant/route','POST',payload,a)).status,200);
+ assert.equal((await (await req(e,'/api/history','GET',undefined,a)).json()).reference_id,id);
+ assert.equal((await (await req(e,'/api/history','GET',undefined,b)).json()).reference_id,null);
+ assert.equal((await req(e,'/api/assistant/route','POST',payload,b)).status,404);
+ await req(e,'/api/history','DELETE',undefined,a);
+ assert.equal((await (await req(e,'/api/history','GET',undefined,a)).json()).reference_id,null);
+ await req(e,'/api/assistant/route','POST',payload,a);
+ await req(e,'/api/workspace/file/'+id,'DELETE',undefined,a);
+ assert.equal((await (await req(e,'/api/history','GET',undefined,a)).json()).reference_id,null);
+ const user=sql.prepare("SELECT id FROM lia3_users WHERE id LIKE 'guest-%' LIMIT 1").get();
+ sql.prepare('INSERT OR REPLACE INTO lia3_meta(key,value) VALUES(?,?)').run('visual:'+user.id,'expired-photo');
+ sql.prepare('UPDATE lia3_users SET created_at=0 WHERE id=?').run(user.id);
+ sql.prepare('UPDATE lia3_sessions SET expires=0 WHERE user_id=?').run(user.id);
+ let scheduled;await worker.scheduled({},e,{waitUntil(p){scheduled=p;}});await scheduled;
+ assert.equal(sql.prepare('SELECT value FROM lia3_meta WHERE key=?').get('visual:'+user.id),undefined);
+});
