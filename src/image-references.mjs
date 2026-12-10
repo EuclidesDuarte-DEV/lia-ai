@@ -33,7 +33,7 @@ export function wantsWebResearch(prompt){
 }
 export function researchSubject(prompt){
  if(!referenceQuery(prompt))return '';
- const t=clean(prompt).replace(/[,;.!?]\s*(?:e\s+)?(?:pesquis\w*|busque|procure|consulte|verifique)\b.*$/i,'')
+ const t=clean(prompt).replace(/\s+(?:e|depois|em seguida)\s+(?:crie|gere|faca|faça|produza)\s+(?:uma?\s+)?(?:imagem|foto|retrato|ilustracao|ilustração)\b.*$/i,'').replace(/[,;.!?]\s*(?:e\s+)?(?:pesquis\w*|busque|procure|consulte|verifique)\b.*$/i,'')
  .replace(/\s+(?:e\s+)?(?:pesquise|pesquisar|busque|procure|consulte|verifique)\s+(?:sobre|na|antes|primeiro|referencias|referências|imagens|fotos)\b.*$/i,'')
  .replace(/^(?:(?:ola|olá|oi|por favor|pesquise|pesquisar|busque|procure|consulte|verifique|na internet|na web|sobre|e|crie|gere|gera|gerar|faca|faça|quero|uma?|imagem|foto|fotografia|video|vídeo|retrato|de|do|da|realista)[, ]+)+/i,'')
  .replace(/\s+(?:e\s+)?(?:antes de (?:criar|gerar|fazer)|primeiro)[.!?]*$/i,'').trim();
@@ -82,13 +82,13 @@ export async function researchMedia(e,prompt,fetcher=fetch){
  const subject=researchSubject(prompt);
  if(!subject)return {status:'skipped_private_or_empty',sources:[],hints:''};
  const [web,images]=await Promise.all([searchWeb(e,subject,fetcher),imageReferences(subject,true,fetcher)]);
- const pages=web.pages||[];
+ let pages=web.pages||[];if(web.scope==='web'){try{pages=await wikiPages(subject,fetcher);}catch{}}
  // Only analyze a reference from a closely matching article, not arbitrary search results.
  const folded=s=>normalize(s).toLowerCase().replace(/\b(?:junior|jr)\b/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
  const wanted=folded(subject);
  const article=pages.find(p=>{const name=folded(p.title);return name&&wanted&&(name===wanted||wanted.startsWith(name+' '));});
  const visual=article?await describePublicPhoto(e.AI,article.thumbnail?.source,fetcher):'';
  const sources=[...web.sources.map(({title,url,provider})=>({title,url,provider})),...images.sources].filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).slice(0,8);
- const hints=[web.sources.slice(0,2).map(x=>x.title+': '+x.extract.slice(0,350)).join('; '),visual?'Observed visual reference: '+visual:'',images.hints].filter(Boolean).join('\n').slice(0,1000);
+ const hints=[visual?'Observed visual reference: '+visual:'',web.sources.slice(0,2).map(x=>x.title+': '+x.extract.slice(0,250)).join('; '),images.hints].filter(Boolean).join('\n').slice(0,1000);
  return {status:sources.length?'found':web.scope==='unavailable'?'unavailable':'no_matches',sources,hints,visual_reference_analyzed:!!visual,scope:web.scope};
 }
