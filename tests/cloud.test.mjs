@@ -556,7 +556,7 @@ test('frame preparation diagnoses provider failures, retries a compatible editor
  function prepare(){
   const form=new FormData();
   form.set('reference',new Blob([jpeg],{type:'image/jpeg'}),'photo.jpg');
-  form.set('source_id',source.id);form.set('prompt','A pessoa acena no jardim');form.set('confirm_reference','true');
+  form.set('source_id',source.id);form.set('prompt','Troque o fundo da foto para um jardim antes de animar a pessoa acenando');form.set('confirm_reference','true');
   return worker.fetch(new Request(base+'/api/workspace/video/prepare',{method:'POST',headers:{cookie},body:form}),e);
  }
  const response=await prepare();
