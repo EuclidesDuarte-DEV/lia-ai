@@ -127,3 +127,20 @@ test('video 35 blocks failed attachments and permits private chat photo reuse',(
  assert.match(js,/!selectedImageId&&requiresAttachedPhoto\(typed\)/);assert.match(js,/Reenviar anexo/);assert.match(js,/Descartar anexo/);
  assert.match(js,/Reutilizar foto/);assert.match(js,/selectedImageId=imageId/);
 });
+
+test('voice45 uses an installed Portuguese voice immediately during cold neural preparation',async()=>{
+ const saved={Worker:globalThis.Worker,speechSynthesis:globalThis.speechSynthesis};let instance;
+ try{
+  globalThis.Worker=class{constructor(){instance=this;}postMessage(){}terminate(){}};
+  globalThis.speechSynthesis={getVoices:()=>[{localService:true,lang:'pt-BR'}]};
+  const voice=await import('../public/static/js/lia-browser-voice.mjs?test=voice45');
+  const result=await voice.voiceJob('Olá! Tudo bem?');
+  assert.equal(result.fallback,true);assert.equal(result.phrase,'Olá! Tudo bem?');assert.match(result.detail,/aquecendo/);
+  assert.equal(voice.isPrepared(),false);assert.ok(instance);
+  instance.onerror();await Promise.resolve();
+ }finally{for(const [k,v] of Object.entries(saved)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
+});
+test('voice45 browser uses new voice assets and warms before the first message',()=>{
+ const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8'),js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(html,/app\.js\?v=interface28-video43-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
+});
