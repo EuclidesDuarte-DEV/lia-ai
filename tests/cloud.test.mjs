@@ -975,3 +975,20 @@ test('visitor opening chat or sending a first message needs no login; no shared 
  const owner=await login(e);assert.equal((await req(e,'/conversar','GET',undefined,owner)).headers.get('set-cookie'),null);
  e.LIA_GUEST_ENABLED='false';assert.equal((await req(e,'/conversar')).headers.get('set-cookie'),null);assert.equal((await req(e,'/api/chat','POST',{message:'Oi'})).status,403);
 });
+
+test('public LIA redirects insecure navigation to HTTPS before accessing data and rejects insecure writes',async()=>{
+ const host='lia-ai.educamaisdigital.workers.dev';
+ for(const method of ['GET','HEAD']){
+  const result=await worker.fetch(new Request('http://'+host+'/conversar?mode=visitor',{method}),{});
+  assert.equal(result.status,308);assert.equal(result.headers.get('location'),'https://'+host+'/conversar?mode=visitor');assert.equal(result.headers.get('set-cookie'),null);
+ }
+ const unsafe=await worker.fetch(new Request('http://'+host+'/api/chat',{method:'POST',body:'{}'}),{});
+ assert.equal(unsafe.status,403);assert.equal((await unsafe.json()).code,'https_required');assert.equal(unsafe.headers.get('set-cookie'),null);
+ const {e}=fixture();e.LIA_GUEST_ENABLED='true';
+ const health=await worker.fetch(new Request('https://'+host+'/api/health'),e);
+ assert.equal(health.status,200);assert.equal(health.headers.get('strict-transport-security'),'max-age=31536000');
+ assert.equal((await health.json()).transport_revision,'https-r1');
+ const page=await worker.fetch(new Request('https://'+host+'/conversar'),e);
+ assert.equal(page.status,200);assert.match(page.headers.get('set-cookie'),/HttpOnly; Secure/);
+ assert.equal(page.headers.get('strict-transport-security'),'max-age=31536000');
+});
