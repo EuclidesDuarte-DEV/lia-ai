@@ -196,6 +196,8 @@ export async function publicTools(r,e,p,m){
   }
   if(d.confirm_external!==true)return err(422,'Autorize o envio da descrição ao provedor de vídeo.');
   if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'Motor público de vídeo indisponível para este pedido.');
+  const planBlock=await reservePlan(r,e,'videos');if(planBlock)return planBlock;
+  if(wantsWebResearch(prompt)){const blocked=await reservePlan(r,e,'research');if(blocked)return blocked;}
   if(reference&&d.reference_mode==='auto'&&referenceSceneNeeds(prompt).check){
    if(await quota(e,'video-composition',8,40)){
     const composition=await referenceComposition(e.AI,prompt,referenceData,aspect);
@@ -208,7 +210,6 @@ export async function publicTools(r,e,p,m){
   // Premium is independent of HF authentication; external quota and authentication still apply.
   // Hugging Face still enforces its own quota; do not switch tokens or retry quota failures.
   // Each ordinary account has its own three attempts; the external GPU still enforces its shared quota.
-   const planBlock=await reservePlan(r,e,'videos');if(planBlock)return planBlock;
    if(!await quota(e,'free-video-v17',3,null))return json({ok:false,detail:'Esta conta atingiu o limite de 3 solicitações de vídeo por dia (UTC). A cota da GPU externa é independente.',code:'FREE_VIDEO_INTERNAL_QUOTA'},429);
   const generate=async(signal,onStage=()=>{})=>{
    try{
