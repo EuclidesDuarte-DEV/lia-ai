@@ -128,5 +128,5 @@ export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape'
 export function referenceMotionPrompt(prompt,planned=''){
  const i=mediaIntent(prompt,'video');
  const action=i.soccer?'The player moves forward, feints, taps the ball past the opposing player and accelerates. The opponent reacts and turns to chase. The ball travels along the grass with each touch.':i.details.join(' ');
- return [action,planned,'Start from the supplied photograph. The depicted subjects perform the requested action over time; preserve the visible appearance and clothing unless explicitly changed. Use natural limb articulation, changing poses and object interaction, not just a camera zoom. Match the requested framing; do not invent an identity from pixels. Request: '+i.original].filter(Boolean).join(' ').slice(0,2048);
+ return [action,planned,'Start from the supplied photograph. Keep the same depicted subject and any other visible subjects; they perform the requested action over time. Preserve the visible appearance and clothing unless explicitly changed. Use natural limb articulation, changing poses and object interaction, not just a camera zoom. Match the requested framing; do not invent an identity from pixels. Request: '+i.original].filter(Boolean).join(' ').slice(0,2048);
 }
