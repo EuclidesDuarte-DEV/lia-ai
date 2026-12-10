@@ -5,7 +5,7 @@ import {isImageRequest} from '../public/static/js/lia-image-intent.mjs';
 import {preferences,setPreferences,recallHistory,learningStats,graph,openAIReply,openAIConfigured} from './learning.mjs';
 import {publicTools,publicUpload,cloudCapabilities} from './public-tools.mjs';
 import {chatBudget,streamChat} from './chat-stream.mjs';
-import {access,accountSession,isOwner,accountQuota,guestEnabled} from './accounts.mjs';
+import {access,accountSession,isOwner,accountQuota,guestEnabled,startGuest} from './accounts.mjs';
 import {ensureSchema} from './schema.mjs';
 import {rankNotes,syncNeural,clean} from './neural.mjs';
 import {docx,pdf,xlsx,csv,parseSheet} from './documents.mjs';
@@ -58,10 +58,13 @@ async function assistantPage(r,e){
  output.headers.set('cache-control','private, no-store');
  output.headers.set('cloudflare-cdn-cache-control','no-store');
  output.headers.delete('etag');
+ if(r.method==='GET'&&asset.ok&&guestEnabled(e)&&r.headers.get('sec-purpose')!=='prefetch'&&r.headers.get('purpose')!=='prefetch'){
+  try{await ensureSchema(e);if(!await accountSession(r,e)){const guest=await startGuest(r,e);const issued=guest.headers.get('set-cookie');if(issued)output.headers.append('set-cookie',issued);}}catch{console.warn('LIA: automatic visitor page session unavailable');}
+ }
  return output;
 }
 
-async function handle(r,e){const u=new URL(r.url),p=u.pathname,m=r.method;
+async function handle(r,e,allowGuestBootstrap=true){const u=new URL(r.url),p=u.pathname,m=r.method;
  if((m==='GET'||m==='HEAD')&&['/conversar','/assistente','/assistente.html'].includes(p))return assistantPage(r,e);
  if(!p.startsWith('/api/')){const pages={'/':'/portal-assets/index.html','/servicos':'/portal-assets/servicos.html','/projetos':'/portal-assets/projetos.html','/contato':'/portal-assets/contato.html','/neural':'/neural.html'};return e.ASSETS.fetch(pages[p]?new Request(new URL(pages[p],u),r):r);}
  if(m!=='GET'&&m!=='HEAD'&&((r.headers.get('origin')&&r.headers.get('origin')!==u.origin)||r.headers.get('sec-fetch-site')==='cross-site'))return err(403,'Origem não permitida.');
@@ -69,9 +72,21 @@ async function handle(r,e){const u=new URL(r.url),p=u.pathname,m=r.method;
  if(m==='GET'&&p.startsWith('/api/lia-free-model/'))return freeVoiceModel(p.slice('/api/lia-free-model/'.length));
  if(m==='GET'&&p.startsWith('/api/lia-model/'))return voiceModel(p.slice('/api/lia-model/'.length));
  await ensureSchema(e);
- if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-interface28',video_revision:'43',creative_release:'creative-free-r1',research_revision:'web-grounding-r1',guest_access:guestEnabled(e),general_web_configured:e.LIA_TAVILY_FREE_ENABLED==='true'&&!!e.LIA_TAVILY_API_KEY,paid_video_enabled:e.LIA_PAID_VIDEO_ENABLED==='true',max_video_project_seconds:MAX_PROJECT_SECONDS,database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),brain_version:BRAIN_VERSION,inference_verified:false});
+ if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-interface28',video_revision:'43',creative_release:'creative-free-r1',research_revision:'web-grounding-r1',guest_access:guestEnabled(e),guest_revision:'guest-auto-r2',general_web_configured:e.LIA_TAVILY_FREE_ENABLED==='true'&&!!e.LIA_TAVILY_API_KEY,paid_video_enabled:e.LIA_PAID_VIDEO_ENABLED==='true',max_video_project_seconds:MAX_PROJECT_SECONDS,database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),brain_version:BRAIN_VERSION,inference_verified:false});
  const accountResponse=await access(r,e,p,m);if(accountResponse)return accountResponse;
- const account=await accountSession(r,e);if(!account)return err(403,'Entre ou crie sua conta na LIA.','signup_required');e={...e,account,...(account.guest?{LIA_OPENAI_ENABLED:'false',LIA_PAID_VIDEO_ENABLED:'false'}:{})};
+ const account=await accountSession(r,e);
+ if(!account){
+  if(guestEnabled(e)){
+   // Only initial chat/routing requests may create a session. Private file URLs never create or share a session.
+   if(allowGuestBootstrap&&m==='POST'&&['/api/chat','/api/assistant/route'].includes(p)){
+    const guest=await startGuest(r,e);const issued=guest.headers.get('set-cookie');
+    if(!guest.ok)return guest;
+    if(issued){const headers=new Headers(r.headers);headers.set('cookie',issued.split(';')[0]);const result=await handle(new Request(r,{headers}),e,false);const out=new Response(result.body,result);out.headers.append('set-cookie',issued);return out;}
+   }
+   return err(403,'Sessão de visitante indisponível ou expirada. Reabra a conversa.','guest_session_required');
+  }
+  return err(403,'Entre ou crie sua conta na LIA.','signup_required');
+ }e={...e,account,...(account.guest?{LIA_OPENAI_ENABLED:'false',LIA_PAID_VIDEO_ENABLED:'false'}:{})};
  const cloudToolResponse=await publicTools(r,e,p,m);if(cloudToolResponse)return cloudToolResponse;
  if(p==='/api/neural/preferences'&&m==='GET')return j(await learningStats(e));
  if(p==='/api/neural/preferences'&&m==='POST'){const d=await body(r,1000);const saved=await setPreferences(e,d);return saved?j(saved):err(422,'Preferências inválidas.');}
