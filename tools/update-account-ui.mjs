@@ -57,3 +57,13 @@ const html=readFileSync(assistant,'utf8');
 const updated=html.replace(/(\/?portal-assets\/lia-access\.js)(?:\?[^"'\s<>]*)?/g,'$1?v=guest-auto-r2');
 if(updated===html&&!html.includes('lia-access.js?v=guest-auto-r2'))throw Error('Guest script cache hook missing');
 writeFileSync(assistant,updated);
+
+// Show a small remaining-messages indicator, and invite registration only on an actual visitor limit.
+guestEdit("indicator.textContent=session.guest?'Visitante · Entrar':session.authenticated?'✓ '+(session.name||'Minha conta'):'Entrar na LIA';","indicator.textContent=session.guest?(session.plan?.remaining?'Visitante · '+session.plan.remaining.messages+' msgs':'Visitante · Entrar'):session.authenticated?'✓ '+(session.name||'Minha conta'):'Entrar na LIA';");
+guestEdit("indicator.title=session.authenticated&&!session.guest?'Clique para sair da conta':'Entrar ou criar conta';","indicator.title=session.guest&&session.plan?.remaining?('Restantes hoje: '+session.plan.remaining.messages+' mensagens, '+Math.ceil(session.plan.remaining.voice/60)+' min estimados de voz, '+session.plan.remaining.images+' imagens, '+session.plan.remaining.videos+' vídeos, '+session.plan.remaining.documents+' documentos, '+session.plan.remaining.research+' pesquisas. Clique para criar conta ou entrar.'):session.authenticated&&!session.guest?'Clique para sair da conta':'Entrar ou criar conta';");
+guestEdit("if(indicator)updateIndicator();if(session.guest&&modal)closeModal();","if(indicator)updateIndicator();");
+guestEdit('  try{\n   const response=await call(\'/api/access/status\');','  try{\n   const previous=session.authenticated;\n   const response=await call(\'/api/access/status\');');
+guestEdit('if(session.authenticated)window.dispatchEvent(new Event("lia-account-ready"));','if(session.authenticated&&!previous)window.dispatchEvent(new Event("lia-account-ready"));');
+guestEdit(" if(path==='/api/chat' && response.ok){setTimeout(refresh,150);}"," if(target.origin===location.origin&&[429,403].includes(response.status)){response.clone().json().then(d=>{if(d.code==='GUEST_PLAN_LIMIT'||d.code==='GUEST_MEMORY'){openModal('register');heading.textContent='Continue sua experiência com a LIA';description.textContent=d.detail;}}).catch(()=>{});}\n if(target.origin===location.origin&&(options?.method||'GET').toUpperCase()==='POST'&&!path.startsWith('/api/access/')&&(response.ok||response.status===429)){setTimeout(refresh,150);}");
+writeFileSync(path,s);
+writeFileSync(assistant,readFileSync(assistant,'utf8').replace('lia-access.js?v=guest-auto-r2','lia-access.js?v=guest-auto-r2-plan1'));
