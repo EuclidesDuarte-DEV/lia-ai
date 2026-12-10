@@ -10,16 +10,27 @@ async function derive(password,salt){const k=await crypto.subtle.importKey('raw'
 const json=(v,status=200,headers={})=>Response.json(v,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff',...headers}});
 const fail=(status,detail,code)=>json({ok:false,detail,code},status);
 const cookie=r=>r.headers.get('cookie')?.match(/(?:^|;\s*)lia3_session=([a-f0-9]{64})(?:;|$)/)?.[1]||'';
-export async function accountSession(r,e){const token=cookie(r);if(!token)return null;const a=await db(e,'SELECT u.id,u.name,u.email,u.created_at FROM lia3_sessions s JOIN lia3_users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',await sha(token),now()).first();if(!a)return null;return {id:a.id,name:a.name,imageQuotaExempt:await bootstrapImageGrant(a,e)};}
+export const guestEnabled=e=>e.LIA_GUEST_ENABLED==='true'&&e.LIA_PREVIEW!=='true';
+export const isGuestId=id=>typeof id==='string'&&/^guest-[a-f0-9-]{36}$/.test(id);
+export async function accountSession(r,e){const token=cookie(r);if(!token)return null;const a=await db(e,'SELECT u.id,u.name,u.email,u.created_at FROM lia3_sessions s JOIN lia3_users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',await sha(token),now()).first();if(!a)return null;if(isGuestId(a.id))return guestEnabled(e)?{id:a.id,name:'Visitante',guest:true,imageQuotaExempt:false}:null;return {id:a.id,name:a.name,imageQuotaExempt:await bootstrapImageGrant(a,e)};}
 export const isOwner=e=>e.account?.id==='legacy-owner';
 async function throttle(e,key,max,seconds){const bucket=Math.floor(now()/seconds);const r=await db(e,'INSERT INTO lia3_auth_limits(key,hits,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits',key+':'+bucket,(bucket+1)*seconds).first();return r.hits<=max;}
 export const accountQuota=(e,kind,max)=>throttle(e,kind+':'+e.account.id,max,86400);
-async function issue(e,id){const token=hex(crypto.getRandomValues(new Uint8Array(32)));await db(e,'INSERT INTO lia3_sessions(hash,user_id,expires) VALUES(?,?,?)',await sha(token),id,now()+604800).run();return json({ok:true},200,{'set-cookie':'lia3_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'});}
+async function issue(e,id){const token=hex(crypto.getRandomValues(new Uint8Array(32))),ttl=isGuestId(id)?86400:604800;await db(e,'INSERT INTO lia3_sessions(hash,user_id,expires) VALUES(?,?,?)',await sha(token),id,now()+ttl).run();return json({ok:true,guest:isGuestId(id)},200,{'set-cookie':'lia3_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+ttl});}
 export async function access(r,e,p,m){
- if(!['/api/access/status','/api/access/login','/api/access/register','/api/access/logout'].includes(p))return null;
+ if(!['/api/access/status','/api/access/login','/api/access/register','/api/access/logout','/api/access/guest'].includes(p))return null;
  await ensureSchema(e);
- if(p.endsWith('/status')&&m==='GET'){const a=await accountSession(r,e);return json({authenticated:!!a,name:a?.name||null,remaining:a?null:0,trial_limit:0,requires_account:!a,registration_open:true});}
+ if(p.endsWith('/status')&&m==='GET'){const a=await accountSession(r,e);return json({authenticated:!!a,guest:!!a?.guest,guest_available:guestEnabled(e),name:a?.name||null,remaining:a?null:0,trial_limit:0,requires_account:!a&&!guestEnabled(e),registration_open:true});}
  if(m!=='POST')return fail(405,'Método não permitido.');
+ if(p.endsWith('/guest')){
+  if(!guestEnabled(e))return fail(403,'Modo visitante desativado.','signup_required');
+  const existing=await accountSession(r,e);if(existing)return json({ok:true,guest:!!existing.guest});
+  const ip=await sha(r.headers.get('cf-connecting-ip')||'unknown');
+  if(!await throttle(e,'guest-ip:'+ip,10,86400)||!await throttle(e,'guest-global',100,86400))return fail(429,'Limite temporário de novas sessões de teste atingido.');
+  const id='guest-'+crypto.randomUUID();
+  await db(e,'INSERT INTO lia3_users(id,email,name,salt,password_hash,created_at) VALUES(?,?,?,?,?,?)',id,id+'@guest.invalid','Visitante','','',now()).run();
+  return issue(e,id);
+ }
  if(p.endsWith('/logout')){await db(e,'DELETE FROM lia3_sessions WHERE hash=?',await sha(cookie(r))).run();return json({ok:true},200,{'set-cookie':'lia3_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'});}
  if(Number(r.headers.get('content-length')||0)>4000)return fail(413,'Pedido grande demais.');
  const raw=await r.text();if(raw.length>4000)return fail(413,'Pedido grande demais.');
@@ -27,6 +38,7 @@ export async function access(r,e,p,m){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||typeof password!=='string'||password.length>128)return fail(422,'E-mail ou senha inválidos.');
  const ip=await sha(r.headers.get('cf-connecting-ip')||'unknown'),emailKey=await sha(email);
  if(!await throttle(e,'auth-ip:'+ip,30,900)||!await throttle(e,'auth-email:'+emailKey,12,900))return fail(429,'Muitas tentativas. Tente novamente em alguns minutos.');
+ if(email.endsWith('@guest.invalid'))return fail(422,'Endereço reservado.');
  const ownerEmail=String(e.OWNER_EMAIL||'').trim().toLowerCase();
  if(p.endsWith('/register')){
   if(password.length<12||name.length<2||name.length>100)return fail(422,'Informe seu nome e uma senha com pelo menos 12 caracteres.');
@@ -48,6 +60,6 @@ export async function access(r,e,p,m){
  }
  const user=await db(e,'SELECT id,salt,password_hash FROM lia3_users WHERE email=?',email).first();
  const derived=await derive(password,user?.salt||'00000000000000000000000000000000');
- if(!user||user.id==='legacy-owner'||!await same(derived,user.password_hash))return fail(401,'E-mail ou senha inválidos.');
+ if(!user||user.id==='legacy-owner'||isGuestId(user.id)||!await same(derived,user.password_hash))return fail(401,'E-mail ou senha inválidos.');
  return issue(e,user.id);
 }
