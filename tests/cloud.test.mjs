@@ -992,3 +992,36 @@ test('public LIA redirects insecure navigation to HTTPS before accessing data an
  assert.equal(page.status,200);assert.match(page.headers.get('set-cookie'),/HttpOnly; Secure/);
  assert.equal(page.headers.get('strict-transport-security'),'max-age=31536000');
 });
+
+test('daily visitor limits persist across sessions and preserve account tiers',async()=>{
+ const {e}=fixture();e.LIA_GUEST_ENABLED='true';e.LIA_PLAN_LIMITS='true';e.LIA_PUBLIC_TOOLS='true';e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';
+ const ip={'cf-connecting-ip':'192.0.2.11'};
+ const make=async(headers)=>{const r=await req(e,'/api/access/guest','POST',undefined,'',headers);assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const a=await make(ip),b=await make(ip);
+ const status=async(c,headers=ip)=>(await(await req(e,'/api/access/status','GET',undefined,c,headers)).json()).plan;
+ assert.equal((await status(a)).remaining.messages,10);
+ for(let i=0;i<10;i++){const r=await req(e,'/api/chat','POST',{message:'Quanto é 2 + 2?'},a,ip);assert.equal(r.status,200);await r.text();}
+ const blocked=await req(e,'/api/chat','POST',{message:'Quanto é 2 + 2?'},b,ip);assert.equal(blocked.status,429);assert.equal((await blocked.json()).code,'GUEST_PLAN_LIMIT');
+ assert.equal((await status(b)).remaining.messages,0);
+ for(const seconds of [120,120,60])assert.equal((await req(e,'/api/voice/budget','POST',{seconds},a,ip)).status,200);
+ const voice=await req(e,'/api/voice/budget','POST',{seconds:1},b,ip);assert.equal(voice.status,429);assert.equal((await voice.json()).resource,'voice');
+ const memory=await req(e,'/api/neural/memory','POST',{fact:'Teste'},a,ip);assert.equal(memory.status,403);assert.equal((await memory.json()).code,'GUEST_MEMORY');
+ const c=await make({'cf-connecting-ip':'192.0.2.12'});assert.equal((await status(c,{'cf-connecting-ip':'192.0.2.12'})).remaining.messages,10);
+ const owner=await login(e);const ownerPlan=await status(owner);assert.equal(ownerPlan.tier,'premium');assert.equal(ownerPlan.limits,null);
+ for(let i=0;i<4;i++)assert.equal((await req(e,'/api/voice/budget','POST',{seconds:120},owner,ip)).status,200);
+ const reg=await req(e,'/api/access/register','POST',{name:'Teste Plano',email:'plan@example.com',password:'SenhaTesteForte123!'},'',ip);assert.equal(reg.status,200);
+ const registered=reg.headers.get('set-cookie').split(';')[0];assert.deepEqual((await status(registered)).limits,{messages:30,voice:1200,images:3,videos:3,documents:5,research:10});
+});
+test('separate feature allowances are atomic and reject excess without consuming other features',async()=>{
+ const {e}=fixture();e.LIA_GUEST_ENABLED='true';e.LIA_PLAN_LIMITS='true';e.LIA_PUBLIC_TOOLS='true';
+ const {reservePlan,planStatus,accountSession}=await import('../src/accounts.mjs');
+ const ip={'cf-connecting-ip':'192.0.2.21'};
+ const g=await req(e,'/api/access/guest','POST',undefined,'',ip);assert.equal(g.status,200);const cookie=g.headers.get('set-cookie').split(';')[0];
+ const request=new Request(base+'/api/access/status',{headers:{...ip,cookie}});
+ e.account=await accountSession(request,e);
+ for(const [kind,n] of Object.entries({images:1,videos:1,documents:1,research:3})){
+  for(let i=0;i<n;i++)assert.equal(await reservePlan(request,e,kind),null);
+  const blocked=await reservePlan(request,e,kind);assert.equal(blocked.status,429);assert.equal((await blocked.json()).resource,kind);
+ }
+ const plan=await planStatus(request,e,e.account);assert.equal(plan.remaining.messages,10);assert.equal(plan.remaining.voice,300);assert.equal(plan.remaining.images,0);
+});
