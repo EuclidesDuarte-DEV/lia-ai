@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const file=new URL('../public/assistente.html',import.meta.url);
 let h=readFileSync(file,'utf8');
 function replace(a,b){if(!h.includes(a))throw Error('Interface hook missing: '+a);h=h.replace(a,b);}
-replace('app.js?v=neural22','app.js?v=interface28-video43-voice45-plan1-ref1');
+replace('app.js?v=neural22','app.js?v=interface28-video43-voice45-plan1-ref1-consent2');
 // Keep the technical release in the health endpoint, not over the avatar.
 if(!h.includes('V2.0 Neural 22'))throw Error('Avatar version hook missing');
 h=h.replace(/<(span|div|small|p|b|strong)\b[^>]*>\s*V2\.0 Neural 22\s*<\/\1>/, '');
@@ -72,4 +72,44 @@ const replayHook="void speakLocal(lastVoiceAnswer,controller.signal,()=>label('V
 if(!js.includes(replayHook))throw Error('Replay budget hook missing');
 js=js.replace(replayHook,"void unlockAudio();void reserveVoicePlayback(lastVoiceAnswer).then(()=>speakLocal(lastVoiceAnswer,controller.signal,()=>label('Voz local iniciada…','speaking'))).catch(failed).finally(finish);");
 js+="\nasync function reserveVoicePlayback(text){const seconds=Math.max(1,Math.ceil(String(text).trim().split(/\\s+/).length/2.2));for(let left=seconds;left>0;left-=120){const res=await fetch('/api/voice/budget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:Math.min(left,120)})});if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.detail||'Não foi possível reservar a cota de voz.');}}}\n";
+// Inline informed photo sharing: normal send is the single explicit action, no extra dialog.
+function consentEdit(a,b){if(!js.includes(a))throw Error('Inline consent hook missing: '+a);js=js.replace(a,b);}
+consentEdit("async function sendMessage(input) {","async function sendMessage(input,inlineVideoGrant=null) {");
+consentEdit("const referencePermission=$('liaVideoPhotoConsent')?.checked===true;","const referencePermission=$('liaVideoPhotoConsent')?.checked===true||Boolean(inlineVideoGrant&&inlineVideoGrant.id===imageIdAtSend&&inlineVideoGrant.prompt===typed&&referenceVideoRequest(typed,!!imageIdAtSend));");
+consentEdit("void sendMessage(dom.input.value); });","void sendMessage(dom.input.value,readInlineVideoGrant()); });");
+consentEdit("function refreshChips() {","function refreshChips() {\\n  syncInlineVideoNotice();".replace('\\n','\n'));
+consentEdit("lastVisualId=d.reference_id;if(!state.history.length)","lastVisualId=d.reference_id;syncInlineVideoNotice();if(!state.history.length)");
+consentEdit("dom.input.value = ''; state.busy = true;","dom.input.value = ''; syncInlineVideoNotice(); state.busy = true;");
+js=js.replaceAll("dom.input.value='';","dom.input.value='';syncInlineVideoNotice();");
+js+=`
+function inlineVideoTarget(){
+ const prompt=String(dom.input.value||'').trim();
+ if(!prompt||pendingUploads>0||automaticVideoOptions(prompt).textOnly)return null;
+ const id=selectedImageId||(!selectedFileIds.length&&usesPreviousPhoto(prompt)?lastVisualId:null);
+ return id&&referenceVideoRequest(prompt,true)?{id,prompt}:null;
+}
+function syncInlineVideoNotice(){
+ const notice=document.getElementById('liaInlineVideoNotice');
+ if(!notice)return;
+ const target=inlineVideoTarget(),visible=!!target&&$('liaVideoPhotoConsent')?.checked!==true;
+ notice.hidden=!visible;notice.style.display=visible?'block':'none';
+ notice.dataset.reference=visible?target.id:'';
+ notice.dataset.prompt=visible?target.prompt:'';
+ const button=$('sendButton');if(button){button.title=visible?'Enviar foto ao provedor público e gerar vídeo':'Enviar mensagem';button.setAttribute('aria-label',button.title);}
+}
+function readInlineVideoGrant(){
+ const notice=document.getElementById('liaInlineVideoNotice'),target=inlineVideoTarget();
+ // Only grant if the matching disclosure was visible before this explicit form submission.
+ if(!notice||notice.hidden||!target||notice.dataset.reference!==target.id||notice.dataset.prompt!==target.prompt)return null;
+ return target;
+}
+const inlineVideoNotice=document.createElement('p');
+inlineVideoNotice.id='liaInlineVideoNotice';inlineVideoNotice.hidden=true;inlineVideoNotice.setAttribute('role','status');
+inlineVideoNotice.style.cssText='display:none;margin:4px 12px 6px;font-size:12px;line-height:1.45;color:inherit;opacity:.86';
+inlineVideoNotice.textContent='Ao enviar este pedido, você autoriza enviar a foto ao Space público do Hugging Face para gerar o vídeo. Ela pode ficar temporariamente acessível fora da LIA. Use apenas fotos autorizadas e não sensíveis.';
+dom.composer.before(inlineVideoNotice);
+dom.input.addEventListener('input',syncInlineVideoNotice);
+$('liaVideoPhotoConsent')?.addEventListener('change',syncInlineVideoNotice);
+syncInlineVideoNotice();
+`;
 writeFileSync(app,js);

@@ -144,3 +144,15 @@ test('voice45 browser uses new voice assets and warms before the first message',
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8'),js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  assert.match(html,/app\.js\?v=interface28-video43-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
 });
+
+test('photo video consent is disclosed inline before send, scoped to the exact photo and prompt',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8');
+ assert.match(html,/ref1-consent2/);
+ assert.match(js,/Ao enviar este pedido, você autoriza enviar a foto ao Space público do Hugging Face/);
+ assert.match(js,/sendMessage\(dom.input.value,readInlineVideoGrant\(\)\)/);
+ assert.match(js,/inlineVideoGrant.id===imageIdAtSend&&inlineVideoGrant.prompt===typed/);
+ assert.match(js,/notice.hidden\|\|!target\|\|notice.dataset.reference!==target.id\|\|notice.dataset.prompt!==target.prompt/);
+ assert.match(js,/automaticVideoOptions\(prompt\).textOnly/);
+ assert.match(js,/referenceId&&!referencePermission/);
+ assert.doesNotMatch(html,/id="liaVideoPhotoConsent"[^>]*checked/);
+});
