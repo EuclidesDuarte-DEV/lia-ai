@@ -13,7 +13,7 @@ const mediaSettings=h.match(/<details class="lia-video-permissions">[\s\S]*?<\/d
 const referenceSettings=h.match(/<label[^>]*>\s*<input id="liaReferenceSearch"[^>]*>[\s\S]*?<\/label>/);
 if(!mediaSettings||!referenceSettings)throw Error('Creation privacy controls missing');
 const footnote=h.match(/<p\b[^>]*class="[^"]*\bfootnote\b[^"]*"[^>]*>[\s\S]*?<\/p>/);
-const combined=mediaSettings[0].replace('<summary>Vídeos: motor próprio e Hugging Face</summary>','<summary>Criação e privacidade</summary>').replace('</details>',referenceSettings[0].replace(/Pesquisar referências públicas antes de gerar imagens[^<]*/,'Pesquisar referências públicas para imagens. A descrição será enviada ao Openverse e Wikimedia Commons; não inclua dados privados.')+(footnote?footnote[0]:'')+'</details>');
+const combined=mediaSettings[0].replace('<summary>Vídeos: motor próprio e Hugging Face</summary>','<summary>Criação e privacidade</summary>').replace('</details>',referenceSettings[0].replace(/Pesquisar referências públicas antes de gerar imagens[^<]*/,'Pesquisar referências públicas para imagens. A LIA consulta a Wikipédia, Openverse e Wikimedia Commons; quando configurado, também o Tavily. Pedir pesquisa no chat ativa essa opção para o pedido atual. Não inclua dados privados.')+(footnote?footnote[0]:'')+'</details>');
 h=h.replace(referenceSettings[0],'');
 if(footnote)h=h.replace(footnote[0],'');
 h=h.replace(mediaSettings[0],combined);
