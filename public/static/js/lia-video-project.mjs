@@ -66,7 +66,7 @@ export function needsOpeningFrame(prompt){
  // triggers the separate image editor.
  const clauses=s.split(/[.!?;,\n]+|\b(?:mas|porem|contudo|entretanto)\b/);
  const edit=/\b(?:troque|mude|altere|substitua|edite|recomponha|refaca|remova|adicione|recorte|amplie)\b[^.!?;,\n]{0,40}\b(?:fundo|cenario|roupa|uniforme|enquadramento|foto|imagem|quadro inicial)\b/;
- const explicitScene=/\b(?:coloque|insira)\b[^.!?;,\n]{0,50}\b(?:novo cenario|outro lugar|outra roupa|outro uniforme)\b/;
+ const explicitScene=/\b(?:coloque|insira)\b[^.!?;,\n]{0,50}\b(?:novo cenario|outro cenario|outro lugar|outra roupa|outro uniforme)\b/;
  for(const clause of clauses){
   const match=edit.exec(clause)||explicitScene.exec(clause);
   if(!match)continue;
