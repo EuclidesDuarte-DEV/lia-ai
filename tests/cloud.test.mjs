@@ -102,10 +102,10 @@ test('opt-in recall uses older relevant conversation only for the same user and 
  for(let i=0;i<9;i++)sql.prepare('INSERT INTO lia3_turns(user_id,user,assistant,created_at) VALUES(?,?,?,?)').run(id,'Teste '+i,'Resposta '+i,n);
  let p=await(await req(e,'/api/neural/preferences','GET',undefined,a)).json();assert.equal(p.recall,false);
  assert.equal((await req(e,'/api/neural/preferences','POST',{recall:true,openai:false},a)).status,200);
- const r=await req(e,'/api/chat','POST',{message:'Como está o projeto Aurora?'},a);await r.text();assert.ok(calls.at(-1).args.messages[0].content.includes('biblioteca especial'));
+ const r=await req(e,'/api/chat','POST',{message:'Como está o projeto Aurora?'},a);await r.text();assert.equal(JSON.stringify(calls.at(-1).args.messages).split('biblioteca especial').length-1,1);
  const made=await req(e,'/api/access/register','POST',{email:'b@example.test',name:'Pessoa B',password:crypto.randomUUID()});assert.equal(made.status,200);const b=made.headers.get('set-cookie').split(';')[0];
  await req(e,'/api/neural/preferences','POST',{recall:true,openai:false},b);
- await(await req(e,'/api/chat','POST',{message:'Projeto Aurora'},b)).text();assert.ok(!calls.at(-1).args.messages[0].content.includes('biblioteca especial'));
+ await(await req(e,'/api/chat','POST',{message:'Projeto Aurora'},b)).text();assert.ok(!JSON.stringify(calls.at(-1).args.messages).includes('biblioteca especial'));
  await req(e,'/api/history','DELETE',undefined,a);p=await(await req(e,'/api/neural/preferences','GET',undefined,a)).json();assert.equal(p.turns,0);
 });
 test('graph includes only reviewed public endpoints and OpenAI requires explicit activation',async()=>{

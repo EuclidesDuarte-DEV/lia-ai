@@ -41,12 +41,30 @@ async function main(){
  let health;
  for(let i=0;i<30;i++){
   health=await data(await call('/api/health?probe='+i),'HEALTH');
-  if(health.video_revision==='46-i2v-engine')break;
+  if(health.conversation_revision==='threads-r2')break;
   await new Promise(resolve=>setTimeout(resolve,5000));
  }
- assert.equal(health.video_revision,'46-i2v-engine','New production revision not active');assert.equal(health.plan_revision,'daily-plan-r1');assert.equal(health.paid_video_enabled,false);
+ assert.equal(health.conversation_revision,'threads-r2','New production revision not active');assert.equal(health.plan_revision,'daily-plan-r1');assert.equal(health.paid_video_enabled,false);
  const session=await call('/api/access/guest',{method:'POST'});await data(session,'GUEST');cookie=session.headers.get('set-cookie')?.split(';')[0]||'';assert.match(cookie,/^lia3_session=[a-f0-9]{64}$/);
+ const threads=[];
  try{
+  const newThread=async()=>{const {id}=await data(await call('/api/conversations',{method:'POST'}),'THREAD');threads.push(id);return id;};
+  const chat=async(id,message)=>{
+   const r=await call('/api/chat',{body:{message},headers:{'x-lia-conversation':id},timeout:100000});
+   if(!r.ok)throw Error('CHAT_HTTP_'+r.status);
+   const events=(await r.text()).trim().split('\n').map(JSON.parse),done=events.at(-1);
+   if(done.type!=='done')throw Error('CHAT_'+String(done.code||done.type));
+   return done.response;
+  };
+  const a=await newThread(),b=await newThread();
+  await chat(a,'Neste exercício fictício o código do projeto Aurora é LARANJA. Responda apenas OK.');
+  await chat(a,'Correção: o código do projeto Aurora é AZUL. Responda apenas OK.');
+  await chat(b,'Neste exercício fictício o código do projeto Aurora é VERDE. Responda apenas OK.');
+  const aa=await chat(a,'Qual é o código atualizado? Responda só a palavra.');
+  const bb=await chat(b,'Qual é o código atualizado? Responda só a palavra.');
+  assert.match(aa,/\bazul\b/i);assert.doesNotMatch(aa,/\b(?:laranja|verde)\b/i);
+  assert.match(bb,/\bverde\b/i);assert.doesNotMatch(bb,/\b(?:laranja|azul)\b/i);
+  console.log('LIVE_CHAT_CORRECTION_AND_THREAD_ISOLATION_OK');
   const source=await fetch('https://raw.githubusercontent.com/scikit-image/scikit-image/v0.22.0/skimage/data/astronaut.png',{signal:AbortSignal.timeout(30000)});
   assert.ok(source.ok,'PUBLIC_FIXTURE_UNAVAILABLE');
   const input=Buffer.from(await source.arrayBuffer());
@@ -63,6 +81,6 @@ async function main(){
   const video=new Uint8Array(await r.arrayBuffer());assert.equal(String.fromCharCode(...video.slice(4,8)),'ftyp');assert.ok(video.length>1000);
   console.log('LIVE_MODERN_I2V_MP4_OK',d.provider,'bytes',video.length,'duration',d.duration_seconds);
   console.log('MOTION_QUALITY_NOT_VERIFIED');
- }finally{await call('/api/history',{method:'DELETE'}).catch(()=>{});await call('/api/access/logout',{method:'POST'}).catch(()=>{});cookie='';}
+ }finally{for(const id of threads)await call('/api/history',{method:'DELETE',headers:{'x-lia-conversation':id}}).catch(()=>{});await call('/api/history',{method:'DELETE'}).catch(()=>{});await call('/api/access/logout',{method:'POST'}).catch(()=>{});cookie='';}
 }
 main().catch(e=>{console.error('LIVE_PROBE_FAILED',e.message.slice(0,200));process.exitCode=1;});
