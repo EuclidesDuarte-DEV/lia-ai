@@ -175,7 +175,7 @@ export async function publicTools(r,e,p,m){
   return json({id:frameKey,source_id:sourceId,composition:composition.decision,synthetic:true,provider:'Workers AI FLUX.2 klein '+variant.toUpperCase(),...(frame.attempts.length?{attempts:frame.attempts}:{})});
  }
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; cotas por plano e capacidade compartilhada.'):'Gerador ainda indisponível.'});
- if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e)||hasOwnVideo(e),animation:true,generative:hasOwnVideo(e)||ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',owned_video:hasOwnVideo(e),free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality','hd'],max_project_seconds:MAX_PROJECT_SECONDS,image_to_video:true,reference_notice:'A foto será enviada a um Space público do Hugging Face e pode ficar temporariamente acessível fora da LIA. Use apenas imagens autorizadas e não sensíveis.',unlimited_internal:unlimitedImages(e),provider_quota_applies:true,can_connect_free_account:canConnectVideoToken(e),short_text_provider:e.LIA_SPORTS_VIDEO_DISABLED==='true'?null:MODERN_VIDEO_MODEL,hint:hasOwnVideo(e)?'Pedidos de texto usam a GPU própria da LIA.':'Vídeo em GPU pública compartilhada. O provedor aplica sua própria cota.'});
+ if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e)||hasOwnVideo(e),animation:true,generative:hasOwnVideo(e)||ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',owned_video:hasOwnVideo(e),free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality','hd'],max_project_seconds:MAX_PROJECT_SECONDS,image_to_video:true,reference_notice:'A foto será enviada a um Space público do Hugging Face e pode ficar temporariamente acessível fora da LIA. Use apenas imagens autorizadas e não sensíveis.',unlimited_internal:unlimitedImages(e),provider_quota_applies:true,can_connect_free_account:canConnectVideoToken(e),short_text_provider:e.LIA_SPORTS_VIDEO_DISABLED==='true'?null:MODERN_VIDEO_MODEL,short_reference_provider:e.LIA_SPORTS_VIDEO_DISABLED==='true'?null:MODERN_VIDEO_MODEL,hint:hasOwnVideo(e)?'Pedidos de texto usam a GPU própria da LIA.':'Vídeo em GPU pública compartilhada. O provedor aplica sua própria cota.'});
  if(p==='/api/workspace/video/free'&&m==='POST'){
   const personalToken=suppliedVideoToken(r);
   if(personalToken!==null){const blocked=blockedVideoToken(e,personalToken);if(blocked)return blocked;}
@@ -193,7 +193,7 @@ export async function publicTools(r,e,p,m){
   }
   const sportsText=mediaIntent(prompt,'video').soccer;
   const shortLimit=sportsText?SPORTS_VIDEO_SECONDS:SHORT_TEXT_VIDEO_SECONDS;
-  const duration=d.duration_seconds===undefined?(reference?DEFAULT_VIDEO_SECONDS:shortLimit):d.duration_seconds;
+  const duration=d.duration_seconds===undefined?(reference?SPORTS_VIDEO_SECONDS:shortLimit):d.duration_seconds;
   const quality=['fast','quality','hd'].includes(d.quality)?d.quality:'quality',aspect=['landscape','portrait','square'].includes(d.aspect)?d.aspect:'landscape';
   if(!validVideoDuration(duration))return err(422,'A duração deve estar entre 0,3 e 8,5 segundos, em décimos de segundo.');
   if(hasOwnVideo(e)&&!reference&&!personalToken){
@@ -217,8 +217,9 @@ export async function publicTools(r,e,p,m){
     referenceReason=composition.decision==='keep'?'compatible':['limited','reject'].includes(composition.decision)?'limited':'unverified';
    }else referenceReason='unverified';
   }
-  const allowAlternate=!reference&&e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&quality!=='hd'&&duration>=1&&duration<=shortLimit;
-  const modern=allowAlternate;
+  const modernEligible=e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&quality!=='hd'&&duration>=1&&duration<=(reference?SPORTS_VIDEO_SECONDS:shortLimit);
+  const modern=modernEligible&&(!reference||quality!=='fast');
+  const allowAlternate=modernEligible&&(!reference||modern);
   // Premium is independent of HF authentication; external quota and authentication still apply.
   // Hugging Face still enforces its own quota; do not switch tokens or retry quota failures.
   // Each ordinary account has its own three attempts; the external GPU still enforces its shared quota.

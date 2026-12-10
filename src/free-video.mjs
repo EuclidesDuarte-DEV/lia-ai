@@ -1,4 +1,4 @@
-import {visualPrompt,videoProfile,videoNegativePrompt,sportsVideoPrompt,mediaIntent} from './media-quality.mjs';
+import {visualPrompt,videoProfile,videoNegativePrompt,sportsVideoPrompt,mediaIntent,referenceMotionPrompt} from './media-quality.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,SPORTS_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
 // Official Gradio endpoint. Optional operator-authorized HF token; no paid fallback or quota bypass.
 const HOST='https://lightricks-ltx-video-distilled.hf.space';
@@ -167,7 +167,7 @@ function modernDuration(seconds){
 }
 
 export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{},duration=DEFAULT_VIDEO_SECONDS,quality='fast',aspect='landscape',planned='',reference=null,modern=false,detailedQueue=false,compact=false}={}){
- if(!validVideoDuration(duration)||modern&&(reference||duration<1||duration>SPORTS_VIDEO_SECONDS))throw Error('FREE_VIDEO_DURATION');
+ if(!validVideoDuration(duration)||modern&&(duration<1||duration>SPORTS_VIDEO_SECONDS))throw Error('FREE_VIDEO_DURATION');
  const host=modern?MODERN_HOST:HOST;
  let stage='submit';
  const mark=value=>{stage=value;onStage(value);};
@@ -190,10 +190,10 @@ export async function freeVideo(prompt,fetcher=fetch,signal,{token,onStage=()=>{
  const apiName=modern?'run':file?'image_to_video':'text_to_video';
  const endpoint=host+'/gradio_api/call/'+apiName;
  const actionDescription=modern?'':visualPrompt(prompt,'video',planned);
- const conditioned=file?('Use the supplied image as the opening visual reference. Keep the same depicted subject, preserving identity and appearance where visible. Continue the actual requested physical action, with independent body and object motion; fit the whole requested action inside the frame without zooming in or cutting off the head, and widen framing when needed. '+actionDescription).slice(0,2048):actionDescription.slice(0,2048);
+ const conditioned=file?referenceMotionPrompt(prompt,planned):actionDescription.slice(0,2048);
  mark('submit');
  const data=modern
-  ? [mediaIntent(prompt,'video').soccer?sportsVideoPrompt(prompt,planned):visualPrompt(prompt,'video',planned),null,profile.height,profile.width,modernDuration(duration),42,'conv',false,true,false]
+  ? [file?conditioned:mediaIntent(prompt,'video').soccer?sportsVideoPrompt(prompt,planned):visualPrompt(prompt,'video',planned),file,profile.height,profile.width,modernDuration(duration),42,'conv',false,true,false]
   : [conditioned,videoNegativePrompt(prompt)+(file?', unintended identity changes, face distortion, inconsistent appearance':''),file,null,profile.height,profile.width,file?'image-to-video':'text-to-video',spaceDuration(duration),9,42,true,3,profile.texture];
  const auth=hfAuthorization(token);
  const fn=detailedQueue?await queueFunction(fetcher,host,apiName,data.length,auth,requestSignal):null;
@@ -227,7 +227,7 @@ export async function generateFreeVideo(prompt,fetcher,signal,{allowAlternate=fa
    return {url,provider:attempt.modern?MODERN_VIDEO_MODEL:FREE_VIDEO_MODEL,profile,retried};
   }catch(error){
    if(retried||requestSignal.aborted)throw error;
-   const unavailableBeforeQueue=error?.videoStage==='submit'&&['FREE_VIDEO_OFFLINE','FREE_VIDEO_ENDPOINT'].includes(error.message);
+   const unavailableBeforeQueue=['submit','upload'].includes(error?.videoStage)&&['FREE_VIDEO_OFFLINE','FREE_VIDEO_ENDPOINT'].includes(error.message);
    const lowerLoad=['FREE_VIDEO_REJECTED','FREE_VIDEO_RESOURCE','FREE_VIDEO_INPUT'].includes(error?.message)&&attempt.quality!=='fast';
    // The alternate Space is used only after a confirmed pre-queue outage.
    // An opaque end-of-job failure can only retry the same request on the same Space.

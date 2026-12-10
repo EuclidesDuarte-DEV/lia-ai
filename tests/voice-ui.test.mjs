@@ -142,7 +142,7 @@ test('voice45 uses an installed Portuguese voice immediately during cold neural 
 });
 test('voice45 browser uses new voice assets and warms before the first message',()=>{
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8'),js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(html,/app\.js\?v=interface28-video45-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
+ assert.match(html,/app\.js\?v=interface28-video46-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
 });
 
 test('photo video consent is disclosed inline before send, scoped to the exact photo and prompt',()=>{

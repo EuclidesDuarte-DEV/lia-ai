@@ -650,7 +650,7 @@ test('the reported short soccer prompt uses the official LTX-2.5 Space and store
  const {automaticVideoOptions,scenePrompt}=await import('../public/static/js/lia-video-project.mjs');
  const prompt='faça um video do neymar driblando';
  assert.equal(automaticVideoOptions(prompt).seconds,5);
- assert.equal(automaticVideoOptions(prompt,{hasReference:true}).seconds,6);
+ assert.equal(automaticVideoOptions(prompt,{hasReference:true}).seconds,5);
  assert.equal(automaticVideoOptions(prompt+' por 6 segundos').seconds,6);
  assert.equal(scenePrompt(prompt,0,1,'sports'),prompt);
  const host='https://lightricks-ltx-2-5.hf.space';
@@ -1133,4 +1133,27 @@ test('motion acceptance rejects static and camera-only clips without claiming ac
  assert.equal(videoMotionAssessment('camera',true).accepted,true);
  assert.deepEqual(videoMotionAssessment('unknown'),{accepted:true,verified:false});
  assert.deepEqual(videoMotionAssessment('motion'),{accepted:true,verified:true});
+});
+
+test('modern image-to-video uses original uploaded bytes and motion-first prompt on official Space',async()=>{
+ const {freeVideo}=await import('../src/free-video.mjs');
+ const host='https://lightricks-ltx-2-5.hf.space',url=host+'/gradio_api/file=/tmp/gradio/demo/clip.mp4';
+ const bytes=Uint8Array.of(255,216,255,1,255,217),calls=[];
+ const fetcher=async(u,o)=>{calls.push(u);assert.equal(new URL(u).origin,host);
+  if(u.endsWith('/upload')){assert.deepEqual(new Uint8Array(await o.body.get('files').arrayBuffer()),bytes);return Response.json(['/tmp/gradio/demo/reference.jpg']);}
+  if(u.endsWith('/call/run')){const {data}=JSON.parse(o.body);assert.match(data[0],/feints, taps the ball/);assert.match(data[0],/Barcelona/);assert.equal(data[1].path,'/tmp/gradio/demo/reference.jpg');assert.equal(data[1].meta._type,'gradio.FileData');assert.deepEqual(data.slice(2),[512,832,5,42,'conv',false,true,false]);return Response.json({event_id:'modernI2V123'});}
+  return new Response('event: complete\ndata: '+JSON.stringify([{url}])+'\n\n');
+ };
+ assert.equal(await freeVideo('Faça um vídeo do Neymar com uniforme do Barcelona driblando',fetcher,undefined,{modern:true,reference:{bytes,mime:'image/jpeg'},duration:5,quality:'quality'}),url);
+ assert.equal(calls.length,3);
+});
+test('reference route prefers modern short high quality generation without removing photo or bypassing refusals',async()=>{
+ const {e}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const form=new FormData();form.set('file',new File([Uint8Array.of(255,216,255,1,255,217)],'ref.jpg',{type:'image/jpeg'}));
+ const {id}=await(await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie},body:form}),e)).json();
+ const original=globalThis.fetch,host='https://lightricks-ltx-2-5.hf.space';let count=0;
+ try{globalThis.fetch=async(u,o)=>{count++;assert.equal(new URL(u).origin,host);if(u.endsWith('/upload'))return Response.json(['/tmp/gradio/demo/ref.jpg']);assert.equal(JSON.parse(o.body).data[1].path,'/tmp/gradio/demo/ref.jpg');return new Response('content filter',{status:403});};
+ const r=await req(e,'/api/workspace/video/free','POST',{prompt:'Faça um vídeo dessa pessoa sorrindo',reference_id:id,confirm_reference:true,confirm_external:true,duration_seconds:5,quality:'quality'},cookie);
+ assert.equal(r.status,422);assert.equal((await r.json()).code,'FREE_VIDEO_CONTENT');assert.equal(count,2);
+ }finally{globalThis.fetch=original;}
 });

@@ -122,3 +122,11 @@ export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape'
  if(typeof image!=='string'||!image)throw Error('FRAME_INVALID');
  return image;
 }
+
+// The reference is the opening frame, not a requirement to keep every later frame static.
+// Lead with the physical action; keep the original request and visible appearance.
+export function referenceMotionPrompt(prompt,planned=''){
+ const i=mediaIntent(prompt,'video');
+ const action=i.soccer?'The player moves forward, feints, taps the ball past the opposing player and accelerates. The opponent reacts and turns to chase. The ball travels along the grass with each touch.':i.details.join(' ');
+ return [action,planned,'Start from the supplied photograph. The depicted subjects perform the requested action over time; preserve the visible appearance and clothing unless explicitly changed. Use natural limb articulation, changing poses and object interaction, not just a camera zoom. Match the requested framing; do not invent an identity from pixels. Request: '+i.original].filter(Boolean).join(' ').slice(0,2048);
+}
