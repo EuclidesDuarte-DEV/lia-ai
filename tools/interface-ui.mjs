@@ -81,6 +81,7 @@ consentEdit("function refreshChips() {","function refreshChips() {\\n  syncInlin
 consentEdit("lastVisualId=d.reference_id;if(!state.history.length)","lastVisualId=d.reference_id;syncInlineVideoNotice();if(!state.history.length)");
 consentEdit("dom.input.value = ''; state.busy = true;","dom.input.value = ''; syncInlineVideoNotice(); state.busy = true;");
 js=js.replaceAll("dom.input.value='';","dom.input.value='';syncInlineVideoNotice();");
+js=js.replace(/dom\.input\.value = '';(?! syncInlineVideoNotice\(\);)/g,"dom.input.value = ''; syncInlineVideoNotice();");
 js+=`
 function inlineVideoTarget(){
  const prompt=String(dom.input.value||'').trim();
@@ -110,6 +111,9 @@ inlineVideoNotice.textContent='Ao enviar este pedido, você autoriza enviar a fo
 dom.composer.before(inlineVideoNotice);
 dom.input.addEventListener('input',syncInlineVideoNotice);
 $('liaVideoPhotoConsent')?.addEventListener('change',syncInlineVideoNotice);
+// Upload completion re-enables Send after attachment chips are refreshed.
+const inlineSendButton=$('sendButton');
+if(inlineSendButton&&typeof MutationObserver==='function')new MutationObserver(syncInlineVideoNotice).observe(inlineSendButton,{attributes:true,attributeFilter:['disabled']});
 syncInlineVideoNotice();
 `;
 writeFileSync(app,js);
