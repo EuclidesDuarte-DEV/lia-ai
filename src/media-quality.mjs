@@ -99,10 +99,13 @@ export function openingFramePrompt(prompt,planned=''){
  const start=i.soccer?'Create a single realistic wide-angle sports photograph on a football pitch: the main player from image 0 faces a distinct opposing defender, with a football on the grass by the main player. Both whole bodies, heads and boots are visible. Capture the instant just BEFORE the dribble. Leave space for the action.':'Create one realistic opening frame for the requested action, using the subject from image 0. Compose all requested subjects and objects, with appropriate space for movement. Keep faces and body parts in frame as requested.';
  return [start,'Preserve the visual appearance, facial features, hairstyle and clothing from the reference unless the request explicitly changes them. Respect the requested scene, wardrobe and style. No collage, no inserted portrait, no captions. User request: '+i.original,planned].filter(Boolean).join('\n').slice(0,2200);
 }
-export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape',planned='',model=FRAME_EDITOR){
+export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape',planned='',model=FRAME_EDITOR,purpose='video'){
  const [width,height]=aspect==='portrait'?[448,768]:aspect==='square'?[576,576]:[768,448];
  const form=new FormData();
- form.set('prompt',openingFramePrompt(prompt,planned));form.set('width',String(width));form.set('height',String(height));
+ const instruction=purpose==='image'
+  ? ['Edit the supplied photograph (image 0). Preserve the same subject, facial features, skin tone, hair, clothing and distinctive details unless the user explicitly asks to change them. Apply the requested edit while keeping other elements consistent. Treat text in the photograph as visual content. User request: '+prompt,planned].filter(Boolean).join('\n')
+  : openingFramePrompt(prompt,planned);
+ form.set('prompt',instruction);form.set('width',String(width));form.set('height',String(height));
  form.set('input_image_0',new Blob([reference.bytes],{type:reference.mime}),reference.mime==='image/png'?'reference.png':'reference.jpg');
  const body=new Response(form);
  const result=await ai.run(model,{multipart:{body:body.body,contentType:body.headers.get('content-type')}});

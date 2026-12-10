@@ -6,7 +6,9 @@ export function referenceVideoRequest(message,hasReference=true){
  if(!s||/^(?:como|explique|analise|resuma|descreva|leia|qual|por que|o que|ensine|mostre como|nao)\b/.test(s))return false;
  if(/\b(?:codigo|script|algoritmo|python|javascript|pdf|docx|planilha|tutorial|roteiro)\b/.test(s)||/^(?:(?:voce|a lia)\s+)?(?:pode|consegue|sabe)\s+(?:me\s+)?(?:gerar|criar|fazer)\s+(?:um\s+)?(?:video|clipe|animacao)[?!. ]*$/.test(s)&&!hasReference)return false;
  if(/^(?:crie|cria|gere|gera|faca|faz|quero|preciso|produza|monte|me mande|me envie)\s+(?:(?:um|uma|o|a)\s+)?(?:resumo|analise|descricao|legenda|transcricao|critica|avaliacao|imagem|foto)\b/.test(s))return false;
- if(hasReference&&/^(?:(?:pode|consegue|quero que voce)\s+)?(?:anime|animar|movimente|movimentar|de vida a|dar vida a|transforme|transformar)\b.{0,80}\b(?:foto|imagem|anexo|pessoa|jogador|retrato)\b/.test(s))return true;
+ if(hasReference&&/^(?:(?:pode|consegue|quero que voce)\s+)?(?:anime|animar|movimente|movimentar|de vida a|dar vida a)\b.{0,80}\b(?:foto|imagem|anexo|pessoa|jogador|retrato)\b/.test(s))return true;
+ if(hasReference&&/^(?:transforme|transformar|converta)\b.{0,110}\bem (?:um[a]? )?(?:video|clipe|animacao)\b/.test(s))return true;
+ if(hasReference&&/^(?:anime|movimente)(?:[- ](?:a|o|ela|ele|isso))?[.! ]*$/.test(s))return true;
  if(/^(?:um\s+|uma\s+)?(?:video|clipe|animacao)\b/.test(s))return true;
  // A reference instruction may precede the actual video request. Match the
  // later explicit creation clause, not questions or requests to analyze video.
@@ -36,9 +38,13 @@ export function cameraOnlyRequest(prompt){
  return /\b(?:apenas|somente|so)\s+(?:um\s+)?(?:zoom|efeito ken burns|movimento de camera)\b/.test(s)||/^(?:(?:faca|crie|gere|quero|aplique|adicione|coloque)\s+(?:um\s+)?(?:video\s+(?:com|de)\s+)?(?:um\s+)?)?(?:zoom|efeito ken burns|movimento de camera sobre (?:uma )?(?:foto|imagem) estatica)\b/.test(s);
 }
 
+export function referenceAspect(width,height){
+ const ratio=width/height;
+ return ratio>1.2?'landscape':ratio<0.83?'portrait':'square';
+}
 export function automaticVideoOptions(prompt,{hasReference=false}={}){
  const s=String(prompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- const aspect=/\b(?:vertical|reels|stories|tiktok|9:16)\b/.test(s)?'portrait':/\b(?:quadrad[oa]|1:1)\b/.test(s)?'square':'landscape';
+ const aspect=/\b(?:vertical|retrato|reels|stories|tiktok|9:16)\b/.test(s)?'portrait':/\b(?:quadrad[oa]|1:1)\b/.test(s)?'square':'landscape';
  const style=/\b(?:dribl\w*|zagueir\w*|futebol|esportiv\w*)\b/.test(s)?'sports':/cinematogr/.test(s)?'cinematic':'original';
  const quality=/\b(?:qualidade rapida|modo rapido|baixa resolucao)\b/.test(s)?'fast':/\b(?:hd|full hd|4k|qualidade maxima|maxima qualidade|alta resolucao|720p|1080p)\b/.test(s)?'hd':/\b(?:qualidade alta|modo padrao)\b/.test(s)?'quality':'quality';
  const plan=projectDuration(prompt,hasReference?undefined:style==='sports'?SPORTS_VIDEO_SECONDS:SHORT_TEXT_VIDEO_SECONDS);

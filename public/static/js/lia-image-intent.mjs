@@ -13,3 +13,17 @@ export function expandImageFollowup(message,previous){
  if(!previous||!t||t.length>100||!(/^(?:(?:agora|coloque|deixe|faca|faz|quero|com|mais|menos)\s+)*(?:correndo|sorrindo|andando|sentado|sentada|em pe|pulando|dancando|de lado|de frente|de costas|realista|cartoon|preto e branco|em 3d|estilo anime|fundo [a-z ]+)(?:[.!]?)$/.test(t)))return null;
  return ('Crie uma imagem com base nesta descrição: '+previous.replace(/^(?:Crie uma imagem com base nesta descrição: )/i,'')+'. Alteração solicitada: '+String(message).trim()).slice(0,1800);
 }
+
+// Explicit photo edits also work when the user doesn't say "gere uma imagem".
+export function referenceEditRequest(message){
+ const t=normalize(message).replace(/^(?:(?:por favor|agora|depois|pode|consegue|quero que voce)[, ]+)+/,'');
+ if(/\b(?:video|clipe|animacao|pdf|documento|planilha|tutorial)\b/.test(t))return false;
+ return isImageRequest(t)||/^(?:edite|editar|retoque|retocar|recrie|colora|colorir|restaure|restaurar|transforme|transformar|estilize|recorte|recortar|melhore|melhorar|remova|remover|troque|trocar|mude|mudar|substitua|altere|coloque|adicione|deixe|aplique)\b/.test(t)||/^(?:use|utilize|usando|com base|a partir)\b.{0,180}\b(?:crie|criar|gere|gerar|faca|fazer)\b.{0,30}\b(?:foto|imagem|retrato|ilustracao)\b/.test(t);
+}
+export function usesPreviousPhoto(message){
+ const t=normalize(message);
+ if(/\b(?:sem (?:usar )?(?:a |essa |esta )?(?:foto|imagem|referencia)|(?:apenas|so) (?:pelo |por )?texto|ignor(?:e|ar) (?:a |essa |esta )?(?:foto|imagem))\b/.test(t))return false;
+ return /\b(?:(?:essa|esta|nessa|nesta|dessa|desta|naquela|daquela|mesma|minha|ultima) (?:foto|imagem|pessoa|roupa|personagem|aparencia)|(?:foto|imagem|fotografia) (?:anexada|enviada|anterior|original|acima|que (?:eu )?(?:enviei|mandei))|mesmo (?:rosto|objeto|personagem|animal)|(?:com|usando|anime|movimente|faca) (?:ela|ele)|del[ae]|nel[ae])\b/.test(t)||
+ /^(?:e |agora )?(?:a cor|o fundo|a roupa|qual (?:a |e a )?cor|anime(?:-a|-o)?|anime isso)[?!. ]*$/.test(t)||/^(?:e |agora )?(?:o que (?:ela|ele) (?:usa|veste)|mostre (?:ela|ele))\b/.test(t)||
+ (!isImageRequest(t)&&referenceEditRequest(t)&&/\b(?:fundo|cenario|roupa|rosto|cabelo|estilo|foto|retrato|imagem|iluminacao|cor|nitidez|resolucao|preto e branco)\b/.test(t));
+}

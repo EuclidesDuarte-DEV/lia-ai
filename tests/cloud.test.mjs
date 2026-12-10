@@ -161,7 +161,7 @@ test('natural Portuguese image requests do not go to the text motor',async()=>{
  const {isImageRequest,expandImageFollowup}=await import('../public/static/js/lia-image-intent.mjs');
  for(const q of ['uma imagem de um homem correndo','Uma foto de um gato','crie uma mulher sorrindo','Imagem de um parque','pode gerar uma imagem de uma flor']){assert.equal(isImageRequest(q),true,q);assert.equal(route(q).action,'image',q);}
  for(const q of ['Como gerar uma imagem?','O que é uma imagem de satélite?','Você consegue gerar imagem','Crie um PDF com imagem','Analise esta foto'])assert.equal(isImageRequest(q),false,q);
- assert.equal(route('Você consegue gerar imagem').action,'capabilities');assert.equal(route('Crie um PDF com imagem').action,'document');assert.equal(route('uma imagem de um homem correndo',true).action,'chat');
+ assert.equal(route('Você consegue gerar imagem').action,'capabilities');assert.equal(route('Crie um PDF com imagem').action,'document');assert.equal(route('uma imagem de um homem correndo',true).action,'image');
  const follow=expandImageFollowup('correndo','uma imagem de um homem');assert.ok(follow.includes('homem'));assert.ok(follow.includes('correndo'));assert.equal(route(follow).action,'image');
  assert.equal(expandImageFollowup('quanto é 4+4','uma imagem de um homem'),null);assert.equal(expandImageFollowup('correndo',''),null);
 });
@@ -1024,4 +1024,45 @@ test('separate feature allowances are atomic and reject excess without consuming
   const blocked=await reservePlan(request,e,kind);assert.equal(blocked.status,429);assert.equal((await blocked.json()).resource,kind);
  }
  const plan=await planStatus(request,e,e.account);assert.equal(plan.remaining.messages,10);assert.equal(plan.remaining.voice,300);assert.equal(plan.remaining.images,0);
+});
+
+test('reference turns distinguish photo editing, motion, analysis and independent requests',async()=>{
+ const {usesPreviousPhoto}=await import('../public/static/js/lia-image-intent.mjs');
+ for(const text of ['Troque o fundo para azul','Transforme a foto em aquarela','Faça um retrato da mesma pessoa','Use essa foto e gere uma imagem na praia'])assert.equal(route(text,true).action,'image',text);
+ for(const text of ['Anime essa imagem','Transforme a foto em um vídeo','Faça um vídeo com ela'])assert.equal(route(text,true).action,'video',text);
+ for(const text of ['Analise esta foto','Qual a cor da roupa?','Como trocar o fundo?'])assert.equal(route(text,true).action,'chat',text);
+ for(const text of ['Troque o fundo para azul','Qual a cor da roupa dela?','Faça um vídeo com ela','Anime essa foto'])assert.ok(usesPreviousPhoto(text),text);
+ for(const text of ['Qual a cor da bandeira do Brasil?','Crie uma foto de um castelo','Faça um vídeo dela sem usar a foto'])assert.equal(usesPreviousPhoto(text),false,text);
+});
+
+test('edited images send the authorized original as multipart, keep its account context and respect the quota',async()=>{
+ const {e}=fixture();e.LIA_PUBLIC_TOOLS='true';
+ const a=await login(e);
+ const registration=await req(e,'/api/access/register','POST',{name:'Outro usuário',email:'other-visual@example.test',password:crypto.randomUUID()});
+ const b=registration.headers.get('set-cookie').split(';')[0];
+ const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+ const form=new FormData();form.set('file',new File([bytes],'referencia.png',{type:'image/png'}));
+ const upload=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie:a},body:form}),e);
+ const {id}=await upload.json();assert.ok(id);
+ const request={prompt:'Mude o fundo para verde',reference_id:id};
+ const remember={message:request.prompt,has_image:true,reference_id:id};
+ assert.equal((await req(e,'/api/assistant/route','POST',remember,a)).status,200);
+ assert.equal((await req(e,'/api/assistant/route','POST',remember,b)).status,404);
+ assert.equal((await (await req(e,'/api/history','GET',undefined,a)).json()).reference_id,id);
+ assert.equal((await (await req(e,'/api/history','GET',undefined,b)).json()).reference_id,null);
+ let calls=0;
+ e.AI.run=async(model,args)=>{
+  calls++;assert.match(model,/flux-2-klein-4b$/);
+  const body=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();
+  assert.deepEqual(Buffer.from(await body.get('input_image_0').arrayBuffer()),bytes);
+  assert.match(body.get('prompt'),/Mude o fundo para verde/);
+  return {image:bytes.toString('base64')};
+ };
+ assert.equal((await req(e,'/api/workspace/image','POST',request,b)).status,404);
+ const result=await req(e,'/api/workspace/image','POST',request,a);assert.equal(result.status,200);
+ const data=await result.json();assert.equal(data.reference_used,true);assert.equal(data.reference_id,id);
+ assert.equal((await req(e,data.image_url,'GET',undefined,b)).status,404);
+ assert.equal((await req(e,'/api/workspace/image','POST',request,a)).status,429);
+ assert.equal(calls,1);
+ await req(e,'/api/history','DELETE',undefined,a);assert.equal((await (await req(e,'/api/history','GET',undefined,a)).json()).reference_id,null);
 });

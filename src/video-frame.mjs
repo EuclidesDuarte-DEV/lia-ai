@@ -62,14 +62,14 @@ function validateFrame(image){
  return {payload,format};
 }
 
-export async function renderOpeningFrame(ai,prompt,reference,aspect,planned,{signal,models=[FRAME_EDITOR,BACKUP_EDITOR]}={}){
+export async function renderOpeningFrame(ai,prompt,reference,aspect,planned,{signal,purpose='video',models=[FRAME_EDITOR,BACKUP_EDITOR]}={}){
  const attempts=[];
  for(const model of models){
   signal?.throwIfAborted();
   let timeout;
   try{
    const output=await Promise.race([
-    composeOpeningFrame(ai,prompt,reference,aspect,planned,model),
+    composeOpeningFrame(ai,prompt,reference,aspect,planned,model,purpose),
     new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('FRAME_TIMEOUT')),35000);})
    ]);
    signal?.throwIfAborted();

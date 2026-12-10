@@ -1,14 +1,14 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 const file=new URL('../public/static/js/app.js',import.meta.url);
 let s=readFileSync(file,'utf8');
-const imp="import {isImageRequest,expandImageFollowup} from './lia-image-intent.mjs';\nlet lastImageRequest='';\n";
+const imp="import {isImageRequest,expandImageFollowup,referenceEditRequest,usesPreviousPhoto} from './lia-image-intent.mjs?v=ref1';\nlet lastImageRequest='',lastVisualId=null;\n";
 s=imp+s;
 const old=/if \(\(imageIdAtSend \|\| \/\\b\(\?:planilha\|excel\|xlsx\|csv\|consegue\|pode\|sabe\|pesquise\|pesquisar[^;\n]+&& await tryChatTool\(message, docsAtSend, imageIdAtSend, fileNames\)\) return;/;
 if(!old.test(s))throw Error('Expected final tool routing gate not found');
 s=s.replace(old, "const expandedImage = !imageIdAtSend && !docsAtSend?.length ? expandImageFollowup(message,lastImageRequest) : null;\n    const imageIntent = !imageIdAtSend && !docsAtSend?.length && (isImageRequest(message) || !!expandedImage);\n    const toolMessage = expandedImage || message;\n    if (imageIntent) lastImageRequest=toolMessage;\n    else if (!/^(?:obrigad[oa]|ok|sim|nao|não)[.! ]*$/i.test(message.trim())) lastImageRequest='';\n    if ((imageIntent || imageIdAtSend || /\\b(?:planilha|excel|xlsx|csv|consegue|pode|sabe|pesquise|pesquisar|busque|procure|consulte|verifique|crie|cria|criar|gere|gerar|faça|fazer|produza|monte|elabore|desenhe|quero|preciso|salve|exporte|converta|status|ferramentas|recursos|diagnóstico)\\b/i.test(message)) && await tryChatTool(toolMessage, docsAtSend, imageIdAtSend, fileNames)) return;");
 const clear="abortCurrent(); state.history = []; lastVoiceAnswer='';";
 if(!s.includes(clear))throw Error('Conversation reset hook not found');
-s=s.replace(clear,clear+" lastImageRequest='';");
+s=s.replace(clear,clear+" lastImageRequest=''; lastVisualId=null;");
 writeFileSync(file,s);
 const h=new URL('../public/assistente.html',import.meta.url);
 const html=readFileSync(h,'utf8');if(!html.includes('app.js?v=neural7'))throw Error('UI version marker missing');

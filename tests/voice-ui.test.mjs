@@ -118,13 +118,13 @@ test('video 33 displays sent image inside user message and refuses silent refere
 
 test('video 34 prepares reference scene before generation and preserves consent',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/function prepareVideoFrame/);assert.match(js,/510\/Math.max/);assert.match(js,/fetch\('\/api\/workspace\/video\/prepare'/);assert.match(js,/form.set\('confirm_reference','true'\)/);assert.match(js,/preparedFrame\?'prepared':'auto'/);assert.match(js,/Quadro inicial preparado por IA/);
+ assert.match(js,/function prepareVideoFrame/);assert.match(js,/scaledJpeg\(await response.blob\(\),510\)/);assert.match(js,/maxSide\/Math.max/);assert.match(js,/fetch\('\/api\/workspace\/video\/prepare'/);assert.match(js,/form.set\('confirm_reference','true'\)/);assert.match(js,/preparedFrame\?'prepared':'auto'/);assert.match(js,/Quadro inicial preparado por IA/);
 });
 
 test('video 35 blocks failed attachments and permits private chat photo reuse',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
  assert.match(js,/failedAttachmentFiles=all\.slice\(cursor\)/);assert.match(js,/if\(failedAttachmentFiles\.length\)/);
- assert.match(js,/!selectedImageId&&requiresAttachedPhoto\(typed\)/);assert.match(js,/Reenviar anexo/);assert.match(js,/Descartar anexo/);
+ assert.match(js,/!activePhoto&&requiresAttachedPhoto\(typed\)/);assert.match(js,/Reenviar anexo/);assert.match(js,/Descartar anexo/);
  assert.match(js,/Reutilizar foto/);assert.match(js,/selectedImageId=imageId/);
 });
 

@@ -1,17 +1,35 @@
-async function prepareVideoFrame(sourceId,prompt,aspect,signal){
- const response=await fetch('/api/workspace/attachment/'+sourceId+'/image',{signal});if(!response.ok)throw Error('Não foi possível recuperar a foto.');
- const blob=await response.blob(),url=URL.createObjectURL(blob);
+async function scaledJpeg(blob,maxSide){
+ const url=URL.createObjectURL(blob);
  try{
-  const image=new Image();await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Foto inválida.'));image.src=url;});
-  const scale=Math.min(1,510/Math.max(image.naturalWidth,image.naturalHeight));
-  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
-  const reduced=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.88));if(!reduced)throw Error('Não foi possível preparar a foto.');
-  const form=new FormData();form.set('source_id',sourceId);form.set('prompt',prompt.slice(0,1500));form.set('aspect',aspect);form.set('confirm_reference','true');form.set('reference',reduced,'reference.jpg');
-  const res=await fetch('/api/workspace/video/prepare',{method:'POST',body:form,signal});
-  const data=await res.json();if(!res.ok||!/^[a-f0-9]{32}$/.test(data.id||''))throw Error(data.detail||'Não foi possível preparar a cena.');
-  return data;
+  const image=new Image();
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('O navegador não conseguiu ler a foto.'));image.src=url;});
+  const scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.88));
+  if(!jpeg)throw Error('Não foi possível preparar a foto.');
+  return jpeg;
  }finally{URL.revokeObjectURL(url);}
+}
+async function reducedPhoto(sourceId,signal){
+ const response=await fetchOk('/api/workspace/attachment/'+sourceId+'/image',{signal});
+ return scaledJpeg(await response.blob(),510);
+}
+async function editReferenceImage(sourceId,prompt){
+ const form=new FormData();
+ form.set('reference_id',sourceId);form.set('prompt',prompt);
+ form.set('aspect',/vertical|retrato/i.test(prompt)?'portrait':/horizontal|paisagem|panorama/i.test(prompt)?'landscape':/quadrad|1:1/i.test(prompt)?'square':'original');
+ form.set('reference',await reducedPhoto(sourceId),'reference.jpg');
+ return fetchOk('/api/workspace/image',{method:'POST',body:form});
+}
+async function prepareVideoFrame(sourceId,prompt,aspect,signal){
+ const form=new FormData();form.set('source_id',sourceId);form.set('prompt',prompt.slice(0,1500));form.set('aspect',aspect);
+ form.set('confirm_reference','true');form.set('reference',await reducedPhoto(sourceId,signal),'reference.jpg');
+ const res=await fetch('/api/workspace/video/prepare',{method:'POST',body:form,signal});
+ const data=await res.json();if(!res.ok||!/^[a-f0-9]{32}$/.test(data.id||''))throw Error(data.detail||'Não foi possível preparar a cena.');
+ return data;
 }
 function needsOpeningFrame(prompt,style){return style==='sports'||/\b(?:corpo inteiro|enquadramento aberto|advers[aá]rio|outra pessoa|novo cen[aá]rio|refa[çc]a a cena|recomponha|transforme.*(?:em|para))\b/i.test(prompt);}
 
@@ -186,7 +204,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
  delete overrides.hfToken;
  const tokenHeader=()=>personalToken?{'x-lia-hf-token':personalToken}:{};
  const plan=automaticVideoOptions(prompt,{hasReference:Boolean(attachedReference)});
- const {aspect,style}=plan;const duration=overrides.duration??plan.seconds,quality=overrides.quality??plan.quality;
+ const {style}=plan;let aspect=plan.aspect;const duration=overrides.duration??plan.seconds,quality=overrides.quality??plan.quality;
  let referenceId=plan.textOnly?null:attachedReference;
  if(referenceId&&!referencePermission){
   smartText(node,'Para usar a foto no vídeo, autorize seu envio ao Space público do Hugging Face. Ela pode ficar temporariamente acessível fora da LIA. Use apenas fotos autorizadas e não sensíveis.');
@@ -196,6 +214,11 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
   if(choice==='cancel'){smartText(node,'Geração cancelada.');return 'Vídeo cancelado.';}
   if(choice==='text')referenceId=null;
   else {referencePermission=true;const setting=$('liaVideoPhotoConsent');if(setting)setting.checked=true;}
+ }
+ if(referenceId&&!/\b(?:vertical|retrato|horizontal|paisagem|panorama|reels|stories|tiktok|quadrad[oa]|9:16|16:9|1:1)\b/i.test(prompt)){
+  const photo=new Image();photo.src='/api/workspace/attachment/'+referenceId+'/image';
+  try{await photo.decode();aspect=referenceAspect(photo.naturalWidth,photo.naturalHeight);}
+  catch{throw Error('Não consegui ler as dimensões da foto para enquadrar o vídeo. Reutilize ou reenvie a imagem.');}
  }
  const useOwned=status.owned_video===true&&!referenceId&&!personalToken;
  const continuity=!useOwned&&(plan.continuity||Boolean(referenceId)&&!plan.separateScenes);
