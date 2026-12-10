@@ -31,3 +31,11 @@ test('guest client does not require login before visitor bootstrap and serves a 
  assert.match(js,/call\('\/api\/access\/guest',\{method:'POST'\}\)/);
  assert.doesNotMatch(js,/if\(!session\.authenticated&&session\.remaining===0\)\{openModal/);
 });
+
+test('responsive focus50 supports landscape tablets, visual viewport resizing and unboxed chat',()=>{
+ const css=load('public/static/css/lia-interface.css'),js=load('public/static/js/lia-interface.mjs'),html=load('public/assistente.html');
+ assert.match(css,/max-width:1366px.*pointer:coarse/);
+ assert.match(css,/\.lia-interface \.conversation\{min-width:0!important;min-height:0!important;border-radius:0!important/);
+ assert.match(js,/removeProperty\('--lia-view-height'\)/);
+ assert.match(html,/28-focus2/);
+});

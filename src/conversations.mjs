@@ -8,25 +8,44 @@ export async function recentTurns(e,limit){
  const r=await db(e,'SELECT id,user,assistant FROM lia3_turns WHERE user_id=? AND thread_id=? ORDER BY id DESC LIMIT ?',e.account.id,e.thread||'',limit).all();
  return r.results.reverse();
 }
+// Retrieve only turns belonging to the current account and conversation.
+export function focusQuery(query,history=[]){
+ const q=clean(query).trim();
+ if(/^(?:oi|ola|bom dia|boa tarde|boa noite|tudo bem|obrigad[oa])[!?.\s]*$/.test(q))return '';
+ // Short follow-ups resolve against the nearest user request, never another chat.
+ if(/^(?:e (?:o|a|os|as|depois|agora)|continue|continua|prossiga|detalhe|explique melhor|por que|porque|corrija|arrume|melhore|faca isso|agora|qual era|qual foi|o segundo|a segunda)\b/.test(q)&&q.length<120)
+  return [history.at(-1)?.user?.slice(0,1000),query].filter(Boolean).join(' ');
+ return query;
+}
+export function boundedHistory(rows,max=36000){
+ const kept=[];let used=0;
+ for(const row of [...rows].reverse()){
+  const user=String(row.user??'').slice(0,6000),assistant=String(row.assistant??'').slice(0,8000);
+  const remaining=max-used-40;if(remaining<500)break;
+  const u=user.slice(0,Math.min(6000,Math.floor(remaining*0.55))),answer=assistant.slice(0,remaining-u.length);
+  kept.unshift({...row,user:u,assistant:answer});used+=u.length+answer.length+40;
+ }
+ return kept;
+}
 export async function conversationContext(e,query){
  const recent=await recentTurns(e,12);
- if(recent.length<12)return recent;
- const words=terms(query).filter(w=>w.length>=4).slice(0,6);
+ if(recent.length<12)return boundedHistory(recent);
+ const words=terms(focusQuery(query,recent)).filter(w=>w.length>=4).slice(0,8);
  const params=[e.account.id,e.thread||'',recent[0].id];
  const first=await db(e,'SELECT id,user,assistant FROM lia3_turns WHERE user_id=? AND thread_id=? AND id<? ORDER BY id LIMIT 2',...params).all();
  let matched=[];
  if(words.length){
-  const rank=words.map(()=>'((instr(lower(user),?)>0)*2+(instr(lower(assistant),?)>0))').join('+');
-  const rows=await db(e,'SELECT * FROM (SELECT id,user,assistant,'+rank+' AS score FROM lia3_turns WHERE user_id=? AND thread_id=? AND id<?) WHERE score>0 ORDER BY score DESC,id DESC LIMIT 4',...words.flatMap(w=>[w,w]),...params).all();
-  matched=rows.results;
+  // SQLite lower() is ASCII-only; normalize Portuguese accents in JS.
+  const rows=await db(e,'SELECT id,user,assistant FROM lia3_turns WHERE user_id=? AND thread_id=? AND id<? ORDER BY id DESC LIMIT 200',...params).all();
+  matched=rows.results.map(row=>{const u=new Set(terms(row.user)),a=new Set(terms(row.assistant));return {row,score:words.reduce((n,w)=>n+3*Number(u.has(w))+Number(a.has(w)),0)};}).filter(x=>x.score>=3).sort((a,b)=>b.score-a.score||b.row.id-a.row.id).slice(0,4).map(x=>x.row);
  }
  const unique=new Map([...first.results,...matched,...recent].map(row=>[row.id,row]));
- return [...unique.values()].sort((a,b)=>a.id-b.id);
+ return boundedHistory([...unique.values()].sort((a,b)=>a.id-b.id));
 }
 export function relevantFacts(rows,query){
  if(/(?:o que|quais).{0,30}(?:lembra de mim|memorias|guardou sobre mim)/.test(clean(query)))return rows;
  const words=terms(query);
- return rows.filter(r=>words.some(w=>w.length>=3&&terms(r.fact).includes(w))).slice(0,6);
+ return rows.filter(r=>words.some(w=>w.length>=4&&terms(r.fact).includes(w))).slice(0,6);
 }
 export async function listConversations(e){
  const rows=await db(e,`SELECT t.id,COALESCE((SELECT substr(user,1,80) FROM lia3_turns WHERE user_id=t.user_id AND thread_id=t.id ORDER BY id LIMIT 1),'Nova conversa') AS title FROM lia5_threads t WHERE t.user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 100`,e.account.id).all();
@@ -44,5 +63,9 @@ export async function documentReferences(e,text,ids){
  }
  if(!/\b(?:(?:nes[st]e|des[st]e|do|no|o mesmo|o ultimo) (?:arquivo|pdf|documento|anexo|texto)|(?:arquivo|documento|pdf) (?:anexado|anterior|enviado)|(?:a |na )?pagina \d+)\b/.test(clean(text)))return [];
  const row=await db(e,'SELECT value FROM lia3_meta WHERE key=?',key).first();
- return row?JSON.parse(row.value):[];
+ if(!row)return [];
+ let saved;try{saved=JSON.parse(row.value);}catch{return [];}
+ if(!Array.isArray(saved))return [];
+ const valid=[];for(const id of saved.slice(0,3))if(typeof id==='string'&&await db(e,"SELECT id FROM lia3_files WHERE id=? AND user_id=? AND kind!='image'",id,e.account.id).first())valid.push(id);
+ return valid;
 }

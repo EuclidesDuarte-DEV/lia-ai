@@ -142,7 +142,7 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
 .lia-thread-label{font-size:.8rem;color:var(--muted);margin-bottom:-12px}
 #liaThreadPicker{width:100%;min-width:0;padding:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 #liaThreadNotice:empty{display:none}
-@media(max-width:1024px){
+@media(max-width:1024px), (max-width:1366px) and (pointer:coarse){
  html:has(body.lia-interface),body.lia-interface{width:100%;max-width:100%;height:100%;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden;overscroll-behavior:none}
  .lia-interface .shell,.lia-interface[data-sidebar] .shell{width:100%;max-width:100%;height:var(--lia-view-height,100dvh);min-height:0!important;grid-template-columns:0 minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:0!important;margin:0!important;overflow:hidden}
  .lia-interface .topbar{height:auto;min-height:44px;padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left))}
@@ -165,4 +165,12 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
 @media(max-height:500px) and (max-width:1024px){
  .lia-interface .conversation-head,.lia-interface .conversation:has(.welcome) .chat-suggestions{display:none}
  .lia-interface .topbar{min-height:36px}.lia-interface .welcome .sparkle{display:none}
+}
+
+@media(max-width:1024px), (max-width:1366px) and (pointer:coarse){
+ .lia-interface .conversation{min-width:0!important;min-height:0!important;border-radius:0!important;border:0!important;max-width:none!important;overflow:hidden}
+ .lia-interface .composer{flex:0 0 auto;min-width:0!important}
+ .lia-interface .message .content{overflow-wrap:anywhere;min-width:0;max-width:100%}
+ .lia-interface .message .content pre{max-width:100%;overflow-x:auto}
+ .lia-interface .chat-result video{width:auto;max-height:65dvh}
 }

@@ -1235,3 +1235,18 @@ test('conversation recall recovers an older matching turn and avoids unrelated s
  assert.deepEqual(await documentReferences(e,'Qual é o título do arquivo?',[]),['arquivo1']);e.thread='elsewhere';
  assert.deepEqual(await documentReferences(e,'Qual é o título do arquivo?',[]),[]);
 });
+
+test('focused retrieval ignores generic greetings and ranks accent-normalized older user corrections',async()=>{
+ const {focusQuery,conversationContext,boundedHistory}=await import('../src/conversations.mjs');
+ const {e,sql}=fixture();await login(e);e.account={id:'legacy-owner'};e.thread='';
+ const add=sql.prepare("INSERT INTO lia3_turns(user_id,user,assistant,created_at) VALUES('legacy-owner',?,?,1)");
+ for(let i=0;i<34;i++)add.run(i===7?'A tensão nominal do circuito é 127 volts.':i===19?'Correção: a tensão nominal é 220 volts.':'Assunto '+i,'Entendido');
+ const history=await conversationContext(e,'Qual a tensao nominal?');
+ assert.ok(history.some(x=>x.user.includes('220 volts')));
+ assert.equal(focusQuery('Olá!',history),'');
+ assert.match(focusQuery('explique melhor',[{user:'Circuito trifásico'}]),/Circuito trifásico/);
+ const bounded=boundedHistory(Array.from({length:20},(_,i)=>({id:i,user:'a'.repeat(6000),assistant:'b'.repeat(8000)})));
+ assert.ok(bounded.reduce((n,x)=>n+x.user.length+x.assistant.length+40,0)<=36000);
+ assert.equal(bounded.at(-1).id,19);
+ assert.equal(rankNotes([{status:'published',title:'Cartão bancário',keywords:'fraude',content:'orientação'}],'qual seria melhor').length,0);
+});

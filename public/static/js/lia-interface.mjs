@@ -2,7 +2,7 @@
 export function setupInterface(doc=document,win=window){
  const by=id=>doc.getElementById(id),body=doc.body,chat=by('chat');
  if(!body?.classList.contains('lia-interface')||!chat)return;
- const media=win.matchMedia('(max-width: 1024px)');
+ const media=win.matchMedia('(max-width: 1024px), (max-width: 1366px) and (pointer: coarse)');
  const storage=(k,v)=>{try{if(v===undefined)return win.localStorage.getItem(k);win.localStorage.setItem(k,v);}catch{}};
  const toggle=(key,value,button)=>{body.dataset[key]=value?'open':'closed';by(button)?.setAttribute('aria-expanded',String(value));};
  const sidebar=v=>toggle('sidebar',v,'liaSidebarToggle'),avatar=v=>toggle('avatar',v,'liaAvatarToggle');
@@ -17,8 +17,8 @@ export function setupInterface(doc=document,win=window){
  by('liaAvatarClose').onclick=()=>{avatar(false);by('liaAvatarToggle').focus();};
  const floating=by('liaAutoFloat');floating.checked=storage('lia-interface-tab-pip')!=='false';floating.onchange=()=>storage('lia-interface-tab-pip',String(floating.checked));
  const viewport=win.visualViewport;
- const resize=()=>{if(viewport&&viewport.scale===1)body.style.setProperty('--lia-view-height',Math.round(viewport.height)+'px');};
- resize();viewport?.addEventListener('resize',resize);
+ const resize=()=>{if(!media.matches||!viewport||viewport.scale!==1){body.style.removeProperty('--lia-view-height');return;}body.style.setProperty('--lia-view-height',Math.round(viewport.height)+'px');};
+ resize();viewport?.addEventListener('resize',resize);media.addEventListener('change',resize);win.addEventListener('orientationchange',resize);
  const selector=by('liaThreadPicker'),start=by('liaGoChat'),notice=by('liaThreadNotice');
  const active=new URL(win.location.href).searchParams.get('chat')||'';
  const navigate=id=>{const url=new URL(win.location.href);if(id)url.searchParams.set('chat',id);else url.searchParams.delete('chat');win.location.assign(url);};
