@@ -940,3 +940,23 @@ test('general web search free integration uses fixed endpoint and a hard monthly
  sql.prepare('UPDATE lia2_limits SET hits=900 WHERE key=?').run('web:tavily:'+new Date().toISOString().slice(0,7));
  assert.equal((await searchWeb(e,'energia solar',mock)).scope,'encyclopedia');assert.equal(calls,2);
 });
+
+test('visitor mode issues isolated expiring sessions and does not elevate existing or guest accounts',async()=>{
+ const {e,sql}=fixture();e.LIA_GUEST_ENABLED='true';e.LIA_PUBLIC_TOOLS='true';
+ const initial=await(await req(e,'/api/access/status')).json();assert.equal(initial.guest_available,true);assert.equal(initial.requires_account,false);
+ const make=async()=>{const r=await req(e,'/api/access/guest','POST');assert.equal(r.status,200);assert.match(r.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Strict; Max-Age=86400/);return r.headers.get('set-cookie').split(';')[0];};
+ const a=await make(),b=await make();assert.notEqual(a,b);
+ const status=await(await req(e,'/api/access/status','GET',undefined,a)).json();assert.equal(status.guest,true);assert.equal(status.name,'Visitante');
+ const guestChat=await req(e,'/api/chat','POST',{message:'Lembre que teste privado visitante A'},a);assert.equal(guestChat.status,200);await guestChat.text();
+ assert.equal((await(await req(e,'/api/history','GET',undefined,a)).json()).turns.length,1);
+ assert.equal((await(await req(e,'/api/history','GET',undefined,b)).json()).turns.length,0);
+ assert.equal((await(await req(e,'/api/neural','GET',undefined,b)).json()).memories.length,0);
+ assert.equal((await req(e,'/api/neural/sync','POST',{},a)).status,403);
+ assert.equal((await(await req(e,'/api/workspace/video/status','GET',undefined,a)).json()).unlimited_internal,false);
+ const owner=await login(e);assert.equal((await(await req(e,'/api/access/status','GET',undefined,owner)).json()).guest,false);
+ assert.equal((await req(e,'/api/access/guest','POST',undefined,owner)).headers.get('set-cookie'),null);
+ assert.equal((await req(e,'/api/access/guest','POST',undefined,'',{origin:'https://other.test'})).status,403);
+ const guest=sql.prepare("SELECT email FROM lia3_users WHERE id LIKE 'guest-%' LIMIT 1").get();
+ assert.equal((await req(e,'/api/access/register','POST',{name:'Test',email:guest.email,password:crypto.randomUUID()})).status,422);
+ e.LIA_GUEST_ENABLED='false';assert.equal((await req(e,'/api/access/guest','POST')).status,403);assert.equal((await req(e,'/api/history','GET',undefined,a)).status,403);assert.equal((await req(e,'/api/history','GET',undefined,owner)).status,200);
+});
