@@ -915,3 +915,28 @@ test('Premium text video uses the owned GPU, recovers the job and streams privat
   assert.equal(received,1);
  }finally{globalThis.fetch=originalFetch;}
 });
+
+test('explicit research in image creation queries the requested subject, analyzes a public reference and protects private data',async()=>{
+ const {researchSubject,wantsWebResearch,researchMedia}=await import('../src/image-references.mjs');
+ const prompt='faça uma foto do neymar junior, pesquise sobre ele antes de fazer';
+ assert.equal(route(prompt).action,'image');assert.equal(wantsWebResearch(prompt),true);assert.equal(researchSubject(prompt),'neymar junior');
+ assert.equal(wantsWebResearch('Crie uma imagem sem pesquisar'),false);
+ assert.equal(researchSubject('Crie uma foto da minha casa, pesquise na internet'),'');
+ const calls=[],ai={run:async(model,args)=>{assert.equal(args.messages[1].content[1].type,'image_url');return {response:'Short dark hair, visible sports shirt and smiling expression.'};}};
+ const mock=async(input)=>{const u=new URL(input);calls.push(u.href);
+  if(u.hostname==='pt.wikipedia.org'){assert.equal(u.searchParams.get('gsrsearch'),'neymar junior');return Response.json({query:{pages:[{pageid:123,title:'Neymar',extract:'Jogador brasileiro de futebol.',thumbnail:{source:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/example.jpg/320px-example.jpg'}}]}});}
+  if(u.hostname==='upload.wikimedia.org')return new Response(Uint8Array.of(255,216,255,217),{headers:{'content-type':'image/jpeg'}});
+  if(u.hostname==='api.openverse.org')return Response.json({results:[]});
+  if(u.hostname==='commons.wikimedia.org')return Response.json({query:{pages:[]}});
+  assert.fail('Unexpected URL '+u);
+ };
+ const r=await researchMedia({AI:ai},prompt,mock);assert.equal(r.status,'found');assert.equal(r.visual_reference_analyzed,true);assert.match(r.hints,/Short dark hair/);assert.match(r.hints,/Jogador brasileiro/);assert.equal(calls.length,4);
+ const blocked=await researchMedia({AI:ai},'Crie uma imagem com meu CPF 123456789, pesquise na internet',()=>assert.fail('Private data sent'));assert.equal(blocked.status,'skipped_private_or_empty');
+});
+test('general web search free integration uses fixed endpoint and a hard monthly limit',async()=>{
+ const {searchWeb}=await import('../src/image-references.mjs');const {e,sql}=fixture();e.LIA_TAVILY_FREE_ENABLED='true';e.LIA_TAVILY_API_KEY='test-only-not-a-real-key';let calls=0;
+ const mock=async(url,options)=>{calls++;if(String(url)==='https://api.tavily.com/search'){assert.equal(JSON.parse(options.body).search_depth,'basic');assert.equal(JSON.parse(options.body).auto_parameters,false);return Response.json({results:[{title:'Fonte pública',url:'https://example.org/article',content:'Resultado de pesquisa.'}]});}return Response.json({query:{pages:[]}});};
+ assert.equal((await searchWeb(e,'energia solar',mock)).scope,'web');assert.equal(calls,1);
+ sql.prepare('UPDATE lia2_limits SET hits=900 WHERE key=?').run('web:tavily:'+new Date().toISOString().slice(0,7));
+ assert.equal((await searchWeb(e,'energia solar',mock)).scope,'encyclopedia');assert.equal(calls,2);
+});
