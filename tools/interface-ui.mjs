@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const file=new URL('../public/assistente.html',import.meta.url);
 let h=readFileSync(file,'utf8');
 function replace(a,b){if(!h.includes(a))throw Error('Interface hook missing: '+a);h=h.replace(a,b);}
-replace('app.js?v=neural22','app.js?v=interface28-video43');
+replace('app.js?v=neural22','app.js?v=interface28-video43-voice45');
 // Keep the technical release in the health endpoint, not over the avatar.
 if(!h.includes('V2.0 Neural 22'))throw Error('Avatar version hook missing');
 h=h.replace(/<(span|div|small|p|b|strong)\b[^>]*>\s*V2\.0 Neural 22\s*<\/\1>/, '');
@@ -56,4 +56,12 @@ for(const [old,next] of [
  ["makeMessage('assistant', 'Conversa reiniciada. Em que posso ajudar?');","document.dispatchEvent(new Event('lia-conversation-cleared'));"]
 ]){if(!js.includes(old))throw Error('Original event missing: '+old);js=js.replace(old,next);}
 js=js.replace("lia-floating.mjs?v=13","lia-floating.mjs?v=28").replace("isVoiceActive:()=>state.voiceWanted,","isVoiceActive:()=>state.voiceWanted,autoEnabled:()=>$('liaAutoFloat')?.checked===true,");
+// Voice 45: start warming independently of the first chat request.
+js=js.replace("from './lia-browser-voice.mjs';","from './lia-browser-voice.mjs?v=voice45';");
+if(!js.includes("lia-browser-voice.mjs?v=voice45"))throw Error('Voice cache hook missing');
+const voiceWait="const item = await pending.request();";
+if(!js.includes(voiceWait))throw Error('Voice queue hook missing');
+js=js.replace(voiceWait,"label('Preparando áudio…','thinking'); const item = await pending.request();");
+js=js.replace("Voz neural indisponível; tentando voz portuguesa do dispositivo.","Iniciando voz portuguesa do dispositivo enquanto a Dora está indisponível ou aquecendo.");
+js+="\n// Warm the on-device voice once on page load, without speaking or requesting microphone permission.\nfunction warmVoice45(){if(!$('cloudVoiceToggle')?.checked)return;try{globalThis.speechSynthesis?.getVoices();void prepareKokoro().catch(()=>{});}catch{}}\nif(document.readyState==='complete')setTimeout(warmVoice45,0);else window.addEventListener('load',warmVoice45,{once:true});\n";
 writeFileSync(app,js);
