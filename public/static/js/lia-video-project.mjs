@@ -56,3 +56,13 @@ export function requiresAttachedPhoto(prompt){
  if(automaticVideoOptions(prompt).textOnly)return false;
  return /\b(?:foto|fotografia|imagem)\s+(?:anexad[ao]|enviad[ao]|acima|que (?:eu )?(?:enviei|mandei|anexei))\b/.test(s)||/\b(?:d[aeo]|ness[ae]|dess[ae]|est[ae])\s+(?:foto|fotografia|imagem)\b/.test(s)||/\b(?:anime|animar|movimente|movimentar)\s+(?:essa|esta|a|minha)\s+(?:foto|imagem|fotografia)\b/.test(s);
 }
+
+// Ordinary motion requests use the original photograph. A separate editor is
+// necessary only when the user explicitly requests a change to the starting image.
+export function needsOpeningFrame(prompt){
+ const s=String(prompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ return /\b(?:troque|mude|altere|substitua|edite|recomponha|refaca|remova|adicione)\b.{0,55}\b(?:fundo|cenario|roupa|uniforme|enquadramento|foto|imagem|quadro inicial)\b/.test(s)||/\b(?:novo cenario|outra roupa|outro uniforme|outro cenario|enquadramento aberto|corpo inteiro)\b/.test(s)||/\b(?:coloque|insira)\b.{0,60}\b(?:novo cenario|outro lugar|outra roupa|outro uniforme)\b/.test(s);
+}
+export function canContinueWithOriginalFrame(code){
+ return ['FRAME_PROVIDER_CAPACITY','FRAME_PROVIDER_ERROR','FRAME_PROVIDER_INPUT','FRAME_INVALID','FRAME_TOO_LARGE','FRAME_REFERENCE_DIMENSIONS','FRAME_COMPOSITION','FRAME_QUOTA'].includes(code);
+}

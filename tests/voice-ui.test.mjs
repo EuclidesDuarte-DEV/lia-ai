@@ -142,7 +142,7 @@ test('voice45 uses an installed Portuguese voice immediately during cold neural 
 });
 test('voice45 browser uses new voice assets and warms before the first message',()=>{
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8'),js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(html,/app\.js\?v=interface28-video43-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
+ assert.match(html,/app\.js\?v=interface28-video44-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
 });
 
 test('photo video consent is disclosed inline before send, scoped to the exact photo and prompt',()=>{
@@ -155,4 +155,13 @@ test('photo video consent is disclosed inline before send, scoped to the exact p
  assert.match(js,/automaticVideoOptions\(prompt\).textOnly/);
  assert.match(js,/referenceId&&!referencePermission/);
  assert.doesNotMatch(html,/id="liaVideoPhotoConsent"[^>]*checked/);
+});
+
+test('video44 separates reference animation from explicit image editing and preserves provider restrictions',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(js,/referenceId&&needsOpeningFrame\(prompt\)&&!overrides.originalFrame/);
+ assert.doesNotMatch(js,/style==='sports'\|\|/);
+ assert.match(js,/if\(!canContinueWithOriginalFrame\(err.code\)\)/);
+ assert.match(js,/Gerar com a foto original/);
+ assert.match(js,/referenceId=attachedReference/);
 });

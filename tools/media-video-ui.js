@@ -28,10 +28,9 @@ async function prepareVideoFrame(sourceId,prompt,aspect,signal){
  const form=new FormData();form.set('source_id',sourceId);form.set('prompt',prompt.slice(0,1500));form.set('aspect',aspect);
  form.set('confirm_reference','true');form.set('reference',await reducedPhoto(sourceId,signal),'reference.jpg');
  const res=await fetch('/api/workspace/video/prepare',{method:'POST',body:form,signal});
- const data=await res.json();if(!res.ok||!/^[a-f0-9]{32}$/.test(data.id||''))throw Error(data.detail||'Não foi possível preparar a cena.');
+ const data=await res.json();if(!res.ok||!/^[a-f0-9]{32}$/.test(data.id||''))throw Object.assign(Error(data.detail||'Não foi possível preparar a cena.'),{code:data.code||''});
  return data;
 }
-function needsOpeningFrame(prompt,style){return style==='sports'||/\b(?:corpo inteiro|enquadramento aberto|advers[aá]rio|outra pessoa|novo cen[aá]rio|refa[çc]a a cena|recomponha|transforme.*(?:em|para))\b/i.test(prompt);}
 
 const SCENE_STATUS={
  checking_account:'Verificando a conta gratuita do Hugging Face…',
@@ -231,7 +230,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
  const keep=blob=>{const url=URL.createObjectURL(blob);window.addEventListener('pagehide',()=>URL.revokeObjectURL(url),{once:true});return url;};
  const showClip=(url,number,format='mp4',final=false,usedReference=false)=>{const media=document.createElement('div');media.className='chat-result';const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.preload='metadata';video.style.maxWidth='100%';video.style.height='auto';video.style.objectFit='contain';const a=document.createElement('a');a.href=url;a.download='LIA_video.mp4';if(format!=='mp4'||scenes.length>1)a.download='LIA_'+(final?'montagem':'cena_'+number)+'.'+format;a.textContent='Baixar '+(final?'montagem':scenes.length>1?'cena '+number:'vídeo')+' '+format.toUpperCase();const provenance=document.createElement('p');provenance.textContent='Gerado por IA · conteúdo sintético'+(usedReference?' · referência visual utilizada':'')+(final?' · montagem sem áudio':'');media.append(provenance,video,a);if(!final){const check=document.createElement('p');check.textContent='Verificando movimento dos quadros…';media.append(check);void inspectVideoMotion(url).then(result=>{check.textContent=result==='low'?'Atenção: o clipe parece quase estático. Pode não representar a ação solicitada.':result==='camera'?'Atenção: o movimento parece principalmente de câmera. Confira a ação antes de aceitar o resultado.':result==='motion'?'Movimento detectado nos quadros. Rosto, identidade e execução da ação não foram verificados automaticamente.':'Não foi possível verificar o movimento automaticamente.';}).catch(()=>{check.textContent='Verificação de movimento indisponível.';});}node.parentElement.append(media);return video;};
  try{
-  if(referenceId&&needsOpeningFrame(prompt,style)&&!overrides.originalFrame){
+  if(referenceId&&needsOpeningFrame(prompt)&&!overrides.originalFrame){
    smartText(node,'Preparando a cena a partir da sua fotografia…');
    try{
     const frame=overrides.preparedFrame||await prepareVideoFrame(referenceId,prompt,aspect,controller.signal);
@@ -239,9 +238,20 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
     const preview=document.createElement('details');preview.className='chat-result lia-opening-frame';const summary=document.createElement('summary');summary.textContent='Quadro inicial preparado por IA';const image=document.createElement('img');image.src='/api/workspace/attachment/'+referenceId+'/image';image.alt='Quadro inicial sintético';preview.append(summary,image);node.parentElement.append(preview);
     sceneNotice='Quadro preparado com referência; sem garantia de semelhança facial.';
    }catch(err){
-    smartText(node,controller.signal.aborted?'Geração cancelada.':'Não consegui preparar a cena: '+err.message);
-    if(!controller.signal.aborted){const wrap=document.createElement('div');wrap.className='chat-result';let busy=false;for(const [title,original] of [['Tentar preparar novamente',false]]){const button=document.createElement('button');button.type='button';button.textContent=title;button.onclick=()=>{if(busy)return;busy=true;wrap.remove();const next=makeMessage('assistant','Preparando nova tentativa…');void createRequestedVideo(prompt,next,attachedReference,$('liaVideoPhotoConsent')?.checked===true,{...overrides,originalFrame:original}).catch(e=>smartText(next,e.message));};wrap.append(button);}node.parentElement.append(wrap);}
-    return 'Preparação de cena não concluída.';
+    if(controller.signal.aborted){smartText(node,'Geração cancelada.');return 'Vídeo cancelado.';}
+    // Never route around a content refusal, access restriction or uncertain in-flight request.
+    if(!canContinueWithOriginalFrame(err.code)){smartText(node,'Não consegui preparar a cena: '+err.message);return 'Preparação de cena não concluída.';}
+    const notice=document.createElement('p');notice.className='chat-result';
+    notice.textContent='O preparo da cena está indisponível. A foto original continua disponível; a alteração visual solicitada não foi aplicada.';
+    node.parentElement.append(notice);
+    const choice=await new Promise(resolve=>{
+     const wrap=document.createElement('div');wrap.className='chat-result';let done=false;
+     const finish=value=>{if(done)return;done=true;wrap.remove();controller.signal.removeEventListener('abort',abort);resolve(value);};
+     const abort=()=>finish(false);controller.signal.addEventListener('abort',abort,{once:true});
+     for(const [title,value] of [['Gerar com a foto original',true],['Cancelar',false]]){const button=document.createElement('button');button.type='button';button.textContent=title;button.onclick=()=>finish(value);wrap.append(button);}node.parentElement.append(wrap);
+    });
+    if(!choice){smartText(node,'Geração cancelada.');return 'Vídeo cancelado.';}
+    preparedFrame=null;referenceId=attachedReference;sceneNotice='Foto original utilizada; a alteração prévia não foi realizada.';
    }
   }
   for(let index=0;index<scenes.length;index++){
@@ -268,7 +278,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
     }
     if(data.status!=='done'||data.kind!=='generative_video'||!videoFilePath.test(data.url))throw Error('O provedor não devolveu vídeo válido.');
     if(referenceId&&data.reference_used!==true)throw Error('O motor não confirmou o uso da foto. O resultado não será apresentado como vídeo com referência.');
-    if(data.reference_reason==='limited'||data.reference_reason==='unverified'){const notice=document.createElement('p');notice.className='chat-result';notice.textContent=data.reference_reason==='limited'?'Foto utilizada como quadro inicial; adversário ou bola não estavam visíveis na referência. A cena pode precisar de uma foto mais aberta.':'Foto utilizada; não foi possível verificar o enquadramento inicial.';node.parentElement.append(notice);}
+    if(data.reference_reason==='limited'||data.reference_reason==='unverified'){const notice=document.createElement('p');notice.className='chat-result';notice.textContent=data.reference_reason==='limited'?'Foto utilizada como quadro inicial. O enquadramento ou os elementos da ação podem estar incompletos; confira o resultado e use uma foto mais aberta se necessário.':'Foto utilizada; não foi possível verificar o enquadramento inicial.';node.parentElement.append(notice);}
     const readClip=async()=>{
      const response=await fetch(data.url,{signal:useOwned?controller.signal:signal,headers:tokenHeader()});
      if(!response.ok||!/^video\/mp4/i.test(response.headers.get('content-type')||''))throw Error('Não foi possível salvar a cena gerada.');

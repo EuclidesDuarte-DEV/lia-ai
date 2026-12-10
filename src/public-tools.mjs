@@ -3,7 +3,7 @@ import {enqueueOwnedVideo,ownedVideoState,ownedVideoFile,ownedVideoConfigured,OW
 import {visualPrompt,sportsVideoPrompt,planMedia,normalizeMediaRequest,mediaIntent,referenceSceneNeeds,referenceComposition} from './media-quality.mjs';
 import {imageType,referenceDimensions,renderOpeningFrame} from './video-frame.mjs';
 import {validVideoDuration,DEFAULT_VIDEO_SECONDS,MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,SPORTS_VIDEO_SECONDS,SHORT_TEXT_VIDEO_SECONDS} from '../public/static/js/lia-video-duration.mjs';
-import {MAX_PROJECT_SECONDS,requiresAttachedPhoto,referenceAspect} from '../public/static/js/lia-video-project.mjs';
+import {MAX_PROJECT_SECONDS,requiresAttachedPhoto,referenceAspect,needsOpeningFrame} from '../public/static/js/lia-video-project.mjs';
 import {generateFreeVideo,serveFreeVideo,FREE_VIDEO_MODEL,MODERN_VIDEO_MODEL,hfAuthorization,verifyFreeHfToken} from './free-video.mjs';
 import {researchMedia,searchWeb,wantsWebResearch} from './image-references.mjs';
 import {videoEnabled,generatePaidVideo,VIDEO_MODEL} from './video-tools.mjs';
@@ -213,8 +213,8 @@ export async function publicTools(r,e,p,m){
   if(reference&&d.reference_mode==='auto'&&referenceSceneNeeds(prompt).check){
    if(await quota(e,'video-composition',8,40)){
     const composition=await referenceComposition(e.AI,prompt,referenceData,aspect);
-    if(composition.decision==='reject')return json({ok:false,code:'VIDEO_REFERENCE_FRAMING',detail:'A foto não mostra rosto e corpo inteiro suficientes para a cena solicitada. O motor atual usa a foto como quadro inicial e pode manter o corte. Envie uma foto mais aberta ou escolha explicitamente gerar sem foto.',reference_reason:'incompatible'},422);
-    referenceReason=composition.decision==='keep'?'compatible':composition.decision==='limited'?'limited':'unverified';
+    if(composition.decision==='reject'&&needsOpeningFrame(prompt))return json({ok:false,code:'VIDEO_REFERENCE_FRAMING',detail:'A foto não mostra rosto e corpo inteiro suficientes para a cena solicitada. O motor atual usa a foto como quadro inicial e pode manter o corte. Envie uma foto mais aberta ou escolha explicitamente gerar sem foto.',reference_reason:'incompatible'},422);
+    referenceReason=composition.decision==='keep'?'compatible':['limited','reject'].includes(composition.decision)?'limited':'unverified';
    }else referenceReason='unverified';
   }
   const allowAlternate=!reference&&e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&quality!=='hd'&&duration>=1&&duration<=shortLimit;

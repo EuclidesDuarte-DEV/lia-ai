@@ -1117,3 +1117,11 @@ test('guest visual reference persists across navigation only inside the expiring
  let scheduled;await worker.scheduled({},e,{waitUntil(p){scheduled=p;}});await scheduled;
  assert.equal(sql.prepare('SELECT value FROM lia3_meta WHERE key=?').get('visual:'+user.id),undefined);
 });
+
+test('ordinary reference animation does not need a separate scene editor; explicit edits do',async()=>{
+ const {needsOpeningFrame,canContinueWithOriginalFrame}=await import('../public/static/js/lia-video-project.mjs');
+ for(const p of ['Faça um vídeo do Neymar driblando','Anime essa foto','Faça um vídeo desse jogador correndo','Faça essa pessoa sorrir','Faça um vídeo com a foto e um adversário'])assert.equal(needsOpeningFrame(p),false,p);
+ for(const p of ['Troque o fundo para azul','Mude a roupa e faça um vídeo','Recomponha a foto','Faça um vídeo com outro cenário','Faça um vídeo de corpo inteiro'])assert.equal(needsOpeningFrame(p),true,p);
+ for(const code of ['FRAME_CONTENT','FRAME_PROVIDER_REJECTED','FRAME_PROVIDER_ACCESS','FRAME_TIMEOUT',''])assert.equal(canContinueWithOriginalFrame(code),false,code);
+ for(const code of ['FRAME_COMPOSITION','FRAME_PROVIDER_CAPACITY','FRAME_REFERENCE_DIMENSIONS'])assert.equal(canContinueWithOriginalFrame(code),true,code);
+});
