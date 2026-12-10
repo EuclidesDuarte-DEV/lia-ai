@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const file=new URL('../public/assistente.html',import.meta.url);
 let h=readFileSync(file,'utf8');
 function replace(a,b){if(!h.includes(a))throw Error('Interface hook missing: '+a);h=h.replace(a,b);}
-replace('app.js?v=neural22','app.js?v=interface28-video43-voice45');
+replace('app.js?v=neural22','app.js?v=interface28-video43-voice45-plan1');
 // Keep the technical release in the health endpoint, not over the avatar.
 if(!h.includes('V2.0 Neural 22'))throw Error('Avatar version hook missing');
 h=h.replace(/<(span|div|small|p|b|strong)\b[^>]*>\s*V2\.0 Neural 22\s*<\/\1>/, '');
@@ -64,4 +64,12 @@ if(!js.includes(voiceWait))throw Error('Voice queue hook missing');
 js=js.replace(voiceWait,"label('Preparando áudio…','thinking'); const item = await pending.request();");
 js=js.replace("Voz neural indisponível; tentando voz portuguesa do dispositivo.","Iniciando voz portuguesa do dispositivo enquanto a Dora está indisponível ou aquecendo.");
 js+="\n// Warm the on-device voice once on page load, without speaking or requesting microphone permission.\nfunction warmVoice45(){if(!$('cloudVoiceToggle')?.checked)return;try{globalThis.speechSynthesis?.getVoices();void prepareKokoro().catch(()=>{});}catch{}}\nif(document.readyState==='complete')setTimeout(warmVoice45,0);else window.addEventListener('load',warmVoice45,{once:true});\n";
+// Reserve estimated spoken seconds before any LIA playback, including replay.
+const budgetHook="const request = () => voiceJob(phrase).then(job => ({ job })).catch(error => ({ error }));";
+if(!js.includes(budgetHook))throw Error('Voice budget hook missing');
+js=js.replace(budgetHook,"const request = () => reserveVoicePlayback(phrase).then(()=>voiceJob(phrase)).then(job => ({ job })).catch(error => ({ error }));");
+const replayHook="void speakLocal(lastVoiceAnswer,controller.signal,()=>label('Voz local iniciada…','speaking')).catch(failed).finally(finish);";
+if(!js.includes(replayHook))throw Error('Replay budget hook missing');
+js=js.replace(replayHook,"void unlockAudio();void reserveVoicePlayback(lastVoiceAnswer).then(()=>speakLocal(lastVoiceAnswer,controller.signal,()=>label('Voz local iniciada…','speaking'))).catch(failed).finally(finish);");
+js+="\nasync function reserveVoicePlayback(text){const seconds=Math.max(1,Math.ceil(String(text).trim().split(/\\s+/).length/2.2));for(let left=seconds;left>0;left-=120){const res=await fetch('/api/voice/budget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:Math.min(left,120)})});if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.detail||'Não foi possível reservar a cota de voz.');}}}\n";
 writeFileSync(app,js);
