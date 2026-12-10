@@ -61,7 +61,21 @@ export function requiresAttachedPhoto(prompt){
 // necessary only when the user explicitly requests a change to the starting image.
 export function needsOpeningFrame(prompt){
  const s=String(prompt).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- return /\b(?:troque|mude|altere|substitua|edite|recomponha|refaca|remova|adicione)\b.{0,55}\b(?:fundo|cenario|roupa|uniforme|enquadramento|foto|imagem|quadro inicial)\b/.test(s)||/\b(?:novo cenario|outra roupa|outro uniforme|outro cenario|enquadramento aberto|corpo inteiro)\b/.test(s)||/\b(?:coloque|insira)\b.{0,60}\b(?:novo cenario|outro lugar|outra roupa|outro uniforme)\b/.test(s);
+ // Framing, clothing and location described for the resulting video are not
+ // commands to edit the input image. Only an affirmative edit instruction
+ // triggers the separate image editor.
+ const clauses=s.split(/[.!?;,\n]+|\b(?:mas|porem|contudo|entretanto)\b/);
+ const edit=/\b(?:troque|mude|altere|substitua|edite|recomponha|refaca|remova|adicione|recorte|amplie)\b[^.!?;,\n]{0,40}\b(?:fundo|cenario|roupa|uniforme|enquadramento|foto|imagem|quadro inicial)\b/;
+ const explicitScene=/\b(?:coloque|insira)\b[^.!?;,\n]{0,50}\b(?:novo cenario|outro lugar|outra roupa|outro uniforme)\b/;
+ for(const clause of clauses){
+  const match=edit.exec(clause)||explicitScene.exec(clause);
+  if(!match)continue;
+  if(/\b(?:nao|nunca|sem|evite|dispense|pule)\b[^.!?;,\n]*$/.test(clause.slice(0,match.index)))continue;
+  // A direct-reference instruction cannot authorize a preceding optional
+  // edit implicitly; the explicit edit verb above is still required.
+  return true;
+ }
+ return false;
 }
 export function canContinueWithOriginalFrame(code){
  return ['FRAME_PROVIDER_CAPACITY','FRAME_PROVIDER_ERROR','FRAME_PROVIDER_INPUT','FRAME_INVALID','FRAME_TOO_LARGE','FRAME_REFERENCE_DIMENSIONS','FRAME_COMPOSITION','FRAME_QUOTA'].includes(code);

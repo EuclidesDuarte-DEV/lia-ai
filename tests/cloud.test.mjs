@@ -1120,8 +1120,8 @@ test('guest visual reference persists across navigation only inside the expiring
 
 test('ordinary reference animation does not need a separate scene editor; explicit edits do',async()=>{
  const {needsOpeningFrame,canContinueWithOriginalFrame}=await import('../public/static/js/lia-video-project.mjs');
- for(const p of ['Faça um vídeo do Neymar driblando','Anime essa foto','Faça um vídeo desse jogador correndo','Faça essa pessoa sorrir','Faça um vídeo com a foto e um adversário'])assert.equal(needsOpeningFrame(p),false,p);
- for(const p of ['Troque o fundo para azul','Mude a roupa e faça um vídeo','Recomponha a foto','Faça um vídeo com outro cenário','Faça um vídeo de corpo inteiro'])assert.equal(needsOpeningFrame(p),true,p);
+ for(const p of ['Faça um vídeo do Neymar driblando','Anime essa foto','Faça um vídeo desse jogador correndo','Faça essa pessoa sorrir','Faça um vídeo com a foto e um adversário','Faça um vídeo com outro cenário','Faça um vídeo de corpo inteiro','Não edite a imagem antes, use a foto original','Mostre o jogador com outro uniforme'])assert.equal(needsOpeningFrame(p),false,p);
+ for(const p of ['Troque o fundo para azul','Mude a roupa e faça um vídeo','Recomponha a foto','Altere o enquadramento da imagem','Coloque a pessoa em outro cenário'])assert.equal(needsOpeningFrame(p),true,p);
  for(const code of ['FRAME_CONTENT','FRAME_PROVIDER_REJECTED','FRAME_PROVIDER_ACCESS','FRAME_TIMEOUT',''])assert.equal(canContinueWithOriginalFrame(code),false,code);
  for(const code of ['FRAME_COMPOSITION','FRAME_PROVIDER_CAPACITY','FRAME_REFERENCE_DIMENSIONS'])assert.equal(canContinueWithOriginalFrame(code),true,code);
 });
@@ -1155,5 +1155,31 @@ test('reference route prefers modern short high quality generation without remov
  try{globalThis.fetch=async(u,o)=>{count++;assert.equal(new URL(u).origin,host);if(u.endsWith('/upload'))return Response.json(['/tmp/gradio/demo/ref.jpg']);assert.equal(JSON.parse(o.body).data[1].path,'/tmp/gradio/demo/ref.jpg');return new Response('content filter',{status:403});};
  const r=await req(e,'/api/workspace/video/free','POST',{prompt:'Faça um vídeo dessa pessoa sorrindo',reference_id:id,confirm_reference:true,confirm_external:true,duration_seconds:5,quality:'quality'},cookie);
  assert.equal(r.status,422);assert.equal((await r.json()).code,'FREE_VIDEO_CONTENT');assert.equal(count,2);
+ }finally{globalThis.fetch=original;}
+});
+
+test('the exact Portuguese sports request with full-body framing is direct image-to-video, not image editing',async()=>{
+ const {needsOpeningFrame}=await import('../public/static/js/lia-video-project.mjs');
+ const prompt='Crie um vídeo fotorrealista de 5 segundos usando a foto anexada como referência principal do Neymar.\n\nMostre Neymar com o uniforme do Barcelona, em um campo de futebol, realizando um drible sobre um zagueiro. Ele deve movimentar as pernas naturalmente, controlar a bola, fazer uma finta e ultrapassar o adversário, que deve reagir ao movimento.\n\nPreserve o rosto, o cabelo e a aparência da fotografia original. Mostre os dois jogadores de corpo inteiro, com movimentos fluidos, iluminação realista e qualidade cinematográfica.\n\nA câmera deve acompanhar a jogada naturalmente. Não gere uma fotografia estática, apresentação de imagens ou apenas efeito de zoom. Quero uma animação real, com movimentos corporais e interação física com a bola.';
+ assert.equal(needsOpeningFrame(prompt),false);
+ assert.equal(route(prompt,true).action,'video');
+ const {e}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const bytes=Uint8Array.of(255,216,255,1,255,217),form=new FormData();form.set('file',new File([bytes],'ref.jpg',{type:'image/jpeg'}));
+ const {id}=await(await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie},body:form}),e)).json();
+ let inference=0;
+ e.AI.run=async(model,args)=>{inference++;assert.doesNotMatch(model,/flux/i);return {response:JSON.stringify({face_visible:true,full_body:false,opponent_visible:false,ball_visible:false,named_subject:'Neymar'})};};
+ const prepare=new FormData();prepare.set('source_id',id);prepare.set('prompt',prompt);prepare.set('confirm_reference','true');prepare.set('reference',new File([bytes],'ref.jpg',{type:'image/jpeg'}));
+ const unnecessary=await worker.fetch(new Request(base+'/api/workspace/video/prepare',{method:'POST',headers:{cookie},body:prepare}),e);
+ assert.equal(unnecessary.status,409);assert.equal((await unnecessary.json()).code,'FRAME_NOT_REQUIRED');assert.equal(inference,0);
+ const original=globalThis.fetch,host='https://lightricks-ltx-2-5.hf.space';let uploaded=false,generated=false;
+ try{
+  globalThis.fetch=async(u,o)=>{
+   assert.equal(new URL(u).origin,host);
+   if(u.endsWith('/upload')){uploaded=true;assert.deepEqual(new Uint8Array(await o.body.get('files').arrayBuffer()),bytes);return Response.json(['/tmp/gradio/demo/ref.jpg']);}
+   if(u.endsWith('/call/run')){generated=true;assert.equal(JSON.parse(o.body).data[1].path,'/tmp/gradio/demo/ref.jpg');return Response.json({event_id:'fullBodyTest123'});}
+   return new Response('event: complete\ndata: '+JSON.stringify([{url:host+'/gradio_api/file=/tmp/gradio/demo/out.mp4'}])+'\n\n');
+  };
+  const r=await req(e,'/api/workspace/video/free','POST',{prompt,reference_id:id,reference_mode:'auto',confirm_reference:true,confirm_external:true,duration_seconds:5,quality:'quality'},cookie);
+  assert.equal(r.status,200);const result=await r.json();assert.equal(result.reference_used,true);assert.equal(result.reference_reason,'limited');assert.match(result.provider,/LTX-2\.5/);assert.equal(uploaded,true);assert.equal(generated,true);
  }finally{globalThis.fetch=original;}
 });

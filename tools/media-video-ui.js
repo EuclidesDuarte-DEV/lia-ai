@@ -240,6 +240,8 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
    }catch(err){
     if(controller.signal.aborted){smartText(node,'Geração cancelada.');return 'Vídeo cancelado.';}
     // Never route around a content refusal, access restriction or uncertain in-flight request.
+    if(err.code==='FRAME_NOT_REQUIRED'){preparedFrame=null;referenceId=attachedReference;sceneNotice='Foto original usada diretamente.';}
+    else{
     if(!canContinueWithOriginalFrame(err.code)){smartText(node,'Não consegui preparar a cena: '+err.message);return 'Preparação de cena não concluída.';}
     const notice=document.createElement('p');notice.className='chat-result';
     notice.textContent='O preparo da cena está indisponível. A foto original continua disponível; a alteração visual solicitada não foi aplicada.';
@@ -252,6 +254,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
     });
     if(!choice){smartText(node,'Geração cancelada.');return 'Vídeo cancelado.';}
     preparedFrame=null;referenceId=attachedReference;sceneNotice='Foto original utilizada; a alteração prévia não foi realizada.';
+    }
    }
   }
   for(let index=0;index<scenes.length;index++){

@@ -142,7 +142,7 @@ test('voice45 uses an installed Portuguese voice immediately during cold neural 
 });
 test('voice45 browser uses new voice assets and warms before the first message',()=>{
  const html=readFileSync(new URL('../public/assistente.html',import.meta.url),'utf8'),js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(html,/app\.js\?v=interface28-video46-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
+ assert.match(html,/app\.js\?v=interface28-video47-voice45/);assert.match(js,/lia-browser-voice\.mjs\?v=voice45/);assert.match(js,/warmVoice45/);assert.match(js,/addEventListener\('load',warmVoice45/);
 });
 
 test('photo video consent is disclosed inline before send, scoped to the exact photo and prompt',()=>{
@@ -175,4 +175,11 @@ test('video45 checks decoded motion before showing or joining a generated video'
  assert.match(js,/Prévia com movimento não verificado/);
  assert.match(js,/if\(!assessment.verified\).*VIDEO_MOTION_UNVERIFIED/);
  assert.match(js,/Tentar nova animação/);
+});
+
+test('video47 treats unnecessary image preparation as a direct animation without retrying a moderation refusal',()=>{
+ const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(js,/lia-video-project\.mjs\?v=47-direct/);
+ assert.match(js,/if\(err.code==='FRAME_NOT_REQUIRED'\)\{preparedFrame=null;referenceId=attachedReference/);
+ assert.match(js,/if\(!canContinueWithOriginalFrame\(err.code\)\)/);
 });

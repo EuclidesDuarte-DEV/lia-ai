@@ -147,6 +147,7 @@ export async function publicTools(r,e,p,m){
   if(form.get('confirm_reference')!=='true'||typeof sourceId!=='string'||!/^[a-f0-9]{32}$/.test(sourceId)||prompt.length<8||prompt.length>1500||!file||typeof file.arrayBuffer!=='function'||file.size>250000)return err(422,'Referência ou autorização inválida.');
   const original=await DB(e,"SELECT id FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",sourceId,e.account.id).first();
   if(!original)return err(404,'Foto não encontrada nesta conta.');
+  if(!needsOpeningFrame(prompt))return json({ok:false,code:'FRAME_NOT_REQUIRED',detail:'Este pedido é de animação direta. A foto original não precisa ser editada. Atualize a página para continuar com o motor de vídeo.'},409);
   const bytes=new Uint8Array(await file.arrayBuffer()),type=imageType(bytes);
   const dimensions=type&&referenceDimensions(bytes,type);
   if(!dimensions?.width||!dimensions?.height||dimensions.width>=512||dimensions.height>=512)return json({ok:false,code:'FRAME_REFERENCE_DIMENSIONS',detail:'O editor precisa de uma referência JPEG ou PNG com até 511 pixels em cada lado. Reanexe a foto para preparar a versão reduzida.'},422);
