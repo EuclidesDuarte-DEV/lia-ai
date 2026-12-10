@@ -27,10 +27,36 @@ export async function startGuest(r,e){
   await db(e,'INSERT INTO lia3_users(id,email,name,salt,password_hash,created_at) VALUES(?,?,?,?,?,?)',id,id+'@guest.invalid','Visitante','','',now()).run();
   return issue(e,id);
 }
+
+// Separate daily feature allowances. Keep the existing shared infrastructure safeguards.
+export const PLAN_LIMITS={visitor:{messages:10,voice:300,images:1,videos:1,documents:1,research:3},free:{messages:30,voice:1200,images:3,videos:3,documents:5,research:10}};
+function premiumPlan(e,a){return !!a&&!a.guest&&e.LIA_PREVIEW!=='true'&&(e.LIA_UNLIMITED_IMAGE_USER_ID?/^(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|legacy-owner)$/i.test(e.LIA_UNLIMITED_IMAGE_USER_ID)&&a.id===e.LIA_UNLIMITED_IMAGE_USER_ID:e.LIA_IMAGE_BOOTSTRAP_DISABLED!=='true'&&a.imageQuotaExempt===true);}
+export function planTier(e,a=e.account){return a?.guest?'visitor':premiumPlan(e,a)?'premium':'free';}
+async function planSubject(r,a){return a.guest?'visitor:'+await sha(r.headers.get('cf-connecting-ip')||'unknown'):'account:'+a.id;}
+const planKey=(kind,subject,day)=>'plan-v1:'+kind+':'+subject+':'+day;
+export async function planStatus(r,e,a){
+ if(e.LIA_PLAN_LIMITS!=='true'||!a)return null;
+ const tier=planTier(e,a),limits=PLAN_LIMITS[tier],day=Math.floor(now()/86400);
+ if(!limits)return {tier,limits:null,remaining:null,reset_at:(day+1)*86400};
+ const subject=await planSubject(r,a),remaining={};
+ await Promise.all(Object.keys(limits).map(async kind=>{const row=await db(e,'SELECT hits FROM lia3_auth_limits WHERE key=?',planKey(kind,subject,day)).first();remaining[kind]=Math.max(0,limits[kind]-Number(row?.hits||0));}));
+ return {tier,limits,remaining,reset_at:(day+1)*86400,voice_unit:'estimated_playback_seconds'};
+}
+export async function reservePlan(r,e,kind,amount=1){
+ if(e.LIA_PLAN_LIMITS!=='true'||!e.account)return null;
+ const tier=planTier(e),max=PLAN_LIMITS[tier]?.[kind];
+ if(max===undefined)return null;
+ if(!Number.isInteger(amount)||amount<1||amount>max)return fail(422,'Quantidade inválida.');
+ const day=Math.floor(now()/86400),key=planKey(kind,await planSubject(r,e.account),day);
+ const row=await db(e,'INSERT INTO lia3_auth_limits(key,hits,expires) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET hits=hits+excluded.hits WHERE hits+excluded.hits<=? RETURNING hits',key,amount,(day+1)*86400,max).first();
+ if(row)return null;
+ const labels={messages:'mensagens',voice:'voz',images:'imagens',videos:'vídeos',documents:'documentos',research:'pesquisas'};
+ return json({ok:false,code:tier==='visitor'?'GUEST_PLAN_LIMIT':'FREE_PLAN_LIMIT',resource:kind,detail:'Limite diário de '+labels[kind]+' atingido. '+(tier==='visitor'?'Crie uma conta gratuita ou volte após a renovação.':'Volte após a renovação da cota.'),reset_at:(day+1)*86400},429);
+}
 export async function access(r,e,p,m){
  if(!['/api/access/status','/api/access/login','/api/access/register','/api/access/logout','/api/access/guest'].includes(p))return null;
  await ensureSchema(e);
- if(p.endsWith('/status')&&m==='GET'){const a=await accountSession(r,e);return json({authenticated:!!a,guest:!!a?.guest,guest_available:guestEnabled(e),name:a?.name||null,remaining:a?null:0,trial_limit:0,requires_account:!a&&!guestEnabled(e),registration_open:true});}
+ if(p.endsWith('/status')&&m==='GET'){const a=await accountSession(r,e);return json({authenticated:!!a,guest:!!a?.guest,guest_available:guestEnabled(e),name:a?.name||null,remaining:a?null:0,trial_limit:0,requires_account:!a&&!guestEnabled(e),registration_open:true,plan:await planStatus(r,e,a)});}
  if(m!=='POST')return fail(405,'Método não permitido.');
  if(p.endsWith('/guest'))return startGuest(r,e);
  if(p.endsWith('/logout')){await db(e,'DELETE FROM lia3_sessions WHERE hash=?',await sha(cookie(r))).run();return json({ok:true},200,{'set-cookie':'lia3_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'});}
