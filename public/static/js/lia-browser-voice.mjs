@@ -31,9 +31,23 @@ export async function speakLocal(text,signal,onStart){
   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}speech.speak(utterance);
  });
 }
+export function hasLocalPortugueseVoice(){
+ try{return !!globalThis.speechSynthesis?.getVoices().some(v=>v.localService&&/^pt(?:[-_]|$)/i.test(v.lang));}catch{return false;}
+}
+// Bound neural wait only when an installed Portuguese voice can actually substitute.
+// Do not leave an abandoned synthesis running or leak the resulting object URL.
 export async function voiceJob(text){
- // Warm Kokoro independently; avoid holding a complete chat response for the model download.
- try{return await synthesize(text);}catch(error){return {fallback:true,phrase:text,detail:error.message};}
+ const fallback=detail=>({fallback:true,phrase:text,detail});
+ const local=hasLocalPortugueseVoice();
+ if(local&&!isPrepared()){
+  void prepare().catch(()=>{});
+  return fallback('Dora aquecendo em segundo plano.');
+ }
+ if(!local){try{return await synthesize(text);}catch(error){return fallback(error.message);}}
+ let timer,abandoned=false;
+ const job=synthesize(text).then(value=>{if(abandoned){if(value.local)URL.revokeObjectURL(value.audio_url);return fallback('Síntese neural excedeu a espera rápida.');}return value;},error=>fallback(error.message));
+ try{return await Promise.race([job,new Promise(resolve=>{timer=setTimeout(()=>{abandoned=true;reset(Error('Síntese neural lenta; usando voz local.'));resolve(fallback('Síntese neural lenta; usando voz local.'));},1800);})]);}
+ finally{clearTimeout(timer);}
 }
 
 // Reuse one media element on iOS: a new Audio() per sentence can lose autoplay permission.
