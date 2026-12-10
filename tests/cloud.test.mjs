@@ -1052,7 +1052,7 @@ test('edited images send the authorized original as multipart, keep its account 
  assert.equal((await (await req(e,'/api/history','GET',undefined,b)).json()).reference_id,null);
  let calls=0;
  e.AI.run=async(model,args)=>{
-  calls++;assert.match(model,/flux-2-klein-4b$/);
+  calls++;assert.match(model,/flux-2-klein-9b$/);
   const body=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();
   assert.deepEqual(Buffer.from(await body.get('input_image_0').arrayBuffer()),bytes);
   assert.match(body.get('prompt'),/Mude o fundo para verde/);
@@ -1065,4 +1065,29 @@ test('edited images send the authorized original as multipart, keep its account 
  assert.equal((await req(e,'/api/workspace/image','POST',request,a)).status,429);
  assert.equal(calls,1);
  await req(e,'/api/history','DELETE',undefined,a);assert.equal((await (await req(e,'/api/history','GET',undefined,a)).json()).reference_id,null);
+});
+
+test('visual reading accepts final answer shapes but never substitutes hidden reasoning',async()=>{
+ const {visionAnswer}=await import('../src/public-tools.mjs');
+ assert.equal(visionAnswer({response:'  Uma pessoa com camisa azul. '}),'Uma pessoa com camisa azul.');
+ assert.equal(visionAnswer({response:'',choices:[{message:{content:[{type:'reasoning',text:'private'},{type:'text',text:'Uma bandeira.'}]}}]}),'Uma bandeira.');
+ assert.equal(visionAnswer({result:{choices:[{message:{content:'Um capacete.'}}]}}),'Um capacete.');
+ assert.equal(visionAnswer({choices:[{message:{reasoning_content:'private',content:''}}]}),'');
+});
+test('visual endpoint disables reasoning, passes actual private image and parses final answer',async()=>{
+ const {e}=fixture();e.LIA_PUBLIC_TOOLS='true';
+ const cookie=await login(e);
+ const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+ const form=new FormData();form.set('file',new File([bytes],'visual.png',{type:'image/png'}));
+ const upload=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie},body:form}),e);
+ const {id}=await upload.json();assert.ok(id);
+ e.AI.run=async(model,args)=>{
+  assert.match(model,/gemma-4/);assert.equal(args.chat_template_kwargs.enable_thinking,false);
+  assert.equal(args.messages[1].content[1].image_url.url,'data:image/png;base64,'+bytes.toString('base64'));
+  return {response:'',choices:[{message:{content:[{type:'text',text:'Uma imagem pequena.'}]}}]};
+ };
+ const r=await req(e,'/api/workspace/vision','POST',{file_id:id,question:'Descreva a imagem'},cookie);
+ assert.equal(r.status,200);assert.equal((await r.json()).response,'Uma imagem pequena.');
+ const stream=await req(e,'/api/workspace/vision-stream','POST',{file_id:id,question:'O que aparece?'},cookie);
+ assert.equal(stream.status,200);assert.match(await stream.text(),/Uma imagem pequena/);
 });
