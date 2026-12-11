@@ -16,13 +16,14 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
   old?.getTracks().forEach(t=>t.stop());
   notify({active:false,pending:false,message:'Tela não compartilhada.'});
  }
- async function start(source=media){
+ async function start(source=media,{simple=false}={}){
   if(active()||pending)return false;
   if(typeof source?.getDisplayMedia!=='function'){notify({active:false,message:'Compartilhamento indisponível neste navegador. Use Chrome ou Edge no computador.'});return false;}
   const token=++generation;pending=true;
   notify({active:false,pending:true,message:'Escolha Janela do navegador ou Tela inteira para acompanhar as mudanças. Compartilhe somente o necessário.'});
   try{
-   const chosen=await source.getDisplayMedia({video:{displaySurface:'window',frameRate:{ideal:5,max:10}},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'include',surfaceSwitching:'include'});
+   const options=simple?{video:true,audio:false}:{video:{displaySurface:'window',frameRate:{ideal:5,max:10}},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'include',surfaceSwitching:'include'};
+   const chosen=await source.getDisplayMedia(options);
    if(token!==generation){chosen.getTracks().forEach(t=>t.stop());return false;}
    stream=chosen;const track=stream.getVideoTracks()[0];
    if(!track||track.readyState!=='live')throw Error('Nenhuma aba selecionada.');
@@ -30,7 +31,7 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
    track.addEventListener('ended',()=>{if(token===generation)stop();},{once:true});
    video=doc.createElement('video');video.muted=true;video.playsInline=true;video.srcObject=stream;
    await video.play();if(token!==generation)return false;
-   pending=false;notify({active:true,pending:false,surface,message:surface==='browser'?'Uma aba compartilhada. Para acompanhar outras abas, encerre e escolha Janela ou Tela inteira.':surface==='monitor'?'Tela inteira compartilhada. Evite exibir senhas e dados privados.':'Janela compartilhada. A LIA vê o conteúdo atual quando você pergunta.'});return true;
+   pending=false;notify({active:true,pending:false,surface,message:surface==='browser'?'Uma aba compartilhada. Para acompanhar outras abas, encerre e escolha Janela ou Tela inteira.':surface==='monitor'?'Tela inteira compartilhada. Evite exibir senhas e dados privados.':surface==='window'?'Janela compartilhada. A LIA vê o conteúdo atual quando você pergunta.':'Tela autorizada. O alcance depende da superfície selecionada no navegador.'});return true;
   }catch(error){
    if(token!==generation)return false;
    stop();notify({active:false,pending:false,message:error?.name==='NotAllowedError'?'Compartilhamento não autorizado ou cancelado.':'Não foi possível compartilhar. Retorne à LIA e escolha uma janela ou tela.'});return false;

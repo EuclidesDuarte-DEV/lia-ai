@@ -92,3 +92,12 @@ test('mobile assistance uses explicit video PiP start and stop, not a live scree
  assert.match(css,/lia-mobile-options:not\(\[open\]\) > :not\(summary\)/);
  assert.match(css,/--lia-compact-height:min\(410px,64dvh/);
 });
+
+test('mobile screen capture uses simple browser permission options only when available',async()=>{
+ const x=mock();assert.equal(await x.share.start(x.media,{simple:true}),true);
+ assert.deepEqual(x.options(),{video:true,audio:false});assert.equal(x.share.active(),true);x.share.stop();
+ const js=readFileSync('public/static/js/app.js','utf8');
+ assert.match(js,/if\(!floatingLia\)\{\s*const panel=/);
+ assert.match(js,/await screenShare\.start\(navigator\.mediaDevices,\{simple:true\}\)/);
+ assert.match(js,/const live=screenShare\.active\(\)/);
+});
