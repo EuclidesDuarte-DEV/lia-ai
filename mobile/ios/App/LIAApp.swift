@@ -16,8 +16,8 @@ struct CompanionView: View {
    HStack { Text("LIA AI Mobile").bold(); Spacer(); BroadcastPicker().frame(width: 48,height: 44) }
    Button(showAvatar ? "Ocultar vídeo" : "Abrir avatar flutuante") { showAvatar.toggle() }
    if showAvatar { NativeAvatar().frame(height: 170) }
-   Toggle("Autorizar perguntas sobre a tela por Siri", isOn: $siriConsent).font(.subheadline)
-   Text("Com ReplayKit ativo, diga à Siri para perguntar sobre a tela à LIA. Uma captura autorizada será enviada por pergunta. Evite senhas e informações privadas. A Siri pode aparecer na captura.").font(.caption)
+   Toggle("Autorizar Siri e Atalhos da LIA", isOn: $siriConsent).font(.subheadline)
+   Text("Use Conversar com LIA AI para conversar sem captura. Para ver a tela, inicie ReplayKit e use Perguntar sobre a tela com LIA AI. Uma imagem por pergunta; evite dados privados. A Siri pode aparecer na captura.").font(.caption)
    Button("Capturar em 8 segundos") {
     guard let d = UserDefaults(suiteName: group), let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else {status="Configure o App Group no Xcode.";return}
     try? FileManager.default.removeItem(at: folder.appendingPathComponent("screen.jpg"))
@@ -64,20 +64,19 @@ struct WebHost:UIViewRepresentable {
 struct NativeAvatar:UIViewControllerRepresentable {
  func makeUIViewController(context:Context)->AVPlayerViewController {
   let c=AVPlayerViewController()
-  c.player=AVPlayer(url:URL(string:"https://lia-ai.educamaisdigital.workers.dev/static/videos/lia-parada.mp4")!)
+  let player=AVQueuePlayer();context.coordinator.looper=AVPlayerLooper(player:player,templateItem:AVPlayerItem(url:URL(string:"https://lia-ai.educamaisdigital.workers.dev/static/videos/lia-parada.mp4")!));c.player=player
   c.allowsPictureInPicturePlayback=true
   c.canStartPictureInPictureAutomaticallyFromInline=true
   c.videoGravity = .resizeAspect
   try? AVAudioSession.sharedInstance().setCategory(.playback,mode:.moviePlayback)
   try? AVAudioSession.sharedInstance().setActive(true)
   c.player?.isMuted=true
-  c.player?.actionAtItemEnd = .none
-  context.coordinator.token=NotificationCenter.default.addObserver(forName:.AVPlayerItemDidPlayToEndTime,object:c.player?.currentItem,queue:.main){[weak c] _ in c?.player?.seek(to:.zero);c?.player?.play()}
+  // AVPlayerLooper queues the next item before the loop boundary.
   c.player?.play()
   return c
  }
  func updateUIViewController(_ c:AVPlayerViewController,context:Context){}
- class Coordinator {var token:NSObjectProtocol?;deinit{if let token{NotificationCenter.default.removeObserver(token)}}}
+ class Coordinator {var looper:AVPlayerLooper?}
  func makeCoordinator()->Coordinator{Coordinator()}
  static func dismantleUIViewController(_ c:AVPlayerViewController,coordinator:Coordinator){c.player?.pause();try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
 }

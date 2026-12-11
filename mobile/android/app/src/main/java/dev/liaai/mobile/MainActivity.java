@@ -11,6 +11,7 @@ public class MainActivity extends Activity {
    startActivityForResult(Build.VERSION.SDK_INT>=34?manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()):manager.createScreenCaptureIntent(),8);
   });root.addView(start);
   Button avatar=new Button(this);avatar.setText("Abrir avatar flutuante");avatar.setOnClickListener(v->startActivity(new Intent(this,AvatarActivity.class)));root.addView(avatar);
+  TextView help=new TextView(this);help.setText("Após autorizar a tela, use Conversar (sem captura) ou Ver tela na notificação. Você pode ditar a pergunta pelo teclado.");root.addView(help);
   Button use=new Button(this);use.setText("Revisar captura na LIA");use.setOnClickListener(v->{
    if(!trusted(web.getUrl()))return;String data=CaptureService.take();
    if(data==null){Toast.makeText(this,"Use Capturar tela na notificação primeiro.",Toast.LENGTH_LONG).show();return;}
