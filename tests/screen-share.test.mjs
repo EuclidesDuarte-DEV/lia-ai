@@ -99,7 +99,7 @@ test('mobile screen capture uses simple browser permission options only when ava
  assert.deepEqual(x.options(),{video:true,audio:false});assert.equal(x.share.active(),true);x.share.stop();
  const js=readFileSync('public/static/js/app.js','utf8');
  assert.match(js,/if\(!floatingLia\)\{\s*const panel=/);
- assert.match(js,/await screenShare\.start\(navigator\.mediaDevices,\{simple:true\}\)/);
+ assert.match(js,/await screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true\}\)/);
  assert.match(js,/const live=screenShare\.active\(\)/);
 });
 
@@ -112,4 +112,15 @@ test('capture permission reports unavailable, blocked and rejected separately fr
  assert.equal(await share.start(),false);assert.equal(share.active(),false);assert.equal(statuses.at(-1).code,'NOT_ALLOWED');
  const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/launcher\.setAttribute\('aria-pressed',String\(live\)\)/);
  assert.match(js,/if\(!screenShare\.supported\(\)\)\{syncMode\(\);tools\.open=true;return;\}/);
+});
+
+test('mobile prefers the whole display but cannot silently turn one tab into full-screen permission',async()=>{
+ const x=mock();assert.equal(await x.share.start(x.media,{wholeDisplay:true}),false);
+ assert.deepEqual(x.options(),{video:{displaySurface:'monitor'},audio:false,monitorTypeSurfaces:'include'});
+ assert.equal(x.track.readyState,'ended');assert.equal(x.share.active(),false);
+ const y=mock();y.track.getSettings=()=>({displaySurface:'monitor'});
+ assert.equal(await y.share.start(y.media,{wholeDisplay:true}),true);assert.equal(y.share.active(),true);
+ y.track.muted=true;y.track.dispatchEvent(new Event('mute'));assert.throws(()=>y.share.frame());
+ y.share.stop();
+ const z=mock();z.track.getSettings=()=>({displaySurface:'window'});assert.equal(await z.share.start(z.media,{wholeDisplay:true}),true);z.share.stop();
 });

@@ -33,22 +33,25 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
   old?.getTracks().forEach(t=>t.stop());
   notify({active:false,pending:false,message:'Tela não compartilhada.'});
  }
- async function start(source=media,{simple=false}={}){
+ async function start(source=media,{simple=false,wholeDisplay=false}={}){
   if(active()||pending)return false;
   const capability=captureAvailability(source,doc);if(!capability.ok){notify({active:false,pending:false,...capability});return false;}
   const token=++generation;pending=true;
-  notify({active:false,pending:true,message:'Escolha Janela do navegador ou Tela inteira para acompanhar as mudanças. Compartilhe somente o necessário.'});
+  notify({active:false,pending:true,message:wholeDisplay?'Autorize Tela inteira no seletor do sistema. Você pode encerrar a qualquer momento.':'Escolha Janela do navegador ou Tela inteira para acompanhar as mudanças. Compartilhe somente o necessário.'});
   try{
-   const options=simple?{video:true,audio:false}:{video:{displaySurface:'window',frameRate:{ideal:5,max:10}},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'include',surfaceSwitching:'include'};
+   const options=wholeDisplay?{video:{displaySurface:'monitor'},audio:false,monitorTypeSurfaces:'include'}:simple?{video:true,audio:false}:{video:{displaySurface:'window',frameRate:{ideal:5,max:10}},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'include',surfaceSwitching:'include'};
    const chosen=await source.getDisplayMedia(options);
    if(token!==generation){chosen.getTracks().forEach(t=>t.stop());return false;}
    stream=chosen;const track=stream.getVideoTracks()[0];
    if(!track||track.readyState!=='live')throw Error('Nenhuma aba selecionada.');
    const surface=track.getSettings?.().displaySurface||'unknown';
+   if(wholeDisplay&&surface==='browser'){stop();notify({active:false,pending:false,code:'TAB_ONLY',message:'O navegador autorizou somente uma aba. Para acompanhar as mudanças, tente autorizar Tela inteira. Se essa opção não existir, este navegador não oferece captura de todas as telas.'});return false;}
    track.addEventListener('ended',()=>{if(token===generation)stop();},{once:true});
+   const report=()=>{if(token!==generation)return;const actual=track.getSettings?.().displaySurface||'unknown';notify({active:true,pending:false,surface:actual,message:track.muted?'Captura pausada pelo sistema. A LIA não recebe imagens enquanto estiver pausada.':actual==='monitor'?'Tela inteira compartilhada. A LIA analisa somente quando você pergunta. Evite dados privados.':actual==='window'?'Janela autorizada. Somente esta janela é visível.':actual==='browser'?'Apenas uma aba autorizada.': 'Captura autorizada; o navegador não informa se abrange toda a tela.'});};
+   track.addEventListener('mute',report);track.addEventListener('unmute',report);
    video=doc.createElement('video');video.muted=true;video.playsInline=true;video.srcObject=stream;
    await video.play();if(token!==generation)return false;
-   pending=false;notify({active:true,pending:false,surface,message:surface==='browser'?'Uma aba compartilhada. Para acompanhar outras abas, encerre e escolha Janela ou Tela inteira.':surface==='monitor'?'Tela inteira compartilhada. Evite exibir senhas e dados privados.':surface==='window'?'Janela compartilhada. A LIA vê o conteúdo atual quando você pergunta.':'Tela autorizada. O alcance depende da superfície selecionada no navegador.'});return true;
+   pending=false;report();return true;
   }catch(error){
    if(token!==generation)return false;
    stop();notify({active:false,pending:false,...captureFailure(error)});return false;
