@@ -48,3 +48,17 @@ test('popup uses full chat content and flexible scrollable response with expansi
  assert.match(css,/\.lia-float-answer-text\{[^}]*overflow-y:auto/);assert.match(css,/data-expanded=true/);
  assert.doesNotMatch(app,/readout\(data.response.slice\(0,1200\)\)/);
 });
+
+test('mobile screenshot is converted locally and blob URL is revoked',async()=>{
+ const {screenshotFrame}=await import('../public/static/js/lia-screen.mjs');
+ let revoked=0,draws=0;const canvas={getContext:()=>({fillRect(){},drawImage(){draws++;}}),toDataURL:()=> 'data:image/jpeg;base64,AAAA'};
+ class ImageType{naturalWidth=1170;naturalHeight=2532;set src(value){this.onload();}}
+ const env={doc:{createElement:()=>canvas},urls:{createObjectURL:()=> 'blob:local',revokeObjectURL:()=>revoked++},ImageType};
+ const frame=await screenshotFrame({type:'image/png',size:1024},env);assert.equal(frame,'data:image/jpeg;base64,AAAA');assert.equal(draws,1);assert.equal(revoked,1);
+ await assert.rejects(screenshotFrame({type:'text/html',size:100},env),/Escolha uma imagem/);
+});
+test('unsupported mobile browsers get screenshot fallback without implying live sharing',()=>{
+ const js=readFileSync('public/static/js/app.js','utf8');const css=readFileSync('public/static/css/lia-interface.css','utf8');
+ assert.match(js,/Analisar print da tela/);assert.match(js,/Não é compartilhamento ao vivo/);assert.match(js,/askSharedScreen\(String\(input\).trim\(\),mobileScreenshot\)/);
+ assert.match(js,/if\(manualFrame\)clearMobileScreenshot/);assert.match(js,/frame,confirm_screen:true/);assert.match(css,/lia-mobile-screen\[hidden\]/);
+});

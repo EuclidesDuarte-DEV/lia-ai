@@ -207,3 +207,11 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
  .lia-interface[data-keyboard=open] .lia-video-permissions:not([open]){display:none}
 }
 @media(max-width:390px){.lia-interface .topbar .lia-account-indicator{max-width:74px;font-size:10px}.lia-interface #liaAvatarToggle span{display:none}.lia-interface .identity strong{font-size:15px}.lia-interface .message.assistant{font-size:15px}}
+
+/* Mobile visual help is a separate, explicit screenshot workflow, not live capture. */
+.lia-interface .lia-mobile-screen{width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.lia-interface .lia-mobile-screen[hidden],.lia-interface .lia-mobile-screen [hidden],.lia-interface .lia-screen-tools>[hidden]{display:none!important}
+.lia-interface .lia-mobile-screen .lia-companion-button{min-height:36px}
+.lia-interface .lia-mobile-screen img{max-width:54px;max-height:54px;object-fit:contain;border-radius:6px;border:1px solid var(--line)}
+.lia-interface .lia-mobile-screen p{flex:1 1 150px;font-size:11px;line-height:1.4;margin:0}
+@media(max-width:600px){.lia-interface .lia-mobile-screen p{flex:1 1 100%}.lia-interface .lia-mobile-screen{padding:1px 0}}

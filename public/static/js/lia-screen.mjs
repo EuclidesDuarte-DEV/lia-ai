@@ -61,3 +61,26 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
  }
  return {supported,active,start,stop,frame,freshFrame};
 }
+
+// Mobile fallback: the user deliberately selects a screenshot; no capture permission or
+// remote access is implied. Decode locally and send only after an explicit question.
+export async function screenshotFrame(file,{doc=globalThis.document,urls=globalThis.URL,ImageType=globalThis.Image}={}){
+ if(!file||!/^image\/(?:png|jpeg|webp|heic|heif)$/i.test(file.type)||file.size>20*1024*1024)throw Error('Escolha uma imagem de até 20 MB.');
+ const url=urls.createObjectURL(file);
+ try{
+  const image=new ImageType();
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Não consegui abrir a imagem. Use um print PNG ou JPEG.'));image.src=url;});
+  const width=image.naturalWidth,height=image.naturalHeight;
+  if(!width||!height)throw Error('Imagem inválida.');
+  const c=doc.createElement('canvas'),ctx=c.getContext('2d',{alpha:false});if(!ctx)throw Error('Não consegui preparar o print.');
+  let scale=Math.min(1,1440/Math.max(width,height));
+  for(let i=0;i<5;i++){
+   c.width=Math.max(1,Math.round(width*scale));c.height=Math.max(1,Math.round(height*scale));
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(image,0,0,c.width,c.height);
+   const result=c.toDataURL('image/jpeg',i===0?.84:.72);
+   if(result.startsWith('data:image/jpeg;base64,')&&result.length<=380000){c.width=c.height=1;return result;}
+   scale*=.75;
+  }
+  c.width=c.height=1;throw Error('Print muito grande. Recorte a imagem e tente novamente.');
+ }finally{urls.revokeObjectURL(url);}
+}
