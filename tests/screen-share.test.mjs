@@ -131,5 +131,18 @@ test('basic mobile chooser retains whole-display scope validation and never invo
  const y=mock();y.track.getSettings=()=>({displaySurface:'monitor'});assert.equal(await y.share.start(y.media,{wholeDisplay:true,simple:true}),true);y.share.stop();
  const statuses=[];const unsupported=createScreenShare({media:{},doc:{},notify:s=>statuses.push(s)});
  assert.equal(await unsupported.start(),false);assert.equal(statuses.at(-1).code,'API_UNAVAILABLE');assert.equal(unsupported.active(),false);
- const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/Compartilhar tela inteira/);assert.match(js,/Usar seletor padrão do navegador/);
+ const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/Compartilhar tela inteira/);assert.match(js,/Tentar preferência de tela inteira/);
+});
+
+test('mobile web companion requires capture first and a separate gesture for video PiP',async()=>{
+ const {mobileCompanionPhase}=await import('../public/static/js/lia-screen.mjs');
+ assert.equal(mobileCompanionPhase({pipActive:true}),'authorize');
+ assert.equal(mobileCompanionPhase({starting:true}),'authorizing');
+ assert.equal(mobileCompanionPhase({live:true,pipSupported:true}),'finish');
+ assert.equal(mobileCompanionPhase({live:true,pipSupported:true,pipActive:true}),'stop');
+ assert.equal(mobileCompanionPhase({live:true}),'stop');
+ const js=readFileSync('public/static/js/app.js','utf8');
+ assert.match(js,/launcher\.onclick=\(\)=>requestMobileCapture\(true\)/);
+ assert.match(js,/if\(screenShare\.active\(\)\)\{\s*if\(mini\?\.supported\(\)&&!mini\.active\(\)\)/);
+ assert.match(js,/stopButton\.onclick=\(\)=>void stopMobileCapture\(\)/);
 });

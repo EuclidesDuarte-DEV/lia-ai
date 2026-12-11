@@ -288,3 +288,5 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
 .lia-interface .lia-mobile-permission-row{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}.lia-mobile-permission-row button{font:inherit;font-size:12px;padding:6px 9px;border:0;border-radius:9px;background:#6541ce;color:white}.lia-mobile-permission-row button[aria-pressed=true]{background:#176b49}.lia-mobile-permission-row p{font-size:10px;line-height:1.25;margin:0;max-height:42px;overflow:auto;flex:1 1 120px}
 
 .lia-interface .lia-mobile-options button[hidden]{display:none!important}.lia-interface .lia-mobile-permission-row button{min-height:36px}.lia-interface .lia-mobile-permission-row p{max-height:none;line-height:1.35}
+
+.lia-interface .lia-mobile-permission-row button[hidden]{display:none!important}.lia-interface .lia-mobile-permission-row .lia-mobile-stop{background:var(--soft);color:var(--ink);border:1px solid var(--line)}

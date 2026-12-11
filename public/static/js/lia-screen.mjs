@@ -106,6 +106,14 @@ export async function screenshotFrame(file,{doc=globalThis.document,urls=globalT
  }finally{urls.revokeObjectURL(url);}
 }
 
+// On phones, the screen grant and video PiP require independent user gestures.
+// A video-only window never counts as a capture grant.
+export function mobileCompanionPhase({starting=false,live=false,pipSupported=false,pipActive=false}={}){
+ if(starting)return 'authorizing';
+ if(!live)return 'authorize';
+ if(pipSupported&&!pipActive)return 'finish';
+ return 'stop';
+}
 // Mobile video-only PiP: feature detection, never pretends to capture the display.
 export function mobileAvatarPiP(video,doc=globalThis.document){
  const supported=()=>Boolean(video&&(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')||doc?.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'));
@@ -118,7 +126,12 @@ export function mobileAvatarPiP(video,doc=globalThis.document){
  async function start(){
   if(!supported())throw Error('Mini-janela de vídeo indisponível neste navegador.');
   if(active())return true;
-  if(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')){video.webkitSetPresentationMode('picture-in-picture');void video.play().catch(()=>{});return true;}
+  if(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')){
+   // Initiate both operations in the same trusted click; do not await before opening PiP.
+   const playing=video.play();
+   try{video.webkitSetPresentationMode('picture-in-picture');}catch(error){void Promise.resolve(playing).catch(()=>{});video.pause?.();throw error;}
+   void Promise.resolve(playing).catch(()=>{});return true;
+  }
   await video.requestPictureInPicture();void video.play().catch(()=>{});return true;
  }
  async function toggle(){return active()?stop():start();}
