@@ -69,3 +69,12 @@ test('mobile video PiP requests a supported presentation mode without screen cap
  const pip=mobileAvatarPiP(video,{});assert.equal(pip.supported(),true);assert.equal(await pip.toggle(),true);assert.equal(video.webkitPresentationMode,'picture-in-picture');assert.equal(await pip.toggle(),false);
  await assert.rejects(mobileAvatarPiP({},{}).toggle(),/indisponível/);
 });
+
+test('mobile companion uses the same real avatar and voice controls, with readable answers and explicit optional video PiP',()=>{
+ const js=readFileSync('public/static/js/app.js','utf8'),css=readFileSync('public/static/css/lia-interface.css','utf8');
+ assert.match(js,/Abrir LIA Companion/);assert.match(js,/panel\.classList\.add\('lia-mobile-companion'\)/);
+ assert.match(js,/panel\.append\(response,tools,form\)/);assert.match(js,/latestAnswer\(dom.chat\)/);
+ assert.match(js,/void sendMessage\(text\)/);assert.match(js,/Vídeo flutuante \(opcional\)/);
+ assert.match(css,/lia-mobile-companion\[data-expanded=true\] \.portrait/);assert.match(css,/data-keyboard=open\] \.lia-mobile-companion \.portrait/);
+ assert.doesNotMatch(js,/mobileTools\.append\(avatarVideo,miniButton,miniStatus\)/);
+});
