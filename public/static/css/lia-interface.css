@@ -182,3 +182,6 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
 @media(prefers-reduced-motion:reduce){.lia-interface .portrait video.clip,.lia-interface .portrait video.neural{transition:none!important}}
 
 .lia-screen-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 8px}.lia-screen-tools button{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--panel);color:var(--ink);cursor:pointer}.lia-screen-tools p{flex:1 0 100%;font-size:11px;color:var(--muted);margin:0}.lia-screen-tools button[data-active=true]{border-color:#4b9f77;color:#267d51}.lia-screen-tools p:empty{display:none}
+
+.lia-interface [hidden]#liaFloatingButton,.lia-interface [hidden]#liaFloatingNotice,.lia-interface .lia-auto-float[hidden]{display:none!important}
+.lia-screen-tools{gap:4px;padding:4px 8px}.lia-screen-tools .lia-companion-button{font-weight:600;border-radius:999px;background:#7654cf;border:0;color:#fff;padding:7px 13px}.lia-screen-tools .lia-companion-button[data-active=true]{background:#176b49;color:#fff}.lia-screen-tools p{font-size:11px;line-height:1.3}

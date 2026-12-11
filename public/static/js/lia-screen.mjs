@@ -2,6 +2,7 @@
 export function screenQuestion(text){
  const s=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/\b(?:nao|nunca|sem)\s+(?:olhe|veja|analise|leia|observe|use|compartilhe)\b/.test(s))return false;
+ if(/^(?:lia[, ]+)?(?:onde (?:eu )?clic[oar]|o que (?:voce )?(?:esta vendo|ve|aparece|apareceu)|o que (?:eu )?faco agora|qual (?:e )?o proximo passo)\b/.test(s))return true;
  return /\b(?:tela|aba|janela|pagina)\b/.test(s)&&/\b(?:minha|essa|esta|nessa|nesta|aqui|outra|compartilhad[ao]|na tela|da tela|na aba|da aba)\b/.test(s)&&/\b(?:olh\w*|vej\w*|ver|analis\w*|lei[ao]|leia|observ\w*|mostr\w*|ajud\w*|explic\w*|o que|qual|como|onde|consegue|esta|tem)\b/.test(s);
 }
 export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=globalThis.document,notify=()=>{}}={}){
@@ -19,24 +20,24 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
   if(active()||pending)return false;
   if(typeof source?.getDisplayMedia!=='function'){notify({active:false,message:'Compartilhamento indisponível neste navegador. Use Chrome ou Edge no computador.'});return false;}
   const token=++generation;pending=true;
-  notify({active:false,pending:true,message:'Escolha a aba ou janela na permissão do navegador.'});
+  notify({active:false,pending:true,message:'Escolha Janela do navegador ou Tela inteira para acompanhar as mudanças. Compartilhe somente o necessário.'});
   try{
-   const chosen=await source.getDisplayMedia({video:{frameRate:{ideal:5,max:10}},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'exclude'});
+   const chosen=await source.getDisplayMedia({video:{displaySurface:'window',frameRate:{ideal:5,max:10}},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'include',surfaceSwitching:'include'});
    if(token!==generation){chosen.getTracks().forEach(t=>t.stop());return false;}
    stream=chosen;const track=stream.getVideoTracks()[0];
    if(!track||track.readyState!=='live')throw Error('Nenhuma aba selecionada.');
-   if(track.getSettings?.().displaySurface==='monitor')throw Error('Escolha somente uma aba ou janela.');
+   const surface=track.getSettings?.().displaySurface||'unknown';
    track.addEventListener('ended',()=>{if(token===generation)stop();},{once:true});
    video=doc.createElement('video');video.muted=true;video.playsInline=true;video.srcObject=stream;
    await video.play();if(token!==generation)return false;
-   pending=false;notify({active:true,pending:false,message:'Tela compartilhada. A IA recebe uma captura somente quando você pede análise. Evite senhas e dados privados.'});return true;
+   pending=false;notify({active:true,pending:false,surface,message:surface==='browser'?'Uma aba compartilhada. Para acompanhar outras abas, encerre e escolha Janela ou Tela inteira.':surface==='monitor'?'Tela inteira compartilhada. Evite exibir senhas e dados privados.':'Janela compartilhada. A LIA vê o conteúdo atual quando você pergunta.'});return true;
   }catch(error){
    if(token!==generation)return false;
-   stop();notify({active:false,pending:false,message:error?.name==='NotAllowedError'?'Compartilhamento não autorizado ou cancelado.':'Não foi possível compartilhar. Escolha uma aba ou janela.'});return false;
+   stop();notify({active:false,pending:false,message:error?.name==='NotAllowedError'?'Compartilhamento não autorizado ou cancelado.':'Não foi possível compartilhar. Retorne à LIA e escolha uma janela ou tela.'});return false;
   }
  }
  function frame(){
-  if(!active()||!video||video.readyState<2||!video.videoWidth||!video.videoHeight)throw Error('A tela não está disponível. Compartilhe uma aba e tente novamente.');
+  if(!active()||stream.getVideoTracks().some(t=>t.muted)||!video||video.readyState<2||!video.videoWidth||!video.videoHeight)throw Error('A tela não está disponível. Compartilhe uma aba e tente novamente.');
   const c=doc.createElement('canvas'),ratio=Math.min(1,1440/Math.max(video.videoWidth,video.videoHeight));
   c.width=Math.max(1,Math.round(video.videoWidth*ratio));c.height=Math.max(1,Math.round(video.videoHeight*ratio));
   const ctx=c.getContext('2d',{alpha:false});ctx.drawImage(video,0,0,c.width,c.height);
@@ -46,5 +47,17 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
   if(!image.startsWith('data:image/jpeg;base64,')||image.length>380000)throw Error('A captura excedeu o limite. Compartilhe uma janela menor.');
   return image;
  }
- return {supported,active,start,stop,frame};
+ async function freshFrame(){
+  if(!active())throw Error('Compartilhamento encerrado.');
+  const token=generation,source=video;
+  // Wait briefly for a decoded frame after switching tabs. No periodic uploads.
+  await new Promise(resolve=>{
+   let handle,done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(handle!==undefined)source?.cancelVideoFrameCallback?.(handle);resolve();};
+   const timer=setTimeout(finish,250);
+   if(typeof source?.requestVideoFrameCallback==='function')handle=source.requestVideoFrameCallback(finish);
+  });
+  if(token!==generation||source!==video||!active())throw Error('Compartilhamento alterado. Faça a pergunta novamente.');
+  return frame();
+ }
+ return {supported,active,start,stop,frame,freshFrame};
 }

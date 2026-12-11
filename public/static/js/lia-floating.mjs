@@ -15,12 +15,12 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
  function openFloating(fromTab=false){
   if(pip&&!pip.closed)return Promise.resolve(true);if(opening)return Promise.resolve(false);opening=true;automatic=fromTab;
   let request;
-  try{request=api.requestWindow({width:340,height:420});}catch(error){opening=false;automatic=false;tell('Falha ao abrir janela: '+error.name+'. Clique em Abrir LIA flutuante.');return Promise.resolve(false);}
+  try{request=api.requestWindow({width:360,height:440});}catch(error){opening=false;automatic=false;tell('Falha ao abrir janela: '+error.name+'. Clique em Abrir LIA flutuante.');return Promise.resolve(false);}
   return Promise.resolve(request).then(win=>{
    pip=win;closed=false;
    win.addEventListener('pagehide',()=>finish(),{once:true});
    const d=win.document;d.title='LIA AI — Flutuante';d.documentElement.lang='pt-BR';
-   const css=d.createElement('link');css.rel='stylesheet';css.href=new URL('/static/css/lia-floating.css?v=screen1',location.origin).href;d.head.append(css);d.body.className='lia-floating';
+   const css=d.createElement('link');css.rel='stylesheet';css.href=new URL('/static/css/lia-floating.css?v=screen2',location.origin).href;d.head.append(css);d.body.className='lia-floating';
    const make=(tag,text,cls)=>{const el=d.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;};
    const root=make('main','','lia-float-root'),head=make('header','','lia-float-head');
    const close=make('button','×');close.type='button';close.setAttribute('aria-label','Fechar LIA flutuante');close.onclick=()=>{finish(true);win.close();};head.append(make('strong','LIA AI'),close);
@@ -53,8 +53,16 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
    const feedback=make('p','','lia-float-feedback');feedback.setAttribute('aria-live','polite');
    const form=make('form','','lia-float-form'),input=make('input'),send=make('button','Enviar');input.placeholder='Fale ou digite…';input.maxLength=1500;input.setAttribute('aria-label','Mensagem para a LIA');send.type='submit';form.append(input,send);form.onsubmit=ev=>{ev.preventDefault();const text=input.value.trim();if(text&&onSend(text)!==false)input.value='';};
    const screenPanel=screenControls?make('div','','lia-float-screen'):null;
-   if(screenPanel){const share=make('button','Compartilhar aba'),status=make('p');share.type='button';status.setAttribute('role','status');share.onclick=()=>screenControls.toggle(win.navigator?.mediaDevices);screenControls.bind(share,status);screenPanel.append(share,status);const ask=make('button','Ver tela');ask.type='submit';ask.title='Enviar uma captura autorizada com a pergunta';form.append(ask);form.onsubmit=ev=>{ev.preventDefault();const text=input.value.trim();if(!text)return;if(ev.submitter===ask){if(screenControls.ask(text)!==false)input.value='';}else if(onSend(text)!==false)input.value='';};}
-   const sync=()=>{syncAvatar();mic.textContent=micLabel.textContent;stop.disabled=stopButton.disabled;feedback.textContent=readout.textContent;state.textContent=stateLabel?.textContent||'LIA pronta';};
+   if(screenPanel){
+    const share=make('button','Ativar acompanhamento'),status=make('p');
+    share.type='button';status.setAttribute('role','status');share.onclick=()=>screenControls.toggle(win.navigator?.mediaDevices);
+    screenControls.bind(share,status);screenPanel.append(share,status);
+    form.onsubmit=ev=>{ev.preventDefault();const text=input.value.trim();if(!text)return;
+     const sent=screenControls.active()?screenControls.ask(text):onSend(text);
+     if(sent!==false)input.value='';
+    };
+   }
+   const sync=()=>{syncAvatar();mic.textContent=micLabel.textContent;stop.disabled=stopButton.disabled;const info=readout.textContent||'';feedback.textContent=/Modelo\s+.*(?:primeiro texto|primeira voz)|@cf\/.*(?:primeiro texto|primeira voz)/i.test(info)?'':info;feedback.hidden=!feedback.textContent;mic.textContent=/iniciar conversa|iniciar escuta/i.test(micLabel.textContent)?'Conversar':micLabel.textContent;if(screenControls){input.placeholder=screenControls.active()?'Pergunte sobre a tela…':'Fale ou digite…';send.title=screenControls.active()?'Enviar pergunta e captura autorizada':'Enviar mensagem';}state.textContent=stateLabel?.textContent||'LIA pronta';};
    observer=new MutationObserver(sync);for(const el of [micLabel,readout,stateLabel].filter(Boolean))observer.observe(el,{childList:true,subtree:true,characterData:true});observer.observe(stopButton,{attributes:true,attributeFilter:['disabled']});
    observer.observe(portrait,{attributes:true,attributeFilter:['data-avatar-src']});
    root.append(head,stage,state,controls,feedback);if(screenPanel)root.append(screenPanel);root.append(form);d.body.append(root);sync();button.textContent='LIA flutuante aberta';button.setAttribute('aria-pressed','true');tell('Janela aberta. Troque de aba normalmente. Feche pelo X para encerrar a escuta.');return true;
@@ -74,5 +82,5 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
  autoSetting?.addEventListener('change',()=>{if(autoSetting.checked){rememberDismissal(false);tell(waiting);}else tell('Abertura automática desativada. A abertura manual continua disponível.');});
  window.document?.addEventListener?.('visibilitychange',()=>{if(window.document.visibilityState==='visible'&&automatic&&pip){const win=pip;finish(false,true);win.close();}});
  window.addEventListener('pagehide',()=>{if(pip){try{pip.close();}catch{}finish();}},{once:true});
- return {open:()=>{rememberDismissal(false);return openFloating(false);},onTabSwitch,isOpen:()=>!!pip&&!pip.closed};
+ return {open:()=>{rememberDismissal(false);return openFloating(false);},close:()=>{if(pip){const win=pip;finish(true);win.close();}},onTabSwitch,isOpen:()=>!!pip&&!pip.closed};
 }
