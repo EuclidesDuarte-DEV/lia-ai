@@ -1,0 +1,15 @@
+name: Validate iOS Companion prototype
+on:
+  push:
+    branches: [v2-cloud-rc1]
+    paths: ['mobile/ios/**', '.github/workflows/validate-ios-companion.yml']
+jobs:
+  simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          command -v xcodegen || brew install xcodegen
+          cd mobile/ios
+          xcodegen generate
+          xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

@@ -17,6 +17,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/Group.entitlements
     dependencies:
       - target: Broadcast
+      - target: SafariCompanion
   Broadcast:
     type: app-extension
     platform: iOS
@@ -26,4 +27,18 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.broadcast
         INFOPLIST_FILE: Broadcast/Info.plist
         CODE_SIGN_ENTITLEMENTS: Broadcast/Group.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  SafariCompanion:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Safari/SafariWebExtensionHandler.swift
+      - path: Safari/Resources
+        type: group
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.safari
+        INFOPLIST_FILE: Safari/Info.plist
         APPLICATION_EXTENSION_API_ONLY: YES

@@ -58,4 +58,5 @@ execFileSync(process.execPath,['--check','public/static/js/app.js'],{stdio:'inhe
 execFileSync(process.execPath,['--test','tests/voice-ui.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/avatar-states.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/screen-share.test.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--test','tests/safari-companion.test.mjs'],{stdio:'inherit'});
 console.log('LIA RC1 source ready. Production and real model readiness are not asserted.');
