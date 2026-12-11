@@ -39,6 +39,7 @@ execFileSync(process.execPath,['tools/floating-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/media-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/interface-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/avatar-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['tools/screen-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-interface.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/interface-ui.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-video-clip.mjs'],{stdio:'inherit'});
@@ -56,4 +57,5 @@ execFileSync(process.execPath,['--check','public/static/js/lia-kokoro-worker.js'
 execFileSync(process.execPath,['--check','public/static/js/app.js'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/voice-ui.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/avatar-states.test.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--test','tests/screen-share.test.mjs'],{stdio:'inherit'});
 console.log('LIA RC1 source ready. Production and real model readiness are not asserted.');

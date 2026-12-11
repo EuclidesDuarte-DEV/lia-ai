@@ -22,3 +22,5 @@ html,body.lia-floating{margin:0!important;padding:0!important;width:100%;height:
 .lia-float-stage{position:relative;overflow:hidden;border-radius:14px}
 .lia-float-clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%}
 .lia-float-clip[hidden]{display:none}
+
+.lia-float-screen{display:flex;align-items:center;gap:6px}.lia-float-screen button{flex:none;font-size:11px}.lia-float-screen p{font-size:10px;line-height:1.3;margin:0;color:#c6d3ed}.lia-float-form button{font-size:12px;padding:7px}.lia-float-avatar{height:clamp(75px,calc(100vh - 210px),245px)}

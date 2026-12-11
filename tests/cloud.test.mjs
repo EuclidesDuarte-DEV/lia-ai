@@ -1250,3 +1250,22 @@ test('focused retrieval ignores generic greetings and ranks accent-normalized ol
  assert.equal(bounded.at(-1).id,19);
  assert.equal(rankNotes([{status:'published',title:'Cartão bancário',keywords:'fraude',content:'orientação'}],'qual seria melhor').length,0);
 });
+
+test('screen analysis requires explicit authorization, validates pixels and never stores frames or crosses threads',async()=>{
+ const {e,sql,calls}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const a=(await(await req(e,'/api/conversations','POST',{},cookie)).json()).id,b=(await(await req(e,'/api/conversations','POST',{},cookie)).json()).id;
+ await req(e,'/api/chat','POST',{message:'Contexto exclusivo AURORA'},cookie,{'x-lia-conversation':a}).then(x=>x.text());
+ await req(e,'/api/chat','POST',{message:'Contexto exclusivo VERDE'},cookie,{'x-lia-conversation':b}).then(x=>x.text());
+ const jpeg=Uint8Array.of(255,216,255,192,0,8,8,0,32,0,32,0,255,217);
+ const frame='data:image/jpeg;base64,'+btoa(String.fromCharCode(...jpeg)),data={question:'Onde clico nesta tela?',frame,confirm_screen:true};
+ const path='/api/workspace/screen/ask',headers={'x-lia-conversation':a};
+ assert.equal((await req(e,path,'POST',{...data,confirm_screen:false},cookie,headers)).status,422);
+ assert.equal((await req(e,path,'POST',{...data,frame:'data:image/jpeg;base64,AAAA'},cookie,headers)).status,422);
+ assert.equal((await req(e,path,'POST',data,'',headers)).status,403);
+ const response=await req(e,path,'POST',data,cookie,headers);assert.equal(response.status,200);
+ const result=await response.json();assert.equal(result.screen_analyzed,true);assert.equal(result.frame_stored,false);
+ const last=calls.at(-1).args.messages;assert.equal(last[1].content[1].image_url.url,frame);assert.match(last[0].content,/AURORA/);assert.doesNotMatch(last[0].content,/VERDE/);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia3_files').get().n,0);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia3_outputs').get().n,0);
+ assert.doesNotMatch(JSON.stringify(sql.prepare('SELECT * FROM lia3_turns').all()),/data:image/);
+});
