@@ -12,3 +12,12 @@ test('native Android avatar state is driven by actual speech callbacks and has s
  assert.match(s,/onStart\(String id\)\{if\(!closed\)state\("speaking"\)/);assert.match(s,/onDone\(String id\)\{if\(!closed\)state\("idle"\)/);
  assert.match(a,/lia-falando\.mp4/);assert.match(a,/setActions/);assert.match(a,/setAction\("stop"\)/);assert.match(ios,/AVPlayerLooper/);
 });
+
+test('Android companion launches avatar only after actual display and has explicit PiP questions',()=>{
+ const main=read('mobile/android/app/src/main/java/dev/liaai/mobile/MainActivity.java'),s=read('mobile/android/app/src/main/java/dev/liaai/mobile/CaptureService.java'),a=read('mobile/android/app/src/main/java/dev/liaai/mobile/AvatarActivity.java'),q=read('mobile/android/app/src/main/java/dev/liaai/mobile/QuestionActivity.java');
+ assert.match(main,/if\(CaptureService\.isActive\(\)\)\{launchPending=false/);assert.match(s,/activeCapture=display!=null/);assert.match(a,/QuestionActivity\.class/);assert.match(q,/Autorizar captura e enviar/);assert.match(q,/finishAndRemoveTask\(\)/);
+});
+test('iOS screen questions verify a fresh ReplayKit heartbeat rather than stale flag',()=>{
+ const b=read('mobile/ios/Broadcast/SampleHandler.swift'),i=read('mobile/ios/App/ScreenIntent.swift');
+ assert.match(b,/d\.set\(now,forKey:"broadcastHeartbeat"\)/);assert.match(i,/age>=0 && age<15/);assert.match(i,/guard let d,let file,live\(d\)/);
+});

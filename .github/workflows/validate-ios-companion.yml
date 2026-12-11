@@ -12,4 +12,9 @@ jobs:
           command -v xcodegen || brew install xcodegen
           cd mobile/ios
           xcodegen generate
-          xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/simulator build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lia-ios-simulator-only
+          path: mobile/ios/build/simulator/Build/Products/Debug-iphonesimulator/LIAMobile.app
+          retention-days: 3

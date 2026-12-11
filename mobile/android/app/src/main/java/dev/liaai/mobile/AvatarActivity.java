@@ -5,9 +5,10 @@ public class AvatarActivity extends Activity {
  private VideoView video;private String state="";private boolean registered,entered;
  private final BroadcastReceiver receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){showState(CaptureService.currentAvatarState());}};
  private PictureInPictureParams params(){
-  PendingIntent open=PendingIntent.getActivity(this,5,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),PendingIntent.FLAG_IMMUTABLE);
+  PendingIntent talk=PendingIntent.getActivity(this,5,new Intent(this,QuestionActivity.class).setAction("talk").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK),PendingIntent.FLAG_IMMUTABLE);
+  PendingIntent ask=PendingIntent.getActivity(this,7,new Intent(this,QuestionActivity.class).setAction("ask").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK),PendingIntent.FLAG_IMMUTABLE);
   PendingIntent stop=PendingIntent.getService(this,6,new Intent(this,CaptureService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
-  return new PictureInPictureParams.Builder().setAspectRatio(new Rational(9,16)).setActions(Arrays.asList(new RemoteAction(Icon.createWithResource(this,android.R.drawable.ic_menu_view),"Abrir LIA","Abrir conversa",open),new RemoteAction(Icon.createWithResource(this,android.R.drawable.ic_menu_close_clear_cancel),"Parar tela","Encerrar captura",stop))).build();
+  return new PictureInPictureParams.Builder().setAspectRatio(new Rational(9,16)).setActions(Arrays.asList(new RemoteAction(Icon.createWithResource(this,android.R.drawable.ic_btn_speak_now),"Conversar","Conversar sem captura",talk),new RemoteAction(Icon.createWithResource(this,android.R.drawable.ic_menu_view),"Ver tela","Perguntar sobre tela autorizada",ask),new RemoteAction(Icon.createWithResource(this,android.R.drawable.ic_menu_close_clear_cancel),"Parar tela","Encerrar captura",stop))).build();
  }
  @Override public void onCreate(Bundle b){super.onCreate(b);video=new VideoView(this);setContentView(video);
   if(!getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)){android.widget.Toast.makeText(this,"Este aparelho não oferece janela flutuante.",0).show();finish();return;}

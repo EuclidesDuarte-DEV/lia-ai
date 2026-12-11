@@ -36,6 +36,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
  static var busy=false
  static let group="group.dev.liaai.mobile"
  static let origin="https://lia-ai.educamaisdigital.workers.dev"
+ static func live(_ d:UserDefaults?)->Bool{guard let d,d.bool(forKey:"broadcastActive") else{return false};let age=Date().timeIntervalSince1970-d.double(forKey:"broadcastHeartbeat");return age>=0 && age<15}
  static func run(_ input:String, visual:Bool=true) async -> String {
   guard !busy else{return "Já estou respondendo a uma pergunta."}
   let question=input.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -49,10 +50,10 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
   defer{if visual{d?.removeObject(forKey:"intentCapture");if let file{try? FileManager.default.removeItem(at:file)}}}
   var captured:Data?
   if visual {
-   guard let d,let file,d.bool(forKey:"broadcastActive") else{return "Inicie a transmissão ReplayKit na LIA primeiro."}
+   guard let d,let file,live(d) else{return "Inicie a transmissão ReplayKit na LIA primeiro."}
    d.set(["id":id,"at":Date().timeIntervalSince1970+2.0],forKey:"intentCapture")
    for _ in 0..<32 {
-    if Task.isCancelled || !d.bool(forKey:"broadcastActive"){return "O compartilhamento foi interrompido."}
+    if Task.isCancelled || !live(d){return "O compartilhamento foi interrompido."}
     if let bytes=try? Data(contentsOf:file),bytes.count<=285000,bytes.count>4{captured=bytes;break}
     try? await Task.sleep(nanoseconds:250_000_000)
    }
@@ -62,7 +63,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
    WKWebsiteDataStore.default().httpCookieStore.getAllCookies{continuation.resume(returning:$0)}
   }
   guard let sessionCookie=cookies.first(where:{$0.name=="lia3_session" && $0.domain.trimmingCharacters(in:CharacterSet(charactersIn:"."))=="lia-ai.educamaisdigital.workers.dev" && ($0.expiresDate ?? Date.distantFuture)>Date()}) else{return "Entre na sua conta da LIA pelo aplicativo primeiro."}
-  guard !Task.isCancelled,UserDefaults.standard.bool(forKey:"liaSiriScreenConsent"),!visual || d?.bool(forKey:"broadcastActive")==true else{return "Pedido interrompido."}
+  guard !Task.isCancelled,UserDefaults.standard.bool(forKey:"liaSiriScreenConsent"),!visual || live(d) else{return "Pedido interrompido."}
   let path=visual ? "/api/workspace/screen/ask" : "/api/chat"
   var request=URLRequest(url:URL(string:origin+path)!)
   request.httpMethod="POST";request.timeoutInterval=60
@@ -80,7 +81,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
    let (data,response)=try await session.data(for:request)
    guard let http=response as? HTTPURLResponse else{return "Não consegui consultar a LIA."}
    if http.statusCode==429{return "Limite de solicitações atingido."}
-   guard http.statusCode==200,!Task.isCancelled,!visual || d?.bool(forKey:"broadcastActive")==true,data.count<=256000 else{return "Não consegui concluir a pergunta. Verifique a sessão."}
+   guard http.statusCode==200,!Task.isCancelled,!visual || live(d),data.count<=256000 else{return "Não consegui concluir a pergunta. Verifique a sessão."}
    if visual {
     guard let result=try JSONSerialization.jsonObject(with:data) as? [String:Any],result["screen_analyzed"] as? Bool==true,let answer=result["response"] as? String,!answer.isEmpty else{return "Não consegui analisar a tela."}
     return String(answer.prefix(3500))

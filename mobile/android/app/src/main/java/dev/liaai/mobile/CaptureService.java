@@ -7,6 +7,8 @@ public class CaptureService extends Service {
  private volatile String question;private volatile long captureAfter;private volatile boolean closed,asking;private volatile HttpURLConnection connection;private final ExecutorService network=Executors.newSingleThreadExecutor();private TextToSpeech speech;private boolean speechReady;
  static final String AVATAR_STATE="dev.liaai.mobile.AVATAR_STATE";private static volatile String avatarState="idle";
  static String currentAvatarState(){return avatarState;}
+ private static volatile boolean activeCapture;
+ static boolean isActive(){return activeCapture;}
  private void state(String value){avatarState=value;sendBroadcast(new Intent(AVATAR_STATE).setPackage(getPackageName()).putExtra("state",value));}
  static synchronized String take(){String out=SystemClock.elapsedRealtime()<expires?frame:null;clear();return out;}
  static synchronized void clear(){frame=null;expires=0;}
@@ -16,7 +18,7 @@ public class CaptureService extends Service {
   if(i==null){stopSelf();return START_NOT_STICKY;}
   if("stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
   if("ask".equals(i.getAction())||"talk".equals(i.getAction())){
-   Bundle input=RemoteInput.getResultsFromIntent(i);CharSequence value=input==null?null:input.getCharSequence("question");
+   Bundle input=RemoteInput.getResultsFromIntent(i);CharSequence value=input==null?i.getStringExtra("explicit_question"):input.getCharSequence("question");
    if(projection!=null&&!asking&&value!=null&&!getSystemService(KeyguardManager.class).isDeviceLocked()){
     String q=value.toString().trim();if(!q.isEmpty()&&q.length()<=2000){asking=true;state("thinking");if("talk".equals(i.getAction())){notice("LIA está pensando…",null);ask(q,null);return START_NOT_STICKY;}question=q;captureAfter=SystemClock.elapsedRealtime()+3000;requestUntil=captureAfter+5000;notice("Feche a notificação. A LIA capturará a tela atual em 3 segundos.",null);handler.postDelayed(()->{if(question!=null){question=null;requestUntil=0;asking=false;state("idle");notice("Não consegui obter uma imagem. Tente novamente.",null);}},8500);}
    }return START_NOT_STICKY;
@@ -36,12 +38,12 @@ public class CaptureService extends Service {
    projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopSelf();}@Override public void onCapturedContentResize(int w,int h){if(w>0&&h>0&&display!=null)resize(w,h);}},handler);
    DisplayMetrics dm=getResources().getDisplayMetrics();width=dm.widthPixels;height=dm.heightPixels;
    if(Build.VERSION.SDK_INT>=30){android.graphics.Rect bounds=getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();width=bounds.width();height=bounds.height();}
-   configureReader(width,height);display=projection.createVirtualDisplay("LIA authorized capture",width,height,dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
+   configureReader(width,height);display=projection.createVirtualDisplay("LIA authorized capture",width,height,dm.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);activeCapture=display!=null;if(!activeCapture)throw new IllegalStateException("Display unavailable");
   }catch(Exception e){stopSelf();}
   return START_NOT_STICKY;
  }
  private void configureReader(int w,int h){reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);reader.setOnImageAvailableListener(r->{try(Image image=r.acquireLatestImage()){
-  if(image==null||requestUntil==0||SystemClock.elapsedRealtime()>requestUntil||SystemClock.elapsedRealtime()<captureAfter)return;
+  if(image==null||getSystemService(KeyguardManager.class).isDeviceLocked()||requestUntil==0||SystemClock.elapsedRealtime()>requestUntil||SystemClock.elapsedRealtime()<captureAfter)return;
   requestUntil=0;Image.Plane p=image.getPlanes()[0];int iw=image.getWidth(),ih=image.getHeight();
   Bitmap padded=Bitmap.createBitmap(p.getRowStride()/p.getPixelStride(),ih,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(p.getBuffer());Bitmap crop=Bitmap.createBitmap(padded,0,0,iw,ih);
   float scale=Math.min(1f,1440f/Math.max(iw,ih));Bitmap small=Bitmap.createScaledBitmap(crop,Math.max(1,(int)(iw*scale)),Math.max(1,(int)(ih*scale)),true);
@@ -51,7 +53,7 @@ public class CaptureService extends Service {
   if(small!=crop)small.recycle();if(crop!=padded)crop.recycle();padded.recycle();
  }catch(Exception ignored){}},handler);}
  private void resize(int w,int h){if(w==width&&h==height)return;try{ImageReader old=reader;configureReader(w,h);display.resize(w,h,getResources().getDisplayMetrics().densityDpi);display.setSurface(reader.getSurface());old.close();width=w;height=h;}catch(Exception e){stopSelf();}}
- @Override public void onDestroy(){closed=true;state("idle");question=null;requestUntil=0;clear();if(connection!=null)connection.disconnect();network.shutdownNow();if(speech!=null){speech.stop();speech.shutdown();}if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(thread!=null)thread.quitSafely();super.onDestroy();}
+ @Override public void onDestroy(){activeCapture=false;closed=true;state("idle");question=null;requestUntil=0;clear();if(connection!=null)connection.disconnect();network.shutdownNow();if(speech!=null){speech.stop();speech.shutdown();}if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(thread!=null)thread.quitSafely();super.onDestroy();}
 
  private Notification notification(String status,String answer){
   PendingIntent cap=PendingIntent.getService(this,1,new Intent(this,CaptureService.class).setAction("capture"),PendingIntent.FLAG_IMMUTABLE);

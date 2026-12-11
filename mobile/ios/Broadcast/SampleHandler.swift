@@ -5,12 +5,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
  private let group="group.dev.liaai.mobile"
  private let context=CIContext()
  private var lastIntentCheck:TimeInterval=0
- override func broadcastStarted(withSetupInfo setupInfo:[String:NSObject]?){clear();UserDefaults(suiteName:group)?.set(true,forKey:"broadcastActive")}
- override func broadcastFinished(){clear();UserDefaults(suiteName:group)?.set(false,forKey:"broadcastActive")}
+ private var lastHeartbeat:TimeInterval=0
+ override func broadcastStarted(withSetupInfo setupInfo:[String:NSObject]?){clear();UserDefaults(suiteName:group)?.set(true,forKey:"broadcastActive");UserDefaults(suiteName:group)?.set(Date().timeIntervalSince1970,forKey:"broadcastHeartbeat")}
+ override func broadcastFinished(){clear();UserDefaults(suiteName:group)?.set(false,forKey:"broadcastActive");UserDefaults(suiteName:group)?.removeObject(forKey:"broadcastHeartbeat")}
  private func clear(){UserDefaults(suiteName:group)?.removeObject(forKey:"intentCapture");UserDefaults(suiteName:group)?.removeObject(forKey:"captureAt");if let folder=FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:group){try? FileManager.default.removeItem(at:folder.appendingPathComponent("screen.jpg"))}}
  override func processSampleBuffer(_ sampleBuffer:CMSampleBuffer,with sampleBufferType:RPSampleBufferType){
   guard sampleBufferType == .video,let d=UserDefaults(suiteName:group),let folder=FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:group) else{return}
   let now=Date().timeIntervalSince1970
+  if now-lastHeartbeat>=1 {lastHeartbeat=now;d.set(now,forKey:"broadcastHeartbeat")}
   guard now-lastIntentCheck>=0.15 else{return};lastIntentCheck=now
   var fileName="screen.jpg"
   if let request=d.dictionary(forKey:"intentCapture"),let raw=request["id"] as? String,let id=UUID(uuidString:raw),let at=request["at"] as? Double,now>=at {
