@@ -10,6 +10,11 @@ const required = [
  'src/worker.mjs','src/neural.mjs','src/documents.mjs','migrations/0001_v2.sql','migrations/0002_reviewed_seed.sql'
 ];
 const hashes = {
+ 'public/static/videos/lia-pensando-mudo.mp4':'75c21a97efdd8a9d251d33b1f10f28e4cb5b53d61272464707d3fc583aa44b00',
+ 'public/static/videos/lia-pensando-v2.mp4':'24f5b9bbc2fb6354bfdca718663563d1f85c84d02c4092bda96d6d86e9c0600c',
+ 'public/static/videos/lia-parada.mp4':'af0010695ad041e5c3a1fa64c78c6ef58dfc854778257cef80fd2546a699524b',
+ 'public/static/videos/lia-falando.mp4':'54be98d8d7ff8e4a24fe727b8fce2da342a75bb19a5ebff903508c5f710f2b76',
+
  'public/static/videos/lia-conversando-a.mp4':'7be15b8d09ca2bb471f1f0e2d73173ea7e890ed61cf72ac7da5718afd3ea97ae',
  'public/static/videos/lia-conversando-b.mp4':'6a193cdb76d927544cb3663b804b0fff65cce9572ee76fb8e51807f06a9f296c',
  'public/static/videos/lia-conversando-c.mp4':'cc0df91c0408cd3668ba6d608f5411786357ccd95dda0a75d65ae9f92d386bb0',
@@ -31,4 +36,4 @@ for(const path of [...required,...Object.keys(hashes)]){
  } catch(e){failures.push(path+': '+(e.code==='ENOENT'?'ausente':e.message));}
 }
 if(failures.length){console.error('Publicação bloqueada: pacote incompleto ou alterado.\n'+failures.join('\n'));process.exitCode=1;}
-else console.log('Integridade OK: '+(required.length+Object.keys(hashes).length)+' arquivos; 9 mídias originais verificadas.');
+else console.log('Integridade OK: '+(required.length+Object.keys(hashes).length)+' arquivos; 9 mídias originais e 4 clipes de estado verificados.');

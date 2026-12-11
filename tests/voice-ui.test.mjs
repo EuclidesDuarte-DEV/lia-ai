@@ -11,7 +11,7 @@ test('floating LIA requests native window before audio and leaves original avata
  assert.match(js,/dom\.composer\.addEventListener\('submit', e => \{ e\.preventDefault\(\);/);assert.match(pip,/setActionHandler\('enterpictureinpicture'/);
  assert.match(js,/onClose:\(\)=>\{disableMicrophone\(\);abortCurrent\(\);\}/);
  assert.match(pip,/api\.requestWindow\(/);assert.match(pip,/win\.addEventListener\('pagehide'/);
- assert.match(pip,/root\.append\(head,image,state/);assert.doesNotMatch(pip,/portrait\.before|root\.append\(head,portrait/);
+ assert.match(pip,/root\.append\(head,stage,state/);assert.doesNotMatch(pip,/portrait\.before|root\.append\(head,portrait/);
  assert.match(pip,/close\.onclick=\(\)=>\{finish\(true\);win\.close\(\);\}/);
  assert.doesNotMatch(pip,/getUserMedia|window\.open/);assert.match(pip,/details\.reason==='contentoccluded'/);assert.match(pip,/visibilitychange/);
 });
@@ -28,7 +28,7 @@ test('floating native window lifecycle preserves original portrait and closes on
   const f=setupFloatingLia({button,notice,portrait,micLabel:mk('span'),stopButton:mk('button'),readout:mk('p'),stateLabel:mk('p'),onMic(){},onStop(){},onClose(){closeCount++},onSend(t){sent=t;return true}});
   assert.equal(await f.onTabSwitch(),false);assert.equal(await f.onTabSwitch({reason:'other'}),false);assert.equal(requests,0);
   const opened=f.onTabSwitch({reason:'contentoccluded'});globalThis.window.document.visibilityState='hidden';assert.equal(requests,1);assert.equal(await opened,true);assert.equal(f.isOpen(),true);assert.equal(await f.open(),true);assert.equal(requests,1);
-  const root=doc.body.children[0];assert.equal(root.children[1].src,'https://lia-ai.example.test/face.jpg');assert.equal(button.attrs['aria-pressed'],'true');
+  const root=doc.body.children[0];assert.equal(root.children[1].children[0].src,'https://lia-ai.example.test/face.jpg');assert.equal(button.attrs['aria-pressed'],'true');
   const form=root.children.at(-1);form.children[0].value='Olá';form.onsubmit({preventDefault(){}});assert.equal(sent,'Olá');
   root.children[0].children[1].onclick();assert.equal(closeCount,1);assert.equal(f.isOpen(),false);assert.equal(button.attrs['aria-pressed'],'false');assert.equal(await f.onTabSwitch(),false);assert.equal(requests,1);
  }finally{for(const k of Object.keys(prior)){if(prior[k]===undefined)delete globalThis[k];else globalThis[k]=prior[k]}}

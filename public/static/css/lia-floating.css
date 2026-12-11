@@ -18,3 +18,7 @@ html,body.lia-floating{margin:0!important;padding:0!important;width:100%;height:
 
 .lia-float-avatar{display:block;width:100%;height:clamp(90px,calc(100vh - 155px),275px);object-fit:cover;object-position:center 35%;border-radius:14px;background:#171e30}
 .lia-float-state{margin:0;text-align:center;font-weight:600;color:#e7e3ff;font-size:12px}
+
+.lia-float-stage{position:relative;overflow:hidden;border-radius:14px}
+.lia-float-clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%}
+.lia-float-clip[hidden]{display:none}

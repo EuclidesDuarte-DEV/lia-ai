@@ -12,7 +12,7 @@ if(!active.includes(1))throw Error('O modelo produziu áudio silencioso.');retur
 
 // Keep the text response independent of voice preparation.
 // The fallback uses an installed local Portuguese voice, never an external TTS API.
-export async function speakLocal(text,signal,onStart){
+export async function speakLocal(text,signal,onStart,onActivity){
  if(signal?.aborted)return;
  if(!globalThis.speechSynthesis||!globalThis.SpeechSynthesisUtterance)throw Error('Voz local indisponível neste navegador.');
  const speech=globalThis.speechSynthesis;
@@ -26,8 +26,9 @@ export async function speakLocal(text,signal,onStart){
   const utterance=new SpeechSynthesisUtterance(text);utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=1;
   let finished=false,started=false;const timer=setTimeout(()=>{finish(Error('Tempo limite da voz local.'));speech.cancel();},45000);const startTimer=setTimeout(()=>{finish(Error('O navegador não iniciou a voz. Toque em Ouvir última resposta.'));speech.cancel();},5000);
   function abort(){finish();speech.cancel();}
-  function finish(error){if(finished)return;finished=true;clearTimeout(timer);clearTimeout(startTimer);signal?.removeEventListener('abort',abort);error?reject(error):resolve();}
-  utterance.onstart=()=>{if(finished)return;started=true;clearTimeout(startTimer);onStart?.();};utterance.onend=()=>finish(started?undefined:Error('A voz terminou sem iniciar. Toque em Ouvir última resposta.'));utterance.onerror=e=>finish(Error('Voz local: '+e.error));
+  function finish(error){if(finished)return;finished=true;onActivity?.(false);clearTimeout(timer);clearTimeout(startTimer);signal?.removeEventListener('abort',abort);error?reject(error):resolve();}
+  utterance.onstart=()=>{if(finished)return;started=true;clearTimeout(startTimer);onStart?.();onActivity?.(true);};
+  utterance.onpause=()=>{if(started&&!finished)onActivity?.(false);};utterance.onresume=()=>{if(started&&!finished)onActivity?.(true);};utterance.onend=()=>finish(started?undefined:Error('A voz terminou sem iniciar. Toque em Ouvir última resposta.'));utterance.onerror=e=>finish(Error('Voz local: '+e.error));
   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}speech.speak(utterance);
  });
 }
