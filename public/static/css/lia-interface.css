@@ -174,3 +174,9 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
  .lia-interface .message .content pre{max-width:100%;overflow-x:auto}
  .lia-interface .chat-result video{width:auto;max-height:65dvh}
 }
+
+/* Avatar continuity: retain the outgoing frame while the next decoder starts. */
+.lia-interface .portrait video.clip,.lia-interface .portrait video.neural{transition:opacity 220ms linear!important;pointer-events:none}
+.lia-interface .portrait .lia-avatar-front{z-index:2!important}
+.lia-interface .portrait .lia-avatar-back{z-index:1!important}
+@media(prefers-reduced-motion:reduce){.lia-interface .portrait video.clip,.lia-interface .portrait video.neural{transition:none!important}}

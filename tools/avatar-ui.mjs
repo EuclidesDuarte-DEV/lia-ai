@@ -11,7 +11,7 @@ const end = js.indexOf('const avatar = new Avatar();', start);
 if (start < 0 || end < start) throw Error('Base avatar unavailable');
 js = js.slice(0, start) + "const avatar = new LiaAvatar($('portrait'));" + js.slice(end + 'const avatar = new Avatar();'.length);
 js = js.replace(/\/\/ Apenas o vídeo de escuta[^]*?(?=const state =)/,'');
-replace("import { mouthOpenAt } from './mouth-sync.mjs';", "import { LiaAvatar } from './lia-avatar.mjs?v=1';");
+replace("import { mouthOpenAt } from './mouth-sync.mjs';", "import { LiaAvatar } from './lia-avatar.mjs?v=2';");
 replace('state.phase = phase || state.phase;', 'state.phase = phase || state.phase;\n  avatar.setMode(state.phase);');
 replace("'Escutando você…' : 'LIA pronta', 'idle'", "'Escutando você…' : 'LIA pronta', state.voiceWanted ? 'listening' : 'idle'");
 replace("lia-floating.mjs?v=28", "lia-floating.mjs?v=avatar1");
@@ -19,6 +19,7 @@ replace("lia-browser-voice.mjs?v=voice45", "lia-browser-voice.mjs?v=voice45-avat
 replace('speakLocal(job.phrase,this.controller.signal,', 'speakWithAvatar(job.phrase,this.controller.signal,');
 replace('speakLocal(pending.phrase,this.controller.signal,', 'speakWithAvatar(pending.phrase,this.controller.signal,');
 replace('speakLocal(lastVoiceAnswer,controller.signal,', 'speakWithAvatar(lastVoiceAnswer,controller.signal,');
+replace('audio.pause();avatar.endAudioMotion();', 'audio.pause();avatar.endAudioMotion(!!err || signal.aborted);');
 replace("label('Preparando próximo trecho…','thinking');", "if (!this.controller.signal.aborted && this.turn === state.activeTurn) label('Preparando próximo trecho…','thinking');");
 replace('if(!started){started=true;label', "if(started && state.phase !== 'speaking') label('LIA está falando…','speaking');\n            if(!started){started=true;label");
 replace("'Teste de voz local concluído; animação labial exige Kokoro.'", "'Teste de voz local concluído. O avatar acompanhou o início e o fim da fala.'");
