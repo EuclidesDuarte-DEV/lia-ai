@@ -72,9 +72,23 @@ test('mobile video PiP requests a supported presentation mode without screen cap
 
 test('mobile companion uses the same real avatar and voice controls, with readable answers and explicit optional video PiP',()=>{
  const js=readFileSync('public/static/js/app.js','utf8'),css=readFileSync('public/static/css/lia-interface.css','utf8');
- assert.match(js,/Abrir LIA Companion/);assert.match(js,/panel\.classList\.add\('lia-mobile-companion'\)/);
+ assert.match(js,/Ativar acompanhamento/);assert.match(js,/panel\.classList\.add\('lia-mobile-companion'\)/);
  assert.match(js,/panel\.append\(response,tools,form\)/);assert.match(js,/latestAnswer\(dom.chat\)/);
  assert.match(js,/void sendMessage\(text\)/);assert.match(js,/Vídeo flutuante \(opcional\)/);
  assert.match(css,/lia-mobile-companion\[data-expanded=true\] \.portrait/);assert.match(css,/data-keyboard=open\] \.lia-mobile-companion \.portrait/);
  assert.doesNotMatch(js,/mobileTools\.append\(avatarVideo,miniButton,miniStatus\)/);
+});
+
+test('mobile assistance uses explicit video PiP start and stop, not a live screen grant',async()=>{
+ const {mobileAvatarPiP}=await import('../public/static/js/lia-screen.mjs');
+ let played=0,paused=0;
+ const video={webkitPresentationMode:'inline',webkitSupportsPresentationMode:()=>true,webkitSetPresentationMode(mode){this.webkitPresentationMode=mode;},play:async()=>{played++;},pause:()=>{paused++;}};
+ const mini=mobileAvatarPiP(video,{});assert.equal(mini.active(),false);assert.equal(await mini.start(),true);assert.equal(await mini.start(),true);assert.equal(played,1);
+ assert.equal(await mini.stop(),false);assert.equal(mini.active(),false);assert.equal(paused,1);
+ const js=readFileSync('public/static/js/app.js','utf8'),css=readFileSync('public/static/css/lia-interface.css','utf8');
+ assert.match(js,/if\(mini\?\.supported\(\)\).*?await mini\.start\(\)/);
+ assert.match(js,/Modo assistido · análise por print, sem visão ao vivo/);
+ assert.match(js,/tools\.open=false;syncMode\(\)/);
+ assert.match(css,/lia-mobile-options:not\(\[open\]\) > :not\(summary\)/);
+ assert.match(css,/--lia-compact-height:min\(410px,64dvh/);
 });

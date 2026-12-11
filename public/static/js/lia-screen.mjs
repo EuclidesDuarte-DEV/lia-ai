@@ -88,12 +88,18 @@ export async function screenshotFrame(file,{doc=globalThis.document,urls=globalT
 // Mobile video-only PiP: feature detection, never pretends to capture the display.
 export function mobileAvatarPiP(video,doc=globalThis.document){
  const supported=()=>Boolean(video&&(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')||doc?.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'));
- async function toggle(){
+ const active=()=>Boolean(video&&(video.webkitPresentationMode==='picture-in-picture'||doc?.pictureInPictureElement===video));
+ async function stop(){
+  if(video?.webkitPresentationMode==='picture-in-picture')video.webkitSetPresentationMode('inline');
+  else if(doc?.pictureInPictureElement===video)await doc.exitPictureInPicture();
+  video?.pause?.();return false;
+ }
+ async function start(){
   if(!supported())throw Error('Mini-janela de vídeo indisponível neste navegador.');
-  if(video.webkitPresentationMode==='picture-in-picture'){video.webkitSetPresentationMode('inline');return false;}
-  if(doc?.pictureInPictureElement===video){await doc.exitPictureInPicture();return false;}
+  if(active())return true;
   if(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')){video.webkitSetPresentationMode('picture-in-picture');void video.play().catch(()=>{});return true;}
   await video.requestPictureInPicture();void video.play().catch(()=>{});return true;
  }
- return {supported,toggle};
+ async function toggle(){return active()?stop():start();}
+ return {supported,active,start,stop,toggle};
 }

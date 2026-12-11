@@ -250,3 +250,34 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
  .lia-interface .lia-mobile-companion .lia-mobile-options{max-height:22dvh}
 }
 @media(max-height:380px){.lia-interface .lia-mobile-companion .portrait{display:none!important}.lia-interface .lia-mobile-companion .lia-mobile-response{min-height:80px}}
+
+/* Mobile R7: compact, non-modal companion; expansion is deliberate. */
+.lia-interface .lia-mobile-options:not([open]) > :not(summary){display:none!important}
+.lia-interface .lia-mobile-mode-status{font-size:11px;line-height:1.35;margin:0}
+.lia-interface .lia-mobile-companion .lia-mobile-pip-source{position:absolute!important;inset:auto 4px 4px auto!important;width:34px!important;height:48px!important;object-fit:cover!important;opacity:0.01!important;pointer-events:none!important;border:0!important;z-index:0!important}
+.lia-interface .lia-mobile-companion .lia-mobile-pip-source[hidden]{display:none!important}
+@media(max-width:1024px),(max-width:1366px) and (pointer:coarse){
+ .lia-interface .studio.lia-mobile-companion{
+  --lia-compact-height:min(410px,64dvh,calc(var(--lia-view-height,100dvh) - 20px));
+  position:fixed;inset:auto!important;top:max(8px,calc(var(--lia-view-height,100dvh) - var(--lia-compact-height) - 70px))!important;
+  right:max(8px,env(safe-area-inset-right))!important;width:min(360px,calc(100vw - 16px))!important;
+  height:var(--lia-compact-height)!important;max-height:var(--lia-compact-height)!important;
+  min-height:0;overflow:auto;padding:9px;gap:5px;border-radius:16px
+ }
+ .lia-interface .lia-mobile-companion .lia-panel-title{flex:0 0 30px;margin:0;font-size:16px}
+ .lia-interface .lia-mobile-companion .lia-panel-title .lia-icon{height:30px;min-width:30px}
+ .lia-interface .lia-mobile-companion .portrait{flex:0 0 100px!important;min-height:70px!important;max-height:100px!important}
+ .lia-interface .lia-mobile-companion[data-reading=true] .portrait{flex-basis:80px!important}
+ .lia-interface .lia-mobile-companion .studio-controls .control{flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important}
+ .lia-interface .lia-mobile-companion .lia-mobile-response{flex:1 1 75px;min-height:65px;padding:7px;border-radius:10px}
+ .lia-interface .lia-mobile-companion .lia-mobile-answer{font-size:14px;line-height:1.5}
+ .lia-interface .lia-mobile-companion .lia-mobile-response-head{font-size:12px;margin-bottom:4px}
+ .lia-interface .lia-mobile-companion .lia-mobile-response-head button{padding:4px 6px;font-size:11px}
+ .lia-interface .lia-mobile-companion .lia-mobile-options{padding:3px 0;max-height:110px}
+ .lia-interface .lia-mobile-companion .lia-mobile-options:not([open]){overflow:hidden}
+ .lia-interface .lia-mobile-companion .lia-mobile-question-form textarea,.lia-interface .lia-mobile-companion .lia-mobile-question-form button{min-height:40px;padding:8px}
+ .lia-interface .studio.lia-mobile-companion[data-expanded=true]{--lia-compact-height:min(540px,80dvh,calc(var(--lia-view-height,100dvh) - 16px))}
+ .lia-interface[data-keyboard=open] .studio.lia-mobile-companion{--lia-compact-height:min(360px,calc(var(--lia-view-height,100dvh) - 16px));top:8px!important}
+ .lia-interface[data-keyboard=open] .lia-mobile-companion .portrait{display:none!important}
+ .lia-interface[data-keyboard=open] .lia-mobile-companion .lia-mobile-options{max-height:44px}
+}
