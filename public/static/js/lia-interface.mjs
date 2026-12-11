@@ -17,7 +17,7 @@ export function setupInterface(doc=document,win=window){
  by('liaAvatarClose').onclick=()=>{avatar(false);by('liaAvatarToggle').focus();};
  const floating=by('liaAutoFloat');floating.checked=storage('lia-interface-tab-pip')!=='false';floating.onchange=()=>storage('lia-interface-tab-pip',String(floating.checked));
  const viewport=win.visualViewport;
- const resize=()=>{if(!media.matches||!viewport||viewport.scale!==1){body.style.removeProperty('--lia-view-height');return;}body.style.setProperty('--lia-view-height',Math.round(viewport.height)+'px');};
+ const resize=()=>{if(!media.matches||!viewport||viewport.scale!==1){body.style.removeProperty('--lia-view-height');delete body.dataset.keyboard;return;}body.style.setProperty('--lia-view-height',Math.round(viewport.height)+'px');body.dataset.keyboard=(Math.max(win.innerHeight,doc.documentElement.clientHeight)-viewport.height>120)?'open':'closed';};
  resize();viewport?.addEventListener('resize',resize);media.addEventListener('change',resize);win.addEventListener('orientationchange',resize);
  const selector=by('liaThreadPicker'),start=by('liaGoChat'),notice=by('liaThreadNotice');
  const active=new URL(win.location.href).searchParams.get('chat')||'';

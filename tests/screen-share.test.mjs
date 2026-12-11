@@ -34,3 +34,17 @@ test('explicit full-display permission is accepted and new questions capture cur
  x.track.muted=true;assert.throws(()=>x.share.frame());
  x.track.muted=false;const pending=x.share.freshFrame();x.share.stop();await assert.rejects(pending,/Compartilhamento alterado/);
 });
+
+test('floating answer formatting preserves long text, headings, lists and treats markup as data',async()=>{
+ const {answerBlocks,latestAnswer}=await import('../public/static/js/lia-floating-answer.mjs');
+ const long='Uma resposta completa. '.repeat(120);
+ const blocks=answerBlocks('### Resolução\n\n1. Primeiro passo\n2. Segundo passo\n\n'+long+'\n\n<script>alert(1)</script>');
+ assert.equal(blocks[0].kind,'h');assert.equal(blocks[1].kind,'ol');assert.equal(blocks[2].number,'2');assert.equal(blocks[3].text,long);assert.equal(blocks[4].text,'<script>alert(1)</script>');
+ const source={textContent:long};assert.equal(latestAnswer({querySelectorAll:()=>[{textContent:'antiga'},source]}).text,long);
+});
+test('popup uses full chat content and flexible scrollable response with expansion',()=>{
+ const js=readFileSync('public/static/js/lia-floating.mjs','utf8'),app=readFileSync('public/static/js/app.js','utf8'),css=readFileSync('public/static/css/lia-floating.css','utf8');
+ assert.match(js,/latestAnswer\(answerSource\)/);assert.match(app,/answerSource:dom.chat/);assert.match(js,/Expandir resposta/);
+ assert.match(css,/\.lia-float-answer-text\{[^}]*overflow-y:auto/);assert.match(css,/data-expanded=true/);
+ assert.doesNotMatch(app,/readout\(data.response.slice\(0,1200\)\)/);
+});

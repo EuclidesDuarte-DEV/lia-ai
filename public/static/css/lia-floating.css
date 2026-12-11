@@ -34,3 +34,28 @@ html,body.lia-floating{height:100%;overflow:hidden!important;background:#12101d!
 .lia-float-state{font-size:11px;color:#ddd5f8}.lia-float-buttons button,.lia-float-form button{min-height:31px;padding:6px 9px;font-size:12px}.lia-float-buttons button:first-child,.lia-float-form button{background:#7756d6;border-color:#7756d6}
 .lia-float-feedback{max-height:40px;font-size:11px;overflow:auto}.lia-float-feedback[hidden]{display:none}
 .lia-float-screen{display:flex;flex-wrap:wrap;gap:4px}.lia-float-screen button{font-size:11px;padding:5px 8px;background:#2a233c}.lia-float-screen button[data-active=true]{border-color:#5caa82;color:#b8f4d1}.lia-float-screen p{font-size:10px;flex:1 1 100%;line-height:1.25;max-height:26px;overflow:auto}.lia-float-form{min-width:0}.lia-float-form input{font-size:12px;min-height:31px;padding:6px 8px}
+
+/* R3: the response has its own flexible, readable surface. */
+html,body.lia-floating{height:100%;overflow:hidden!important}
+.lia-float-root{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;padding:10px;gap:8px}
+.lia-float-head,.lia-float-state,.lia-float-buttons,.lia-float-screen,.lia-float-form{flex:0 0 auto;min-width:0}
+.lia-float-stage{flex:1 1 180px;min-height:65px;max-height:50vh}
+.lia-float-root[data-reading=true] .lia-float-stage{flex:0 1 clamp(72px,23vh,145px);min-height:64px}
+.lia-float-root[data-expanded=true] .lia-float-stage{display:none}
+.lia-float-feedback{flex:1 1 140px;display:flex;flex-direction:column;min-height:78px;max-height:none;overflow:hidden;margin:0;padding:9px 10px;background:#1e192b;border:1px solid #423653;border-radius:12px;color:#eeeaf7}
+.lia-float-feedback[hidden]{display:none}
+.lia-float-answer-title{font-size:11px;font-weight:700;color:#c6b5f4;flex:0 0 auto;margin-bottom:5px}
+.lia-float-answer-text{min-width:0;min-height:0;flex:1 1 0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.lia-float-answer-text p,.lia-float-answer-text h3,.lia-float-answer-text ul,.lia-float-answer-text ol,.lia-float-answer-text pre{margin:0 0 9px}
+.lia-float-answer-text h3{font-size:15px;line-height:1.4;color:#fff}
+.lia-float-answer-text ul,.lia-float-answer-text ol{padding-left:21px}
+.lia-float-answer-text li{margin-bottom:4px}
+.lia-float-answer-text pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#15111e;padding:7px;border-radius:7px}
+.lia-float-expand{align-self:flex-end;flex:none;margin-top:4px;font-size:11px!important;padding:4px 7px!important;background:transparent!important;border-color:#60517b!important}
+.lia-float-expand[hidden]{display:none}
+.lia-float-screen{gap:5px;align-items:center}.lia-float-screen p{flex:1 1 130px;max-height:none;overflow:visible;overflow-wrap:anywhere;font-size:10px;line-height:1.35}
+.lia-float-screen button{min-height:32px;max-width:100%;white-space:normal}
+.lia-float-form input{font-size:14px;min-height:38px}.lia-float-form button{min-height:38px}
+@media(max-width:340px){.lia-float-root{padding:7px;gap:5px}.lia-float-answer-text{font-size:13px}.lia-float-screen p{flex:1 1 100%}.lia-float-buttons button,.lia-float-form button{padding:6px 8px}}
+@media(max-height:390px){.lia-float-root{gap:5px;padding:6px}.lia-float-root[data-reading=true] .lia-float-stage{flex-basis:70px;min-height:50px}.lia-float-feedback{min-height:64px;padding:6px}.lia-float-screen p{font-size:10px}}
+@media(max-height:300px){.lia-float-root[data-reading=true] .lia-float-stage{display:none}.lia-float-root{overflow:auto}.lia-float-feedback{min-height:110px}}

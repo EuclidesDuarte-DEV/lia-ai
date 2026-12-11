@@ -18,7 +18,7 @@ test('floating LIA requests native window before audio and leaves original avata
 test('floating native window lifecycle preserves original portrait and closes once',async()=>{
  const {setupFloatingLia}=await import('../public/static/js/lia-floating.mjs');
  const prior={};for(const k of ['window','location','MutationObserver'])prior[k]=globalThis[k];
- const mk=tag=>({tag,textContent:'',children:[],attrs:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){this[k]=v}});
+ const mk=tag=>({tag,textContent:'',children:[],attrs:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},dataset:{},addEventListener(k,v){this[k]=v}});
  let closeCount=0,requests=0,sent='';const doc={title:'',documentElement:{},head:mk('head'),body:mk('body'),createElement:mk};
  const pip={document:doc,closed:false,addEventListener(k,v){this[k]=v},close(){this.closed=true;this.pagehide?.()}};
  globalThis.window={document:{visibilityState:'visible'},documentPictureInPicture:{requestWindow(){requests++;return Promise.resolve(pip)}},addEventListener(){}};
@@ -59,7 +59,7 @@ test('video UI derives options directly from the prompt, without the old generat
 test('native PiP callback respects settings, resets a dismissed session and preserves voice on tab return',async()=>{
  const {setupFloatingLia}=await import('../public/static/js/lia-floating.mjs');
  const old={window:globalThis.window,location:globalThis.location,MutationObserver:globalThis.MutationObserver};
- const mk=tag=>({tag,textContent:'',children:[],attrs:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){this[k]=v}});
+ const mk=tag=>({tag,textContent:'',children:[],attrs:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},dataset:{},addEventListener(k,v){this[k]=v}});
  const setting=mk('input');setting.checked=true;let requests=0,stopped=0;const store=new Map([['lia-floating-dismissed-v25','1']]);
  const host={visibilityState:'hidden',getElementById:()=>setting,addEventListener(k,v){this[k]=v}};
  globalThis.window={document:host,sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},documentPictureInPicture:{requestWindow(){requests++;const doc={documentElement:{},head:mk('head'),body:mk('body'),createElement:mk};return Promise.resolve({document:doc,closed:false,addEventListener(k,v){this[k]=v},close(){this.closed=true;this.pagehide?.()}})}},addEventListener(){}};
