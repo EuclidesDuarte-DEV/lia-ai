@@ -86,8 +86,9 @@ test('mobile assistance uses explicit video PiP start and stop, not a live scree
  const mini=mobileAvatarPiP(video,{});assert.equal(mini.active(),false);assert.equal(await mini.start(),true);assert.equal(await mini.start(),true);assert.equal(played,1);
  assert.equal(await mini.stop(),false);assert.equal(mini.active(),false);assert.equal(paused,1);
  const js=readFileSync('public/static/js/app.js','utf8'),css=readFileSync('public/static/css/lia-interface.css','utf8');
- assert.match(js,/if\(mini\?\.supported\(\)\).*?await mini\.start\(\)/);
- assert.match(js,/Modo assistido · análise por print, sem visão ao vivo/);
+ assert.match(js,/mini\.toggle\(\)\.then\(syncMini\)/);
+ assert.match(js,/Avatar flutuante: somente vídeo/);
+ assert.match(js,/launcher\.dataset\.active=String\(live\)/);
  assert.match(js,/tools\.open=false;syncMode\(\)/);
  assert.match(css,/lia-mobile-options:not\(\[open\]\) > :not\(summary\)/);
  assert.match(css,/--lia-compact-height:min\(410px,64dvh/);
@@ -100,4 +101,15 @@ test('mobile screen capture uses simple browser permission options only when ava
  assert.match(js,/if\(!floatingLia\)\{\s*const panel=/);
  assert.match(js,/await screenShare\.start\(navigator\.mediaDevices,\{simple:true\}\)/);
  assert.match(js,/const live=screenShare\.active\(\)/);
+});
+
+test('capture permission reports unavailable, blocked and rejected separately from avatar video',async()=>{
+ const {captureAvailability,captureFailure,createScreenShare}=await import('../public/static/js/lia-screen.mjs');
+ assert.equal(captureAvailability({}).code,'API_UNAVAILABLE');
+ assert.equal(captureAvailability({getDisplayMedia(){}},{permissionsPolicy:{features:()=>['display-capture'],allowsFeature:()=>false}}).code,'POLICY_BLOCKED');
+ assert.equal(captureFailure({name:'InvalidStateError'}).code,'GESTURE_REQUIRED');
+ const statuses=[];const share=createScreenShare({media:{getDisplayMedia:async()=>{throw Object.assign(Error('denied'),{name:'NotAllowedError'});}},doc:{},notify:s=>statuses.push(s)});
+ assert.equal(await share.start(),false);assert.equal(share.active(),false);assert.equal(statuses.at(-1).code,'NOT_ALLOWED');
+ const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/launcher\.setAttribute\('aria-pressed',String\(live\)\)/);
+ assert.match(js,/if\(!screenShare\.supported\(\)\)\{syncMode\(\);tools\.open=true;return;\}/);
 });

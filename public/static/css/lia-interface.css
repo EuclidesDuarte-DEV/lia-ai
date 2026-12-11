@@ -281,3 +281,6 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
  .lia-interface[data-keyboard=open] .lia-mobile-companion .portrait{display:none!important}
  .lia-interface[data-keyboard=open] .lia-mobile-companion .lia-mobile-options{max-height:44px}
 }
+
+.lia-interface .lia-mobile-options>[hidden]{display:none!important}
+.lia-interface .lia-mobile-mode-status{flex:1 1 100%;max-height:none;overflow-wrap:anywhere}

@@ -1,4 +1,20 @@
 // Explicit, revocable capture. Frames remain local until an explicit visual question.
+export function captureAvailability(media,doc=globalThis.document){
+ if(typeof media?.getDisplayMedia!=='function')return {ok:false,code:'API_UNAVAILABLE',message:'Este navegador não oferece permissão de captura de tela. Teste no Safari compatível ou use um print.'};
+ const policy=doc?.permissionsPolicy||doc?.featurePolicy;
+ if(policy?.allowsFeature&&policy.features?.().includes('display-capture')&&!policy.allowsFeature('display-capture'))return {ok:false,code:'POLICY_BLOCKED',message:'A política desta página bloqueia a captura de tela. Abra a LIA diretamente no navegador.'};
+ return {ok:true,code:'AVAILABLE',message:'A captura depende da autorização do sistema.'};
+}
+export function captureFailure(error){
+ switch(error?.name){
+ case 'NotAllowedError':return {code:'NOT_ALLOWED',message:'A tela não foi autorizada: permissão negada, cancelada ou bloqueada pelo navegador. Toque novamente para tentar.'};
+ case 'InvalidStateError':return {code:'GESTURE_REQUIRED',message:'Volte à aba da LIA e toque no botão para conceder a permissão.'};
+ case 'NotSupportedError':return {code:'NOT_SUPPORTED',message:'Este navegador não permite iniciar a captura de tela.'};
+ case 'NotReadableError':return {code:'NOT_READABLE',message:'O sistema não disponibilizou a imagem da tela selecionada.'};
+ case 'NotFoundError':return {code:'NO_SURFACE',message:'Nenhuma tela compartilhável foi encontrada.'};
+ default:return {code:'CAPTURE_FAILED',message:'Não foi possível iniciar a captura. Tente autorizar novamente.'};
+ }
+}
 export function screenQuestion(text){
  const s=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/\b(?:nao|nunca|sem)\s+(?:olhe|veja|analise|leia|observe|use|compartilhe)\b/.test(s))return false;
@@ -7,7 +23,8 @@ export function screenQuestion(text){
 }
 export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=globalThis.document,notify=()=>{}}={}){
  let stream=null,video=null,generation=0,pending=false;
- const supported=()=>typeof media?.getDisplayMedia==='function';
+ const availability=()=>captureAvailability(media,doc);
+ const supported=()=>availability().ok;
  const active=()=>!!stream?.getVideoTracks().some(t=>t.readyState==='live');
  function stop(){
   ++generation;pending=false;
@@ -18,7 +35,7 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
  }
  async function start(source=media,{simple=false}={}){
   if(active()||pending)return false;
-  if(typeof source?.getDisplayMedia!=='function'){notify({active:false,message:'Compartilhamento indisponível neste navegador. Use Chrome ou Edge no computador.'});return false;}
+  const capability=captureAvailability(source,doc);if(!capability.ok){notify({active:false,pending:false,...capability});return false;}
   const token=++generation;pending=true;
   notify({active:false,pending:true,message:'Escolha Janela do navegador ou Tela inteira para acompanhar as mudanças. Compartilhe somente o necessário.'});
   try{
@@ -34,7 +51,7 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
    pending=false;notify({active:true,pending:false,surface,message:surface==='browser'?'Uma aba compartilhada. Para acompanhar outras abas, encerre e escolha Janela ou Tela inteira.':surface==='monitor'?'Tela inteira compartilhada. Evite exibir senhas e dados privados.':surface==='window'?'Janela compartilhada. A LIA vê o conteúdo atual quando você pergunta.':'Tela autorizada. O alcance depende da superfície selecionada no navegador.'});return true;
   }catch(error){
    if(token!==generation)return false;
-   stop();notify({active:false,pending:false,message:error?.name==='NotAllowedError'?'Compartilhamento não autorizado ou cancelado.':'Não foi possível compartilhar. Retorne à LIA e escolha uma janela ou tela.'});return false;
+   stop();notify({active:false,pending:false,...captureFailure(error)});return false;
   }
  }
  function frame(){
@@ -60,7 +77,7 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
   if(token!==generation||source!==video||!active())throw Error('Compartilhamento alterado. Faça a pergunta novamente.');
   return frame();
  }
- return {supported,active,start,stop,frame,freshFrame};
+ return {supported,availability,active,start,stop,frame,freshFrame};
 }
 
 // Mobile fallback: the user deliberately selects a screenshot; no capture permission or
