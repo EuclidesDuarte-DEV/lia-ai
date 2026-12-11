@@ -74,7 +74,7 @@ test('mobile companion uses the same real avatar and voice controls, with readab
  const js=readFileSync('public/static/js/app.js','utf8'),css=readFileSync('public/static/css/lia-interface.css','utf8');
  assert.match(js,/Ativar acompanhamento/);assert.match(js,/panel\.classList\.add\('lia-mobile-companion'\)/);
  assert.match(js,/panel\.append\(response,tools,form\)/);assert.match(js,/latestAnswer\(dom.chat\)/);
- assert.match(js,/void sendMessage\(text\)/);assert.match(js,/Vídeo flutuante \(opcional\)/);
+ assert.match(js,/void sendMessage\(text\)/);assert.match(js,/Abrir avatar flutuante/);
  assert.match(css,/lia-mobile-companion\[data-expanded=true\] \.portrait/);assert.match(css,/data-keyboard=open\] \.lia-mobile-companion \.portrait/);
  assert.doesNotMatch(js,/mobileTools\.append\(avatarVideo,miniButton,miniStatus\)/);
 });
@@ -99,7 +99,7 @@ test('mobile screen capture uses simple browser permission options only when ava
  assert.deepEqual(x.options(),{video:true,audio:false});assert.equal(x.share.active(),true);x.share.stop();
  const js=readFileSync('public/static/js/app.js','utf8');
  assert.match(js,/if\(!floatingLia\)\{\s*const panel=/);
- assert.match(js,/await screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true\}\)/);
+ assert.match(js,/await screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true,simple\}\)/);
  assert.match(js,/const live=screenShare\.active\(\)/);
 });
 
@@ -123,4 +123,13 @@ test('mobile prefers the whole display but cannot silently turn one tab into ful
  y.track.muted=true;y.track.dispatchEvent(new Event('mute'));assert.throws(()=>y.share.frame());
  y.share.stop();
  const z=mock();z.track.getSettings=()=>({displaySurface:'window'});assert.equal(await z.share.start(z.media,{wholeDisplay:true}),true);z.share.stop();
+});
+
+test('basic mobile chooser retains whole-display scope validation and never invokes capture without API',async()=>{
+ const x=mock();assert.equal(await x.share.start(x.media,{wholeDisplay:true,simple:true}),false);
+ assert.deepEqual(x.options(),{video:true,audio:false});assert.equal(x.track.readyState,'ended');
+ const y=mock();y.track.getSettings=()=>({displaySurface:'monitor'});assert.equal(await y.share.start(y.media,{wholeDisplay:true,simple:true}),true);y.share.stop();
+ const statuses=[];const unsupported=createScreenShare({media:{},doc:{},notify:s=>statuses.push(s)});
+ assert.equal(await unsupported.start(),false);assert.equal(statuses.at(-1).code,'API_UNAVAILABLE');assert.equal(unsupported.active(),false);
+ const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/Compartilhar tela inteira/);assert.match(js,/Usar seletor padrão do navegador/);
 });

@@ -1269,3 +1269,9 @@ test('screen analysis requires explicit authorization, validates pixels and neve
  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia3_outputs').get().n,0);
  assert.doesNotMatch(JSON.stringify(sql.prepare('SELECT * FROM lia3_turns').all()),/data:image/);
 });
+
+test('assistant declares same-origin screen capture policy without overriding an existing restrictive policy',async()=>{
+ const {e}=fixture();const first=await req(e,'/conversar');assert.equal(first.headers.get('permissions-policy'),'display-capture=(self)');
+ e.ASSETS.fetch=()=>new Response('assistant',{headers:{'Permissions-Policy':'camera=(), display-capture=()'}});
+ const second=await req(e,'/conversar');assert.equal(second.headers.get('permissions-policy'),'camera=(), display-capture=()');
+});

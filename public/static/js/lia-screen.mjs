@@ -1,6 +1,6 @@
 // Explicit, revocable capture. Frames remain local until an explicit visual question.
 export function captureAvailability(media,doc=globalThis.document){
- if(typeof media?.getDisplayMedia!=='function')return {ok:false,code:'API_UNAVAILABLE',message:'Este navegador não oferece permissão de captura de tela. Teste no Safari compatível ou use um print.'};
+ if(typeof media?.getDisplayMedia!=='function')return {ok:false,code:'API_UNAVAILABLE',message:'Captura indisponível neste navegador. No iPhone, verifique se há atualização do iOS e abra a LIA no Safari. O vídeo flutuante não compartilha a tela.'};
  const policy=doc?.permissionsPolicy||doc?.featurePolicy;
  if(policy?.allowsFeature&&policy.features?.().includes('display-capture')&&!policy.allowsFeature('display-capture'))return {ok:false,code:'POLICY_BLOCKED',message:'A política desta página bloqueia a captura de tela. Abra a LIA diretamente no navegador.'};
  return {ok:true,code:'AVAILABLE',message:'A captura depende da autorização do sistema.'};
@@ -39,7 +39,7 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
   const token=++generation;pending=true;
   notify({active:false,pending:true,message:wholeDisplay?'Autorize Tela inteira no seletor do sistema. Você pode encerrar a qualquer momento.':'Escolha Janela do navegador ou Tela inteira para acompanhar as mudanças. Compartilhe somente o necessário.'});
   try{
-   const options=wholeDisplay?{video:{displaySurface:'monitor'},audio:false,monitorTypeSurfaces:'include'}:simple?{video:true,audio:false}:{video:{displaySurface:'window',frameRate:{ideal:5,max:10}},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'include',surfaceSwitching:'include'};
+   const options=simple?{video:true,audio:false}:wholeDisplay?{video:{displaySurface:'monitor'},audio:false,monitorTypeSurfaces:'include'}:{video:{displaySurface:'window',frameRate:{ideal:5,max:10}},audio:false,preferCurrentTab:false,selfBrowserSurface:'exclude',monitorTypeSurfaces:'include',surfaceSwitching:'include'};
    const chosen=await source.getDisplayMedia(options);
    if(token!==generation){chosen.getTracks().forEach(t=>t.stop());return false;}
    stream=chosen;const track=stream.getVideoTracks()[0];
