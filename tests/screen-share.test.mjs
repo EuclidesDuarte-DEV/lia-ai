@@ -8,7 +8,7 @@ function mock(){
  const video={readyState:4,videoWidth:1920,videoHeight:1080,async play(){},pause(){}};
  const doc={createElement:tag=>tag==='video'?video:{getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,AAAA'}};
  const share=createScreenShare({media,doc});
- return {share,track,media,doc,requests:()=>requests,options:()=>options};
+ return {share,track,media,doc,video,requests:()=>requests,options:()=>options};
 }
 test('screen capture starts only after user request, no audio and explicit stop',async()=>{
  const x=mock();assert.equal(x.requests(),0);assert.throws(()=>x.share.frame());assert.equal(await x.share.start(),true);
@@ -99,7 +99,7 @@ test('mobile screen capture uses simple browser permission options only when ava
  assert.deepEqual(x.options(),{video:true,audio:false});assert.equal(x.share.active(),true);x.share.stop();
  const js=readFileSync('public/static/js/app.js','utf8');
  assert.match(js,/if\(!floatingLia\)\{\s*const panel=/);
- assert.match(js,/await screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true,simple\}\)/);
+ assert.match(js,/const capturePromise=screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true,simple\}\);openPanel\(\)/);
  assert.match(js,/const live=screenShare\.active\(\)/);
 });
 
@@ -111,7 +111,7 @@ test('capture permission reports unavailable, blocked and rejected separately fr
  const statuses=[];const share=createScreenShare({media:{getDisplayMedia:async()=>{throw Object.assign(Error('denied'),{name:'NotAllowedError'});}},doc:{},notify:s=>statuses.push(s)});
  assert.equal(await share.start(),false);assert.equal(share.active(),false);assert.equal(statuses.at(-1).code,'NOT_ALLOWED');
  const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/launcher\.setAttribute\('aria-pressed',String\(live\)\)/);
- assert.match(js,/if\(!screenShare\.supported\(\)\)\{syncMode\(\);tools\.open=true;return;\}/);
+ assert.match(js,/if\(!screenShare\.supported\(\)\)\{openPanel\(\);syncMode\(\);tools\.open=true;return;\}/);
 });
 
 test('mobile prefers the whole display but cannot silently turn one tab into full-screen permission',async()=>{
@@ -122,7 +122,7 @@ test('mobile prefers the whole display but cannot silently turn one tab into ful
  assert.equal(await y.share.start(y.media,{wholeDisplay:true}),true);assert.equal(y.share.active(),true);
  y.track.muted=true;y.track.dispatchEvent(new Event('mute'));assert.throws(()=>y.share.frame());
  y.share.stop();
- const z=mock();z.track.getSettings=()=>({displaySurface:'window'});assert.equal(await z.share.start(z.media,{wholeDisplay:true}),true);z.share.stop();
+ const z=mock();z.track.getSettings=()=>({displaySurface:'window'});assert.equal(await z.share.start(z.media,{wholeDisplay:true}),false);assert.equal(z.track.readyState,'ended');assert.equal(z.share.active(),false);
 });
 
 test('basic mobile chooser retains whole-display scope validation and never invokes capture without API',async()=>{
@@ -146,3 +146,5 @@ test('mobile web companion requires capture first and a separate gesture for vid
  assert.match(js,/if\(screenShare\.active\(\)\)\{\s*if\(mini\?\.supported\(\)&&!mini\.active\(\)\)/);
  assert.match(js,/stopButton\.onclick=\(\)=>void stopMobileCapture\(\)/);
 });
+
+ test('fresh screen requests never reuse a stale decoded frame after background suspension',async()=>{const x=mock();x.track.getSettings=()=>({displaySurface:'monitor'});await x.share.start();x.video.requestVideoFrameCallback=()=>1;x.video.cancelVideoFrameCallback=()=>{};await assert.rejects(x.share.freshFrame(),/não entregou uma imagem nova/);x.video.requestVideoFrameCallback=cb=>{queueMicrotask(cb);return 2;};assert.match(await x.share.freshFrame(),/^data:image\/jpeg/);x.share.stop();});
