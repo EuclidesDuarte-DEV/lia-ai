@@ -62,3 +62,10 @@ test('unsupported mobile browsers get screenshot fallback without implying live 
  assert.match(js,/Analisar print da tela/);assert.match(js,/Não é compartilhamento ao vivo/);assert.match(js,/askSharedScreen\(String\(input\).trim\(\),mobileScreenshot\)/);
  assert.match(js,/if\(manualFrame\)clearMobileScreenshot/);assert.match(js,/frame,confirm_screen:true/);assert.match(css,/lia-mobile-screen\[hidden\]/);
 });
+
+test('mobile video PiP requests a supported presentation mode without screen capture',async()=>{
+ const {mobileAvatarPiP}=await import('../public/static/js/lia-screen.mjs');
+ const video={webkitPresentationMode:'inline',webkitSupportsPresentationMode:()=>true,webkitSetPresentationMode(mode){this.webkitPresentationMode=mode;},play:async()=>{}};
+ const pip=mobileAvatarPiP(video,{});assert.equal(pip.supported(),true);assert.equal(await pip.toggle(),true);assert.equal(video.webkitPresentationMode,'picture-in-picture');assert.equal(await pip.toggle(),false);
+ await assert.rejects(mobileAvatarPiP({},{}).toggle(),/indisponível/);
+});

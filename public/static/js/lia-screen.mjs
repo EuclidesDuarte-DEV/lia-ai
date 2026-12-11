@@ -84,3 +84,16 @@ export async function screenshotFrame(file,{doc=globalThis.document,urls=globalT
   c.width=c.height=1;throw Error('Print muito grande. Recorte a imagem e tente novamente.');
  }finally{urls.revokeObjectURL(url);}
 }
+
+// Mobile video-only PiP: feature detection, never pretends to capture the display.
+export function mobileAvatarPiP(video,doc=globalThis.document){
+ const supported=()=>Boolean(video&&(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')||doc?.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'));
+ async function toggle(){
+  if(!supported())throw Error('Mini-janela de vídeo indisponível neste navegador.');
+  if(video.webkitPresentationMode==='picture-in-picture'){video.webkitSetPresentationMode('inline');return false;}
+  if(doc?.pictureInPictureElement===video){await doc.exitPictureInPicture();return false;}
+  if(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')){video.webkitSetPresentationMode('picture-in-picture');void video.play().catch(()=>{});return true;}
+  await video.requestPictureInPicture();void video.play().catch(()=>{});return true;
+ }
+ return {supported,toggle};
+}

@@ -215,3 +215,5 @@ body.lia-interface[data-theme=dark]{--ink:#f0eef8;--muted:#b2adc5;--line:#3b354b
 .lia-interface .lia-mobile-screen img{max-width:54px;max-height:54px;object-fit:contain;border-radius:6px;border:1px solid var(--line)}
 .lia-interface .lia-mobile-screen p{flex:1 1 150px;font-size:11px;line-height:1.4;margin:0}
 @media(max-width:600px){.lia-interface .lia-mobile-screen p{flex:1 1 100%}.lia-interface .lia-mobile-screen{padding:1px 0}}
+
+.lia-interface .lia-mobile-pip-preview{width:48px;height:48px;object-fit:cover;border-radius:8px;background:var(--soft)}

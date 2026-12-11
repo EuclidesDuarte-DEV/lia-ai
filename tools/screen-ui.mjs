@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const app='public/static/js/app.js',page='public/assistente.html';
 let js=readFileSync(app,'utf8'),html=readFileSync(page,'utf8');
 function replace(before,after){if(!js.includes(before))throw Error('Screen integration hook: '+before);js=js.replace(before,after);}
-js="import {createScreenShare,screenQuestion,screenshotFrame} from './lia-screen.mjs?v=3';\n"+js;
+js="import {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP} from './lia-screen.mjs?v=4';\n"+js;
 replace("lia-floating.mjs?v=avatar1","lia-floating.mjs?v=reading3");
 replace("async function sendMessage(input,inlineVideoGrant=null) {","async function sendMessage(input,inlineVideoGrant=null) {\n  if(mobileScreenshot&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads&&String(input).trim()){return askSharedScreen(String(input).trim(),mobileScreenshot);}\n  if(screenQuestion(input)&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads){if(!screenShare.active()){if(!screenShare.supported()){mobileScreenHint();return;}readout('Ative o acompanhamento para a LIA ver sua tela.');return;}return askSharedScreen(String(input).trim());}");
 replace("const floatingLia=setupFloatingLia({","const screenStatusNodes=[];\nlet screenStatus={active:false,pending:false,message:'A LIA analisa a tela somente quando você pergunta.'},screenRequest=null,screenCapturePending=false;\nconst screenShare=createScreenShare({notify:status=>{screenStatus=status;if(!status.active&&screenRequest)screenRequest.abort();syncScreenControls();}});\nconst screenControls={\n stop:()=>screenShare.stop(),\n active:()=>screenShare.active(),\n toggle:media=>void toggleCompanion(media),\n ask:text=>{if(!screenShare.active()){readout('Ative o acompanhamento primeiro.');return false;}if(state.busy||screenCapturePending){readout('Aguarde a resposta atual.');return false;}void askSharedScreen(text);return true;},\n bind:(button,status)=>{screenStatusNodes.push({button,status});syncScreenControls();}\n};\nasync function toggleCompanion(media){\n if(screenStatus.pending){screenShare.stop();return;}\n if(screenShare.active()){\n  if(floatingLia&&!floatingLia.isOpen()){await floatingLia.open();syncScreenControls();return;}\n  screenShare.stop();floatingLia?.close();syncScreenControls();return;\n }\n const setting=$('liaAutoFloat');\n if(setting){setting.checked=true;setting.dispatchEvent(new Event('change'));}\n // Capture must be requested in the trusted click before awaiting the chooser.\n const ok=await screenShare.start(media);\n if(ok&&floatingLia&&!floatingLia.isOpen()&&navigator.userActivation?.isActive)await floatingLia.open();\n syncScreenControls();\n}\nfunction syncScreenControls(){\n for(let i=screenStatusNodes.length-1;i>=0;i--){\n  const {button,status}=screenStatusNodes[i];\n  if(!button.isConnected&&button.ownerDocument!==document&&button.ownerDocument?.defaultView?.closed){screenStatusNodes.splice(i,1);continue;}\n  const open=typeof floatingLia!=='undefined'&&floatingLia?.isOpen();\n  button.textContent=screenStatus.pending?'Cancelar':screenStatus.active?(open||!floatingLia?'Encerrar acompanhamento':'Concluir acompanhamento'):'Ativar acompanhamento';\n  button.dataset.active=String(screenStatus.active);button.setAttribute('aria-pressed',String(screenStatus.active));\n  status.textContent=screenStatus.message+(screenStatus.active&&floatingLia&&!open?' · Clique para abrir a LIA flutuante.':'');\n }\n}\nconst floatingLia=setupFloatingLia({\n screenControls,answerSource:dom.chat,");
@@ -59,6 +59,23 @@ screenshotPicker.onchange=async()=>{
  catch(error){if(token===mobileSelection)screenshotStatus.textContent=error.message;}
 };
 if(!screenShare.supported())mobileScreenHint();
+// Native companions can deliver one local frame after the user explicitly requests it.
+// There is no native capture API exposed to arbitrary web content.
+window.addEventListener('lia-native-screenshot',event=>{
+ const frame=event.detail;
+ if(typeof frame!=='string'||frame.length>380000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(frame))return;
+ if(selectedImageId||selectedFileIds.length||pendingUploads){screenshotStatus.textContent='Remova os anexos antes de analisar a captura.';return;}
+ clearMobileScreenshot();mobileTools.hidden=false;mobileScreenshot=frame;screenshotPreview.src=frame;screenshotPreview.hidden=false;screenshotRemove.hidden=false;screenshotButton.textContent='Trocar print';
+ screenshotStatus.textContent='Captura selecionada no aplicativo. Envie sua pergunta para analisar.';
+});
+if(!screenShare.supported()&&!floatingLia){
+ const avatarVideo=document.createElement('video');avatarVideo.src='/static/videos/lia-parada.mp4';avatarVideo.muted=true;avatarVideo.loop=true;avatarVideo.playsInline=true;avatarVideo.preload='metadata';avatarVideo.className='lia-mobile-pip-preview';avatarVideo.setAttribute('aria-label','Prévia do avatar em repouso');
+ const mini=mobileAvatarPiP(avatarVideo),miniButton=document.createElement('button');miniButton.type='button';miniButton.textContent='Mini-janela do avatar';miniButton.hidden=true;
+ const miniStatus=document.createElement('p');miniStatus.hidden=true;miniStatus.textContent='Apenas vídeo do avatar em repouso. Não captura outras abas; voz em segundo plano depende do navegador.';
+ function refreshMini(){miniButton.hidden=!mini.supported();miniStatus.hidden=!mini.supported();avatarVideo.hidden=!mini.supported();}
+ miniButton.onclick=()=>{void mini.toggle().then(active=>{miniButton.textContent=active?'Fechar mini-janela':'Mini-janela do avatar';}).catch(error=>{miniStatus.hidden=false;miniStatus.textContent=error.message;});};
+ avatarVideo.addEventListener('loadedmetadata',refreshMini);mobileTools.append(avatarVideo,miniButton,miniStatus);refreshMini();
+}
 window.addEventListener('pagehide',()=>clearMobileScreenshot(),{once:true});
 for(const id of ['liaFloatingButton','liaFloatingNotice'])if($(id))$(id).hidden=true;
 $('liaAutoFloat')?.closest('label')?.setAttribute('hidden','');
@@ -70,5 +87,5 @@ if(dom.readout&&typeof MutationObserver==='function')new MutationObserver(cleanT
 cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
-html=html.replace('focus50-avatar2','focus50-avatar2-mobile4').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile4');
+html=html.replace('focus50-avatar2','focus50-avatar2-mobile5').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile5');
 writeFileSync(app,js);writeFileSync(page,html);
