@@ -7,8 +7,10 @@ public class MainActivity extends Activity {
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);
   Button start=new Button(this);start.setText("Autorizar acompanhamento");start.setOnClickListener(v->{
    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);return;}
-   startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),8);
+   MediaProjectionManager manager=getSystemService(MediaProjectionManager.class);
+   startActivityForResult(Build.VERSION.SDK_INT>=34?manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()):manager.createScreenCaptureIntent(),8);
   });root.addView(start);
+  Button avatar=new Button(this);avatar.setText("Abrir avatar flutuante");avatar.setOnClickListener(v->startActivity(new Intent(this,AvatarActivity.class)));root.addView(avatar);
   Button use=new Button(this);use.setText("Revisar captura na LIA");use.setOnClickListener(v->{
    if(!trusted(web.getUrl()))return;String data=CaptureService.take();
    if(data==null){Toast.makeText(this,"Use Capturar tela na notificação primeiro.",Toast.LENGTH_LONG).show();return;}

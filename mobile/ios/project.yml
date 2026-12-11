@@ -14,6 +14,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: LIA AI
+        INFOPLIST_KEY_UIBackgroundModes: audio
         CODE_SIGN_ENTITLEMENTS: App/Group.entitlements
     dependencies:
       - target: Broadcast

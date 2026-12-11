@@ -1,9 +1,10 @@
 package dev.liaai.mobile;
-import android.app.*;import android.content.*;import android.content.pm.ServiceInfo;import android.graphics.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.os.*;import android.util.*;import android.view.*;import java.io.*;
+import android.app.*;import android.content.*;import android.content.pm.ServiceInfo;import android.graphics.*;import android.hardware.display.*;import android.media.*;import android.media.projection.*;import android.os.*;import android.util.*;import android.view.*;import java.io.*;import java.net.*;import java.util.Locale;import java.util.concurrent.*;import android.speech.tts.TextToSpeech;import android.webkit.CookieManager;import org.json.JSONObject;
 
 public class CaptureService extends Service {
  private MediaProjection projection;private VirtualDisplay display;private ImageReader reader;private HandlerThread thread;private Handler handler;private volatile long requestUntil;private static String frame;
  private static long expires;private int width,height;
+ private volatile String question;private volatile long captureAfter;private volatile boolean closed,asking;private volatile HttpURLConnection connection;private final ExecutorService network=Executors.newSingleThreadExecutor();private TextToSpeech speech;private boolean speechReady;
  static synchronized String take(){String out=SystemClock.elapsedRealtime()<expires?frame:null;clear();return out;}
  static synchronized void clear(){frame=null;expires=0;}
  static synchronized void save(String data){frame=data;expires=SystemClock.elapsedRealtime()+120000;}
@@ -11,15 +12,20 @@ public class CaptureService extends Service {
  @Override public int onStartCommand(Intent i,int flags,int id){
   if(i==null){stopSelf();return START_NOT_STICKY;}
   if("stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
-  if("capture".equals(i.getAction())){if(projection!=null){clear();requestUntil=SystemClock.elapsedRealtime()+5000;}return START_NOT_STICKY;}
+  if("ask".equals(i.getAction())){
+   Bundle input=RemoteInput.getResultsFromIntent(i);CharSequence value=input==null?null:input.getCharSequence("question");
+   if(projection!=null&&!asking&&value!=null&&!getSystemService(KeyguardManager.class).isDeviceLocked()){
+    String q=value.toString().trim();if(!q.isEmpty()&&q.length()<=2000){asking=true;question=q;captureAfter=SystemClock.elapsedRealtime()+3000;requestUntil=captureAfter+5000;notice("Feche a notificação. A LIA capturará a tela atual em 3 segundos.",null);handler.postDelayed(()->{if(question!=null){question=null;requestUntil=0;asking=false;notice("Não consegui obter uma imagem. Tente novamente.",null);}},8500);}
+   }return START_NOT_STICKY;
+  }
+  if("capture".equals(i.getAction())){if(projection!=null&&!asking){clear();captureAfter=0;requestUntil=SystemClock.elapsedRealtime()+5000;}return START_NOT_STICKY;}
   if(projection!=null)return START_NOT_STICKY;
   Intent consent=Build.VERSION.SDK_INT>=33?i.getParcelableExtra("consent",Intent.class):i.getParcelableExtra("consent");
   if(consent==null){stopSelf();return START_NOT_STICKY;}
   NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("capture","Acompanhamento LIA",NotificationManager.IMPORTANCE_LOW));
-  PendingIntent cap=PendingIntent.getService(this,1,new Intent(this,CaptureService.class).setAction("capture"),PendingIntent.FLAG_IMMUTABLE);
-  PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,CaptureService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
-  Notification n=new Notification.Builder(this,"capture").setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("LIA: tela autorizada").setContentText("Captura local somente ao tocar em Capturar tela.").setOngoing(true).addAction(new Notification.Action.Builder(null,"Capturar tela",cap).build()).addAction(new Notification.Action.Builder(null,"Parar",stop).build()).build();
+  Notification n=notification("Tela autorizada. Pergunte pela notificação; não exiba dados privados.",null);
   if(Build.VERSION.SDK_INT>=29)startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(1,n);
+  speech=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS&&!closed){speechReady=true;speech.setLanguage(new Locale("pt","BR"));}});
   try{
    thread=new HandlerThread("lia-capture");thread.start();handler=new Handler(thread.getLooper());
    projection=getSystemService(MediaProjectionManager.class).getMediaProjection(i.getIntExtra("code",0),consent);
@@ -32,14 +38,48 @@ public class CaptureService extends Service {
   return START_NOT_STICKY;
  }
  private void configureReader(int w,int h){reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);reader.setOnImageAvailableListener(r->{try(Image image=r.acquireLatestImage()){
-  if(image==null||requestUntil==0||SystemClock.elapsedRealtime()>requestUntil)return;
+  if(image==null||requestUntil==0||SystemClock.elapsedRealtime()>requestUntil||SystemClock.elapsedRealtime()<captureAfter)return;
   requestUntil=0;Image.Plane p=image.getPlanes()[0];int iw=image.getWidth(),ih=image.getHeight();
   Bitmap padded=Bitmap.createBitmap(p.getRowStride()/p.getPixelStride(),ih,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(p.getBuffer());Bitmap crop=Bitmap.createBitmap(padded,0,0,iw,ih);
   float scale=Math.min(1f,1440f/Math.max(iw,ih));Bitmap small=Bitmap.createScaledBitmap(crop,Math.max(1,(int)(iw*scale)),Math.max(1,(int)(ih*scale)),true);
   ByteArrayOutputStream out=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.JPEG,75,out);String result="data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
-  if(result.length()<=380000)save(result);
+  String q=question;question=null;
+  if(result.length()<=380000){if(q!=null)ask(q,result);else save(result);}else if(q!=null){asking=false;notice("Imagem muito grande. Tente outra página.",null);}
   if(small!=crop)small.recycle();if(crop!=padded)crop.recycle();padded.recycle();
  }catch(Exception ignored){}},handler);}
  private void resize(int w,int h){if(w==width&&h==height)return;try{ImageReader old=reader;configureReader(w,h);display.resize(w,h,getResources().getDisplayMetrics().densityDpi);display.setSurface(reader.getSurface());old.close();width=w;height=h;}catch(Exception e){stopSelf();}}
- @Override public void onDestroy(){requestUntil=0;clear();if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(thread!=null)thread.quitSafely();super.onDestroy();}
+ @Override public void onDestroy(){closed=true;question=null;requestUntil=0;clear();if(connection!=null)connection.disconnect();network.shutdownNow();if(speech!=null){speech.stop();speech.shutdown();}if(display!=null)display.release();if(reader!=null)reader.close();if(projection!=null)projection.stop();if(thread!=null)thread.quitSafely();super.onDestroy();}
+
+ private Notification notification(String status,String answer){
+  PendingIntent cap=PendingIntent.getService(this,1,new Intent(this,CaptureService.class).setAction("capture"),PendingIntent.FLAG_IMMUTABLE);
+  PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,CaptureService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
+  PendingIntent ask=PendingIntent.getService(this,3,new Intent(this,CaptureService.class).setAction("ask"),PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0));
+  RemoteInput remote=new RemoteInput.Builder("question").setLabel("Pergunte à LIA sobre a tela").build();
+  Notification.Action questionAction=new Notification.Action.Builder(android.R.drawable.ic_menu_help,"Perguntar à LIA",ask).addRemoteInput(remote).build();
+  Notification.Builder b=new Notification.Builder(this,"capture").setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("LIA Companion").setContentText(status).setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setOngoing(true).addAction(questionAction).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_camera,"Captura local",cap).build()).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Parar",stop).build());
+  if(answer!=null)b.setStyle(new Notification.BigTextStyle().bigText(answer));return b.build();
+ }
+ private void notice(String status,String answer){if(!closed)getSystemService(NotificationManager.class).notify(1,notification(status,answer));}
+ private void ask(String q,String image){
+  if(closed)return;
+  network.execute(()->{
+   String answer=null;
+   try{
+    String origin="https://"+MainActivity.HOST,cookie=CookieManager.getInstance().getCookie(origin+"/conversar");
+    if(cookie==null||!cookie.contains("lia3_session="))throw new IOException("Entre na LIA antes de usar o acompanhamento.");
+    HttpURLConnection con=(HttpURLConnection)new URL(origin+"/api/workspace/screen/ask").openConnection();connection=con;
+    con.setInstanceFollowRedirects(false);con.setRequestMethod("POST");con.setConnectTimeout(15000);con.setReadTimeout(60000);con.setDoOutput(true);
+    con.setRequestProperty("Content-Type","application/json");con.setRequestProperty("Origin",origin);con.setRequestProperty("Cookie",cookie);
+    byte[] data=new JSONObject().put("question",q).put("frame",image).put("confirm_screen",true).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    if(closed)return;
+    try(OutputStream out=con.getOutputStream()){out.write(data);}
+    int code=con.getResponseCode();if(code!=200)throw new IOException(code==429?"Limite de análise atingido.":"Não consegui consultar a LIA. Verifique a conta.");
+    ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=con.getInputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){out.write(b,0,n);if(out.size()>65536)throw new IOException("Resposta muito grande.");}}
+    JSONObject result=new JSONObject(out.toString("UTF-8"));if(!result.optBoolean("screen_analyzed"))throw new IOException("Análise indisponível.");
+    answer=result.optString("response");if(answer.isEmpty())throw new IOException("Resposta vazia.");
+   }catch(Exception e){if(!closed)notice("Não consegui concluir a pergunta. Confira a conta ou o limite.",null);}
+   finally{if(connection!=null)connection.disconnect();connection=null;asking=false;}
+   if(answer!=null&&!closed){final String response=answer;new Handler(Looper.getMainLooper()).post(()->{if(!closed){notice("Resposta da LIA",response);if(speechReady&&speech!=null&&!getSystemService(KeyguardManager.class).isDeviceLocked())speech.speak(response.substring(0,Math.min(response.length(),3500)),TextToSpeech.QUEUE_FLUSH,null,"lia-answer");}});}
+  });
+ }
 }
