@@ -38,7 +38,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
   d.set(["id":id,"at":Date().timeIntervalSince1970+2.0],forKey:"intentCapture")
   var captured:Data?
   for _ in 0..<32 {
-   if Task.isCancelled||!d.bool(forKey:"broadcastActive") {return "O compartilhamento foi interrompido."}
+   if Task.isCancelled || !d.bool(forKey:"broadcastActive") {return "O compartilhamento foi interrompido."}
    if let bytes=try? Data(contentsOf:file),bytes.count<=285000,bytes.count>4{captured=bytes;break}
    try? await Task.sleep(nanoseconds:250_000_000)
   }
