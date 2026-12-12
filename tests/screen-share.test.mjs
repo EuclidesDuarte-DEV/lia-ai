@@ -155,3 +155,9 @@ test('fallback rejects unverified frames and recognizes short visual requests',a
  await assert.rejects(x.share.freshFrame(),/verificar/);x.share.stop();
  for(const q of ['LIA, onde preciso clicar?', 'me ajuda a preencher esse formulário','o que estou vendo agora?'])assert.equal(screenQuestion(q),true);
 });
+
+test('generic code questions without capture remain in chat',()=>{
+ assert.equal(screenQuestion('LIA, explica esse erro do meu código',{sharing:false}),false);
+ assert.equal(screenQuestion('LIA, explica esse erro do meu código',{sharing:true}),true);
+ assert.equal(screenQuestion('LIA, olha minha tela',{sharing:false}),true);
+});

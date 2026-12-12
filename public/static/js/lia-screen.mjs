@@ -15,10 +15,10 @@ export function captureFailure(error){
  default:return {code:'CAPTURE_FAILED',message:'Não foi possível iniciar a captura. Tente autorizar novamente.'};
  }
 }
-export function screenQuestion(text){
+export function screenQuestion(text,{sharing=true}={}){
  const s=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/\b(?:nao|nunca|sem)\s+(?:olhe|veja|analise|leia|observe|use|compartilhe)\b/.test(s))return false;
- if(/^(?:lia[, ]+)?(?:onde (?:eu )?preciso clicar|o que (?:eu )?estou vendo agora|(?:me )?ajud[ae] (?:a |aqui )?preencher (?:este|esse) formulario|(?:me )?(?:explic[aer]+|analis[aer]+) (?:esse|este) (?:erro|codigo))\b/.test(s))return true;
+ if(sharing&&/^(?:lia[, ]+)?(?:onde (?:eu )?preciso clicar|o que (?:eu )?estou vendo agora|(?:me )?ajud[ae] (?:a |aqui )?preencher (?:este|esse) formulario|(?:me )?(?:explic[aer]+|analis[aer]+) (?:esse|este) (?:erro|codigo))\b/.test(s))return true;
  if(/^(?:lia[, ]+)?(?:onde (?:eu )?clic[oar]|o que (?:voce )?(?:esta vendo|ve|aparece|apareceu)|o que (?:eu )?faco agora|qual (?:e )?o proximo passo)\b/.test(s))return true;
  return /\b(?:tela|aba|janela|pagina)\b/.test(s)&&/\b(?:minha|essa|esta|nessa|nesta|aqui|outra|compartilhad[ao]|na tela|da tela|na aba|da aba)\b/.test(s)&&/\b(?:olh\w*|vej\w*|ver|analis\w*|lei[ao]|leia|observ\w*|mostr\w*|ajud\w*|explic\w*|o que|qual|como|onde|consegue|esta|tem)\b/.test(s);
 }
