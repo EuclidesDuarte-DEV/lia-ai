@@ -26,8 +26,8 @@ struct TalkToLIA: AppIntent {
 }
 struct LIAShortcuts: AppShortcutsProvider {
  static var appShortcuts: [AppShortcut] {
-  AppShortcut(intent: AskLIAScreen(), phrases: ["Perguntar sobre a tela com \(.applicationName)"], shortTitle: "Perguntar sobre a tela", systemImageName: "eye")
-  AppShortcut(intent: TalkToLIA(), phrases: ["Conversar com \(.applicationName)"], shortTitle: "Conversar", systemImageName: "bubble.left.and.bubble.right")
+  AppShortcut(intent: AskLIAScreen(), phrases: ["Perguntar sobre a tela com \(.applicationName)", "Ver a tela com \(.applicationName)"], shortTitle: "Perguntar sobre a tela", systemImageName: "eye")
+  AppShortcut(intent: TalkToLIA(), phrases: ["Conversar com \(.applicationName)", "Falar com \(.applicationName)"], shortTitle: "Conversar", systemImageName: "bubble.left.and.bubble.right")
  }
 }
 

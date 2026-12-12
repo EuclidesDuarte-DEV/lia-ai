@@ -21,3 +21,11 @@ test('iOS screen questions verify a fresh ReplayKit heartbeat rather than stale 
  const b=read('mobile/ios/Broadcast/SampleHandler.swift'),i=read('mobile/ios/App/ScreenIntent.swift');
  assert.match(b,/d\.set\(now,forKey:"broadcastHeartbeat"\)/);assert.match(i,/age>=0 && age<15/);assert.match(i,/guard let d,let file,live\(d\)/);
 });
+
+test('mobile companion exposes explicit voice, native handoff and active iOS thread tracking',()=>{
+ const ui=read('tools/screen-ui.mjs'),ios=read('mobile/ios/App/LIAApp.swift'),intents=read('mobile/ios/App/ScreenIntent.swift');
+ assert.match(ui,/talk\.onclick=\(\)=>\{void unlockAudio\(\);toggleMicrophone\(\);\}/);
+ assert.match(ui,/nativeLink\.href=nativeAddress\(\)/);assert.match(ui,/panel\.insertBefore\(nativeActions,tools\)/);
+ assert.match(ios,/threadObservation=web\.observe/);assert.match(ios,/updateThread\(view\.url\)/);
+ assert.match(intents,/Falar com/);assert.match(intents,/Ver a tela com/);
+});

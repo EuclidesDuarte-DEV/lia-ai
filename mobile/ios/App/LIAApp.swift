@@ -21,7 +21,12 @@ struct CompanionView: View {
    Button(showAvatar ? "Ocultar vídeo" : "Abrir avatar flutuante") { showAvatar.toggle() }
    if showAvatar { NativeAvatar(phase:bridge.phase).frame(height: 170) }
    Toggle("Autorizar Siri e Atalhos da LIA", isOn: $siriConsent).font(.subheadline)
-   Text("Use Conversar com LIA AI para conversar sem captura. Para ver a tela, inicie ReplayKit e use Perguntar sobre a tela com LIA AI. Uma imagem por pergunta; evite dados privados. A Siri pode aparecer na captura.").font(.caption)
+   VStack(alignment:.leading,spacing:5){
+    Text("Converse sem voltar à LIA").font(.subheadline).bold()
+    Text("1. Ative Siri e Atalhos acima. 2. Abra o avatar flutuante. 3. Em outro aplicativo, diga ‘Siri, conversar com LIA AI’ para falar ou digitar sua pergunta.")
+    Text("Para visão, inicie a transmissão do sistema e diga ‘Siri, perguntar sobre a tela com LIA AI’. Uma captura por pergunta. A Siri pode aparecer na captura; evite dados privados.")
+    Button("Abrir Atalhos") { if let url=URL(string:"shortcuts://"){UIApplication.shared.open(url)} }
+   }.font(.caption)
    Button("Capturar em 8 segundos") {
     guard liveCapture,let d = UserDefaults(suiteName: group), let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else {status="Inicie a transmissão do sistema primeiro.";return}
     try? FileManager.default.removeItem(at: folder.appendingPathComponent("screen.jpg"))
@@ -62,7 +67,8 @@ final class CompanionWeb:NSObject,ObservableObject,WKNavigationDelegate {
   }
  }
  let web=WKWebView()
- override init(){super.init();UserDefaults.standard.removeObject(forKey:"liaActiveThread");web.navigationDelegate=self;web.load(URLRequest(url:URL(string:"https://"+host+"/conversar")!))}
+ private var threadObservation:NSKeyValueObservation?
+ override init(){super.init();UserDefaults.standard.removeObject(forKey:"liaActiveThread");web.navigationDelegate=self;threadObservation=web.observe(\.url,options:[.new]){[weak self] view,_ in self?.updateThread(view.url)};web.load(URLRequest(url:URL(string:"https://"+host+"/conversar")!))}
  func openCompanion(_ url:URL){
   guard url.scheme=="liaai",url.host=="acompanhar" else{return}
   var destination=URLComponents(string:"https://"+host+"/conversar")!
@@ -71,10 +77,11 @@ final class CompanionWeb:NSObject,ObservableObject,WKNavigationDelegate {
   }
   if let address=destination.url {web.load(URLRequest(url:address))}
  }
- func webView(_ webView:WKWebView,didCommit navigation:WKNavigation!){
-  let id=webView.url.flatMap{URLComponents(url:$0,resolvingAgainstBaseURL:false)}?.queryItems?.first(where:{$0.name=="chat"})?.value
-  UserDefaults.standard.set(trusted(webView.url) ? id.flatMap{UUID(uuidString:$0)?.uuidString.lowercased()} : nil,forKey:"liaActiveThread")
+ private func updateThread(_ url:URL?){
+  let id=url.flatMap{URLComponents(url:$0,resolvingAgainstBaseURL:false)}?.queryItems?.first(where:{$0.name=="chat"})?.value
+  UserDefaults.standard.set(trusted(url) ? id.flatMap{UUID(uuidString:$0)?.uuidString.lowercased()} : nil,forKey:"liaActiveThread")
  }
+ func webView(_ webView:WKWebView,didCommit navigation:WKNavigation!){updateThread(webView.url)}
  func trusted(_ url:URL?)->Bool {url?.scheme=="https" && url?.host==host && (url?.port==nil || url?.port==443) && url?.user==nil}
  func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){decisionHandler(trusted(action.request.url) ? .allow : .cancel)}
  func send(_ data:Data)->Bool {
