@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const app='public/static/js/app.js',page='public/assistente.html';
 let js=readFileSync(app,'utf8'),html=readFileSync(page,'utf8');
 function replace(before,after){if(!js.includes(before))throw Error('Screen integration hook: '+before);js=js.replace(before,after);}
-js="import {screenWatch} from './lia-screen-watch.mjs?v=19';\nimport {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP,mobileCompanionPhase,companionMediaControls} from './lia-screen.mjs?v=18';\nimport {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';\n"+js;
+js="import {createPiPConversation} from './lia-pip-conversation.mjs?v=20';\nimport {screenWatch} from './lia-screen-watch.mjs?v=19';\nimport {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP,mobileCompanionPhase,companionMediaControls} from './lia-screen.mjs?v=18';\nimport {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';\n"+js;
 replace("lia-floating.mjs?v=avatar1","lia-floating.mjs?v=reading3");
 replace("async function sendMessage(input,inlineVideoGrant=null) {","async function sendMessage(input,inlineVideoGrant=null) {\n  if(mobileScreenshot&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads&&String(input).trim()){return askSharedScreen(String(input).trim(),mobileScreenshot);}\n  if(screenQuestion(input,{sharing:screenShare.active()})&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads){if(!screenShare.active()){if(!floatingLia){mobileScreenHint();return;}readout('Ative o acompanhamento para a LIA ver sua tela.');return;}return askSharedScreen(String(input).trim());}");
 replace("const floatingLia=setupFloatingLia({","const screenStatusNodes=[];\nlet screenStatus={active:false,pending:false,message:'A LIA analisa a tela somente quando você pergunta.'},screenRequest=null,screenCapturePending=false,updateWatch=()=>{},mobileSyncMode=()=>{};\nconst screenShare=createScreenShare({notify:status=>{screenStatus=status;updateWatch(status);if(!status.active&&screenRequest)screenRequest.abort();syncScreenControls();mobileSyncMode();}});\nconst screenControls={\n stop:()=>screenShare.stop(),\n active:()=>screenShare.active(),\n toggle:media=>void toggleCompanion(media),\n ask:text=>{if(!screenShare.active()){readout('Ative o acompanhamento primeiro.');return false;}if(state.busy||screenCapturePending){readout('Aguarde a resposta atual.');return false;}void askSharedScreen(text);return true;},\n bind:(button,status)=>{screenStatusNodes.push({button,status});syncScreenControls();}\n};\nasync function toggleCompanion(media){\n if(screenStatus.pending){screenShare.stop();return;}\n if(screenShare.active()){\n  if(floatingLia&&!floatingLia.isOpen()){await floatingLia.open();syncScreenControls();return;}\n  screenShare.stop();floatingLia?.close();syncScreenControls();return;\n }\n const setting=$('liaAutoFloat');\n if(setting){setting.checked=true;setting.dispatchEvent(new Event('change'));}\n // Capture must be requested in the trusted click before awaiting the chooser.\n const ok=await screenShare.start(media);\n if(ok&&floatingLia&&!floatingLia.isOpen()&&navigator.userActivation?.isActive)await floatingLia.open();\n syncScreenControls();\n}\nfunction syncScreenControls(){\n for(let i=screenStatusNodes.length-1;i>=0;i--){\n  const {button,status}=screenStatusNodes[i];\n  if(!button.isConnected&&button.ownerDocument!==document&&button.ownerDocument?.defaultView?.closed){screenStatusNodes.splice(i,1);continue;}\n  const open=typeof floatingLia!=='undefined'&&floatingLia?.isOpen();\n  button.textContent=screenStatus.pending?'Cancelar':screenStatus.active?(open||!floatingLia?'Encerrar acompanhamento':'Concluir acompanhamento'):'Ativar acompanhamento';\n  button.dataset.active=String(screenStatus.active);button.setAttribute('aria-pressed',String(screenStatus.active));\n  status.textContent=screenStatus.message+(screenStatus.active&&floatingLia&&!open?' · Clique para abrir a LIA flutuante.':'');\n }\n}\nconst floatingLia=setupFloatingLia({\n screenControls,answerSource:dom.chat,");
@@ -75,7 +75,7 @@ if(!floatingLia){
  const panel=$('liaAvatarPanel'),portrait=$('portrait'),launcher=document.createElement('button');
  launcher.type='button';launcher.className='lia-companion-button';launcher.textContent='Ativar acompanhamento';
  launcher.setAttribute('aria-controls','liaAvatarPanel');launcher.setAttribute('aria-expanded',String(document.body.dataset.avatar==='open'));
- let mediaControl=null,mini=null,miniVideo=null,starting=false,panelToggle=null,panelStatus=null,basicButton=null,stopButton=null,finishPending=false;
+ let composed=null,composedPiP=null,mediaControl=null,mini=null,miniVideo=null,starting=false,panelToggle=null,panelStatus=null,basicButton=null,stopButton=null,finishPending=false;
  const modeStatus=document.createElement('p');modeStatus.className='lia-mobile-mode-status';modeStatus.setAttribute('role','status');
  const openPanel=()=>{if(document.body.dataset.avatar!=='open')$('liaAvatarToggle')?.click();};
  function syncMode(){
@@ -94,7 +94,7 @@ if(!floatingLia){
   if(basicButton)basicButton.hidden=!cap.ok||live||starting;
  }
  mobileSyncMode=syncMode;
- async function stopMobileCapture(){mediaControl?.stop();clearMobileScreenshot();screenShare.stop();disableMicrophone();abortCurrent();try{await mini?.stop();}catch{}syncMode();}
+ async function stopMobileCapture(){try{await composedPiP?.stop();}catch{}composed?.stop();mediaControl?.stop();clearMobileScreenshot();screenShare.stop();disableMicrophone();abortCurrent();try{await mini?.stop();}catch{}syncMode();}
  async function requestMobileCapture(simple=true){
   if(starting||finishPending)return;
   if(screenShare.active()){
@@ -171,17 +171,65 @@ if(!floatingLia){
   const mediaLabel=make('label');mediaLabel.append(mediaOpt,document.createTextNode(' Experimentar comandos de voz pela janela flutuante'));
   const mediaHint=make('p','lia-mobile-limit','Opcional: quando o sistema disponibilizar, Avançar ou Microfone alterna a voz; Voltar repete a última resposta. Autorize o microfone na página primeiro. O navegador pode suspender a conversa fora da aba.');
   const mediaStatus=make('p','lia-mobile-mode-status');mediaStatus.setAttribute('role','status');
-  mediaControl=companionMediaControls({isActive:()=>mini.active(),onVoice:()=>{void unlockAudio();toggleMicrophone();},onReplay:()=>{if(lastVoiceAnswer)$('replayVoiceButton')?.click();},onStatus:text=>{mediaStatus.textContent=text;}});
+  mediaControl=companionMediaControls({isActive:()=>mini.active()||!!composedPiP?.active(),onVoice:()=>{void unlockAudio();toggleMicrophone();},onReplay:()=>{if(lastVoiceAnswer)$('replayVoiceButton')?.click();},onStatus:text=>{mediaStatus.textContent=text;}});
   const showMediaResult=actions=>{mediaStatus.textContent=!mediaOpt.checked?'Controles experimentais desativados.':!mini.active()?'Abra o avatar flutuante para testar.':actions.length?'Comandos registrados; teste se o sistema os entrega.':'O navegador não aceitou os controles.';};
   mediaOpt.onchange=()=>showMediaResult(mediaControl.setEnabled(mediaOpt.checked));
   pipTools.append(mediaLabel,mediaHint,mediaStatus);
   window.addEventListener('pagehide',()=>mediaControl.stop(),{once:true});
+  const composedVideo=make('video','lia-mobile-pip-preview');composedVideo.muted=true;composedVideo.playsInline=true;composedVideo.hidden=true;
+  composedVideo.setAttribute('aria-label','Avatar com resposta em vídeo experimental');
+  portrait.append(composedVideo);
+  const composedButton=make('button','','Preparar avatar com respostas');composedButton.type='button';
+  const composedStatus=make('p','lia-mobile-limit','Experimental: mostra respostas em texto dentro do vídeo. Não adiciona teclado. Se falhar, use o avatar original.');
+  let externalAnswer='',externalThread='',externalTurn=0,externalTimer=null,externalBusy=false;
+  const threadNow=()=>new URL(location.href).searchParams.get('chat')||'';
+  const localAnswer=()=>latestAnswer(dom.chat)?.text||'';
+  let baseline='';
+  composed=createPiPConversation({source:avatarVideo,target:composedVideo,read:()=>{
+   const local=localAnswer(),current=threadNow();
+   if(local!==baseline){baseline=local;externalAnswer='';}
+   if(current!==externalThread){externalAnswer='';externalTurn=0;externalThread=current;}
+   return {status:state.busy?'Pensando':state.voiceWanted?'Ouvindo':'Conversa',text:externalAnswer||local||'Use a voz ou os Atalhos para conversar.'};
+  },onError:()=>{composedStatus.textContent='Composição interrompida. Use o avatar original.';void stopComposed();}});
+  composedPiP=mobileAvatarPiP(composedVideo);
+  async function pollExternal(){
+   if(externalBusy||!composed?.active()||!composedPiP?.active())return;
+   externalBusy=true;const thread=threadNow();
+   try{
+    const res=await fetchOk('/api/history',{headers:{'x-lia-conversation':thread}}),data=await res.json();
+    if(!composed?.active()||!composedPiP?.active()||thread!==threadNow())return;
+    const latest=data.turns?.at(-1);
+    if(latest&&Number(latest.id)>externalTurn&&typeof latest.assistant==='string'){externalTurn=Number(latest.id);externalAnswer=latest.assistant;}
+   }catch{}finally{externalBusy=false;}
+  }
+  async function stopComposed(){
+   clearInterval(externalTimer);externalTimer=null;externalAnswer='';externalTurn=0;
+   try{await composedPiP.stop();}catch{}composed.stop();composedVideo.hidden=true;
+   composedButton.textContent='Preparar avatar com respostas';
+   mediaControl.refresh();disableMicrophone();
+  }
+  composedButton.onclick=()=>{
+   if(composedPiP.active()){void stopComposed();return;}
+   if(!composed.active()){
+    if(mini.active()){composedStatus.textContent='Feche o avatar original antes de preparar o novo.';return;}
+    try{composedVideo.hidden=false;baseline=localAnswer();externalThread=threadNow();composed.prepare();composedButton.textContent='Abrir avatar com respostas';composedStatus.textContent='Toque novamente para abrir a janela experimental.';}catch(error){void stopComposed();composedStatus.textContent=error.message;}
+    return;
+   }
+   if(!composedPiP.supported()){composedStatus.textContent='O sistema não aceita este vídeo em PiP. Use o avatar original.';void stopComposed();return;}
+   void composedPiP.start().then(()=>{composedStatus.textContent='Solicitação de janela enviada. Verifique se o texto aparece.';}).catch(error=>{composedStatus.textContent=error.message;void stopComposed();});
+  };
+  for(const event of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'])composedVideo.addEventListener(event,()=>{
+   if(composedPiP.active()){composedButton.textContent='Fechar avatar com respostas';mediaControl.refresh();if(!externalTimer){void pollExternal();externalTimer=setInterval(()=>void pollExternal(),8000);}}
+   else if(externalTimer)void stopComposed();
+  });
+  pipTools.append(composedButton,composedStatus);
+  window.addEventListener('pagehide',()=>{clearInterval(externalTimer);composed.stop();},{once:true});
   // Keep a real inline video outside the closed disclosure, ready for native PiP.
   // Its small preview is shown only in the companion while PiP is unavailable/inactive.
   portrait.append(avatarVideo);avatarVideo.classList.add('lia-mobile-pip-source');
   function refreshMini(){pipTools.hidden=!mini.supported();avatarVideo.hidden=!mini.supported();syncMode();}
   function mirrorMini(){
-   if(!mini.active())return;
+   if(!mini.active()&&!composed?.active())return;
    const source=portrait.dataset.avatarSrc;
    if(!source||!/^\/static\/videos\/lia-[a-z0-9-]+\.mp4$/.test(source)||avatarVideo.getAttribute('src')===source)return;
    avatarVideo.src=source;void avatarVideo.play().catch(()=>{miniStatus.textContent='O sistema pausou o vídeo flutuante.';});
@@ -190,7 +238,7 @@ if(!floatingLia){
   miniObserver.observe(portrait,{attributes:true,attributeFilter:['data-avatar-src']});
   window.addEventListener('pagehide',()=>miniObserver.disconnect(),{once:true});
   function syncMini(){const active=mini.active();if(!active&&mediaOpt.checked){mediaOpt.checked=false;mediaControl.stop();disableMicrophone();}showMediaResult(mediaControl.refresh());mirrorMini();miniButton.textContent=active?'Fechar vídeo flutuante':'Abrir avatar flutuante';avatarVideo.dataset.pip=String(active);syncMode();}
-  miniButton.onclick=()=>{void mini.toggle().then(syncMini).catch(error=>{miniStatus.textContent=error.message;});};
+  miniButton.onclick=()=>{if(composed?.active()){composedStatus.textContent='Feche o modo experimental antes de abrir o original.';return;}void mini.toggle().then(syncMini).catch(error=>{miniStatus.textContent=error.message;});};
   for(const event of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'])avatarVideo.addEventListener(event,syncMini);
   avatarVideo.addEventListener('loadedmetadata',refreshMini);refreshMini();
  }
@@ -222,5 +270,5 @@ if(dom.readout&&typeof MutationObserver==='function')new MutationObserver(cleanT
 cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
-html=html.replace('focus50-avatar2','focus50-avatar2-mobile19').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile19');
+html=html.replace('focus50-avatar2','focus50-avatar2-mobile20').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile20');
 writeFileSync(app,js);writeFileSync(page,html);

@@ -183,3 +183,13 @@ test('continuous full display watch requires known monitor grant and detects vis
  assert.equal(screenChanged(null,a),true);assert.equal(screenChanged(a,b),false);assert.equal(screenChanged(a,c),true);
  assert.equal(WATCH_INTERVAL,5000);assert.equal(SEND_INTERVAL,30000);assert.equal(SESSION_LIMIT,600000);
 });
+
+test('experimental video chat wraps responses without exposing interactive HTML',async()=>{
+ const {wrapPiPText}=await import('../public/static/js/lia-pip-conversation.mjs');
+ const measure=s=>s.length;
+ assert.deepEqual(wrapPiPText('**Olá** mundo',measure,8),['Olá','mundo']);
+ const lines=wrapPiPText('um dois tres quatro cinco seis sete',measure,8,2);
+ assert.equal(lines.length,2);assert.ok(lines[1].endsWith('…'));assert.ok(lines.every(x=>x.length<=8));
+ assert.ok(wrapPiPText('abcdefghijklmnop',measure,5,5).every(x=>x.length<=5));
+ const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/Preparar avatar com respostas/);assert.match(js,/composedPiP\.supported/);
+});
