@@ -13,6 +13,24 @@ const cookie=r=>r.headers.get('cookie')?.match(/(?:^|;\s*)lia3_session=([a-f0-9]
 export const guestEnabled=e=>e.LIA_GUEST_ENABLED==='true'&&e.LIA_PREVIEW!=='true';
 export const isGuestId=id=>typeof id==='string'&&/^guest-[a-f0-9-]{36}$/.test(id);
 export async function accountSession(r,e){const token=cookie(r);if(!token)return null;const a=await db(e,'SELECT u.id,u.name,u.email,u.created_at FROM lia3_sessions s JOIN lia3_users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',await sha(token),now()).first();if(!a)return null;if(isGuestId(a.id))return guestEnabled(e)?{id:a.id,name:'Visitante',guest:true,imageQuotaExempt:false}:null;return {id:a.id,name:a.name,imageQuotaExempt:await bootstrapImageGrant(a,e)};}
+// Shortcuts receives a separate, revocable capability. It never receives the browser cookie.
+export async function issueCompanion(r,e,thread){
+ if(!e.account||e.account.guest)return fail(403,'Entre em uma conta para vincular Atalhos.');
+ const sessionHash=await sha(cookie(r));
+ const session=await db(e,'SELECT expires FROM lia3_sessions WHERE hash=? AND user_id=? AND expires>?',sessionHash,e.account.id,now()).first();
+ if(!session)return fail(403,'Sessão inválida.');
+ const token=hex(crypto.getRandomValues(new Uint8Array(32))),expires=Math.min(session.expires,now()+86400);
+ await db(e,'INSERT INTO lia6_companion(user_id,hash,session_hash,thread_id,expires) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET hash=excluded.hash,session_hash=excluded.session_hash,thread_id=excluded.thread_id,expires=excluded.expires',e.account.id,await sha(token),sessionHash,thread,expires).run();
+ return json({token,expires_at:expires});
+}
+export async function companionAccount(r,e){
+ const token=r.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+ if(!token)return null;
+ const row=await db(e,'SELECT u.id,u.name,u.email,u.created_at,c.thread_id FROM lia6_companion c JOIN lia3_users u ON u.id=c.user_id JOIN lia3_sessions s ON s.hash=c.session_hash AND s.user_id=c.user_id WHERE c.hash=? AND c.expires>? AND s.expires>?',await sha(token),now(),now()).first();
+ if(!row||isGuestId(row.id))return null;
+ if(!await throttle(e,'companion:'+row.id,12,60))return {limited:true};
+ return {account:{id:row.id,name:row.name,imageQuotaExempt:await bootstrapImageGrant(row,e)},thread:row.thread_id};
+}
 export const isOwner=e=>e.account?.id==='legacy-owner';
 async function throttle(e,key,max,seconds){const bucket=Math.floor(now()/seconds);const r=await db(e,'INSERT INTO lia3_auth_limits(key,hits,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits',key+':'+bucket,(bucket+1)*seconds).first();return r.hits<=max;}
 export const accountQuota=(e,kind,max)=>throttle(e,kind+':'+e.account.id,max,86400);

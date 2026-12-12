@@ -1287,3 +1287,21 @@ test('Safari page guide requires account and consent, limits excerpts and never 
  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia3_turns').get().n,0);
  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia3_files').get().n,0);
 });
+
+test('shortcut capability is scoped to a conversation, revocable and tied to the browser session',async()=>{
+ const {e,sql}=fixture(),cookie=await login(e);
+ const thread=(await (await req(e,'/api/conversations','POST',{},cookie)).json()).id;
+ const link=await req(e,'/api/companion/link','POST',{},cookie,{'x-lia-conversation':thread});assert.equal(link.status,200);
+ const {token}=await link.json();assert.match(token,/^[a-f0-9]{64}$/);assert.notEqual(sql.prepare('SELECT hash FROM lia6_companion').get().hash,token);
+ const auth={authorization:'Bearer '+token};
+ const reply=await req(e,'/api/companion/ask','POST',{question:'Quanto é 2 + 2?'},'',auth);assert.equal(reply.status,200);assert.ok((await reply.json()).response);
+ const history=await (await req(e,'/api/history','GET',undefined,cookie,{'x-lia-conversation':thread})).json();assert.equal(history.turns.length,1);
+ assert.equal((await req(e,'/api/neural','GET',undefined,'',auth)).status,403);
+ assert.equal((await req(e,'/api/companion/ask','POST',{question:'Lembre que minha cor é azul'},'',auth)).status,403);
+ assert.equal((await req(e,'/api/companion/ask','POST',{question:'Veja',frame:'invalid'},'',auth)).status,422);
+ await req(e,'/api/companion/link','DELETE',undefined,cookie);
+ assert.equal((await req(e,'/api/companion/ask','POST',{question:'oi'},'',auth)).status,403);
+ const second=(await (await req(e,'/api/companion/link','POST',{},cookie)).json()).token;
+ await req(e,'/api/access/logout','POST',{},cookie);
+ assert.equal((await req(e,'/api/companion/ask','POST',{question:'oi'},'',{authorization:'Bearer '+second})).status,403);
+});
