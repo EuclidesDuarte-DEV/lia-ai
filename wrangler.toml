@@ -1,0 +1,50 @@
+name = "lia-ai"
+account_id = "f05263aac47ff16838615bedc066edf8"
+main = "src/worker.mjs"
+compatibility_date = "2026-12-07"
+workers_dev = true
+keep_vars = true
+[assets]
+directory = "./public"
+binding = "ASSETS"
+html_handling = "none"
+run_worker_first = ["/", "/conversar", "/assistente", "/assistente.html", "/servicos", "/projetos", "/contato", "/neural", "/api/*"]
+[[d1_databases]]
+binding = "DB"
+database_name = "lia-ai"
+database_id = "REPLACE_WITH_LIA_AI_D1_ID"
+migrations_dir = "migrations"
+[ai]
+binding = "AI"
+[vars]
+# Temporary public testing; visitor data is isolated and expires.
+LIA_GUEST_ENABLED = "true"
+LIA_PLAN_LIMITS = "true"
+# LIA Creative: prohibit paid video inference in production.
+LIA_PAID_VIDEO_ENABLED = "false"
+CLOUD_AI_ENABLED = "true"
+LIA_PUBLIC_TOOLS = "true"
+OLLAMA_ENABLED = "false"
+# Existing runtime motor flags are preserved with keep_vars; missing flags remain disabled.
+LIA_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+DAILY_AI_REQUESTS = "25"
+DAILY_MOTOR_REQUESTS = "80"
+OWNER_NAME = "Minha conta"
+[triggers]
+crons = ["17 4 * * *"]
+
+# Preview builds are visual-only until a separate staging database is configured.
+# Never bind previews to the production D1 or production inference engines.
+[previews.vars]
+LIA_GUEST_ENABLED = "false"
+LIA_PLAN_LIMITS = "false"
+LIA_PAID_VIDEO_ENABLED = "false"
+LIA_PREVIEW = "true"
+LIA_PUBLIC_TOOLS = "false"
+LIA_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+DAILY_AI_REQUESTS = "0"
+DAILY_MOTOR_REQUESTS = "0"
+OWNER_NAME = "Prévia da LIA"
+CLOUD_AI_ENABLED = "false"
+OLLAMA_ENABLED = "false"
+NEURAL_SYNC_ENABLED = "false"

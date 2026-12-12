@@ -1,0 +1,63 @@
+"""Use real Chrome tab capture on a disposable desktop; the source contains only QA text."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+TITLE = "LIA companion test panel"
+class Source(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(("<title>" + TITLE + "</title><body style='background:#976fed;color:black;"
+            "font:64px sans-serif;text-align:center'><h1>OFICINA DE CORES</h1><strong>VIOLETA 84</strong>"
+            "<p id='clock'>●</p><script>setInterval(()=>clock.style.opacity=clock.style.opacity==='1'?'.4':'1',200)</script>").encode())
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), Source)
+Thread(target=server.serve_forever, daemon=True).start()
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="chrome", headless=False, args=[
+        "--auto-select-tab-capture-source-by-title=" + TITLE,
+        "--auto-select-desktop-capture-source=" + TITLE,
+        "--disable-background-timer-throttling", "--disable-renderer-backgrounding"])
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    source = context.new_page()
+    source.goto("http://127.0.0.1:" + str(server.server_port))
+    page = context.new_page()
+    page.goto("https://lia-ai.educamaisdigital.workers.dev/conversar", wait_until="domcontentloaded")
+    companion = page.locator(".lia-screen-tools > .lia-companion-button").first
+    companion.click(timeout=45000)
+    page.wait_for_function("document.querySelector('.lia-screen-tools > button')?.dataset.active==='true'", timeout=45000)
+    print("Chrome", browser.version, "autorizou uma aba real", flush=True)
+    source.bring_to_front()
+    source.locator("strong").evaluate("e=>{e.textContent='LARANJA 57';document.body.style.background='#ff9728'}")
+    source.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+    page.bring_to_front()
+    page.locator("#cloudVoiceToggle").evaluate("e=>{e.checked=false;e.dispatchEvent(new Event('change'))}")
+    page.locator("#userInput").fill("LIA, olha minha tela. Qual palavra de cor e qual número estão escritos abaixo de OFICINA DE CORES?")
+    try:
+        with page.expect_response(lambda r: "/api/workspace/screen/ask" in r.url and r.request.method == "POST", timeout=90000) as pending:
+            page.locator("#sendButton").click()
+        response = pending.value
+        assert response.ok, f"Análise de produção devolveu HTTP {response.status}"
+        data = response.json()
+        assert data.get("screen_analyzed") is True
+        answer = data.get("response", "").lower()
+        from base64 import b64decode
+        from io import BytesIO
+        from PIL import Image
+        frame = response.request.post_data_json["frame"]
+        with Image.open(BytesIO(b64decode(frame.partition(",")[2]))) as image:
+            red, green, blue = image.convert("RGB").resize((1, 1)).getpixel((0, 0))
+        assert red > green > blue and red - blue > 100, "O quadro enviado não contém o novo painel laranja"
+        print("Resposta à placa de teste:", answer[:400], flush=True)
+        assert "laranja" in answer and "57" in answer, "Modelo não reconheceu a nova placa"
+        print("Worker identificou a cor e o número depois da mudança de aba.", flush=True)
+    finally:
+        if companion.inner_text().startswith("Concluir"):
+            companion.click()
+        companion.click()
+        page.wait_for_function("document.querySelector('.lia-screen-tools > button')?.dataset.active==='false'")
+        print("Acompanhamento encerrado pelo botão da LIA.", flush=True)
+        browser.close()
+server.server_close()

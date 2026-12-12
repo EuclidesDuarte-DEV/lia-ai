@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "LIA Companion",
+  "version": "0.1.0",
+  "description": "Orientação sobre a página autorizada, sob demanda.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://lia-ai.educamaisdigital.workers.dev/*"
+  ],
+  "action": {
+    "default_title": "LIA Companion",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://lia-ai.educamaisdigital.workers.dev/*"
+      ],
+      "js": [
+        "lia-bridge.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

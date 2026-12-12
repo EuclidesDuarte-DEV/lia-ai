@@ -1,0 +1,56 @@
+name: Importar pacote completo da LIA RC1
+on:
+  push:
+    branches: [v2-cloud-rc1]
+    paths: ['LIA_AI_V2_0_CLOUD_RC1.zip']
+permissions:
+  contents: write
+concurrency:
+  group: lia-rc1-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verificar ZIP original e extrair somente arquivos esperados
+        run: |
+          echo 'f676fb5a0196c1afd6264141f1d0b36412496c31f7efcc6ad774202b30990b3f  LIA_AI_V2_0_CLOUD_RC1.zip' | sha256sum -c -
+          python - <<'PY'
+          import pathlib, shutil, zipfile, stat
+          root = 'LIA_AI_V2_0_CLOUD'
+          allowed = {'public','src','original','tests','migrations','README.md','TESTES.txt','wrangler.toml.example','.gitignore','tools','package.json'}
+          with zipfile.ZipFile('LIA_AI_V2_0_CLOUD_RC1.zip') as z:
+              if sum(x.file_size for x in z.infolist()) > 30_000_000:
+                  raise ValueError('ZIP muito grande')
+              for x in z.infolist():
+                  p = pathlib.PurePosixPath(x.filename)
+                  if len(p.parts) < 2 or p.parts[0] != root or p.parts[1] not in allowed or p.is_absolute() or '..' in p.parts or '.git' in p.parts or stat.S_ISLNK(x.external_attr >> 16):
+                      raise ValueError('Caminho não autorizado: '+x.filename)
+                  if x.is_dir():
+                      continue
+                  target = pathlib.Path(*p.parts[1:])
+                  if str(target) in {'package.json', 'tools/verify-assets.mjs'}:
+                      continue
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(x) as source, target.open('wb') as output:
+                      shutil.copyfileobj(source, output)
+          PY
+      - name: Testar a interface, o avatar e o backend
+        run: |
+          npm run verify:assets
+          npm test
+          node --check public/static/js/app.js
+      - name: Registrar candidata completa sem publicar
+        run: |
+          git config user.name 'lia-ai-import[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm LIA_AI_V2_0_CLOUD_RC1.zip
+          if test -d .lia-media-parts; then git rm -r .lia-media-parts; fi
+          git add public src original tests migrations tools README.md TESTES.txt wrangler.toml.example .gitignore
+          git commit -m 'Import complete verified LIA AI RC1 source and original media'
+          git push origin HEAD:refs/heads/v2-cloud-rc1

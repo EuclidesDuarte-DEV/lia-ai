@@ -1,0 +1,29 @@
+name: Verify LIA production deployment
+on:
+  push:
+    branches: [v2-cloud-rc1]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-lia-production
+  cancel-in-progress: true
+jobs:
+  production:
+    if: github.repository == 'EuclidesDuarte-DEV/lia-ai' && github.ref == 'refs/heads/v2-cloud-rc1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify commit deployed by Cloudflare Workers Builds
+        shell: bash
+        run: |
+          for attempt in {1..45}; do
+            if curl --silent --fail --max-time 8 "https://lia-ai.educamaisdigital.workers.dev/api/health?verify=$GITHUB_SHA-$attempt" |
+              jq -e --arg sha "$GITHUB_SHA" '.production_commit == $sha and .database == true and .preview != true' >/dev/null; then
+              echo "Worker lia-ai serves $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 8
+          done
+          echo "::error::Worker lia-ai did not serve the expected commit"
+          exit 1

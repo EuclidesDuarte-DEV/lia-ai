@@ -1,0 +1,52 @@
+name: Importar interface pública LIA RC1
+on:
+  push:
+    branches: [v2-cloud-rc1]
+    paths: ['LIA_AI_V2_0_CLOUD_RC1_PUBLIC.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: lia-public-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/v2-cloud-rc1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Importar somente frontend e mídias verificadas
+        run: |
+          set -eu
+          echo 'd716c60bc488242561a37bf729f8e02fd24889085b270d5912a1bbe823411463  LIA_AI_V2_0_CLOUD_RC1_PUBLIC.zip' | sha256sum -c -
+          python - <<'PY'
+          import zipfile, pathlib, stat, shutil
+          with zipfile.ZipFile('LIA_AI_V2_0_CLOUD_RC1_PUBLIC.zip') as z:
+              assert sum(x.file_size for x in z.infolist()) < 10_000_000
+              for x in z.infolist():
+                  p = pathlib.PurePosixPath(x.filename)
+                  assert not p.is_absolute() and len(p.parts) >= 2 and p.parts[0] == 'public' and '..' not in p.parts and '.git' not in p.parts and not stat.S_ISLNK(x.external_attr >> 16)
+                  if x.is_dir():
+                      continue
+                  dst = pathlib.Path(*p.parts)
+                  dst.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(x) as source, dst.open('wb') as out:
+                      shutil.copyfileobj(source, out)
+          PY
+      - name: Verificar arquivos originais e testes
+        run: |
+          npm run verify:assets
+          npm test
+          node --check public/static/js/app.js
+      - name: Registrar somente na branch candidata
+        run: |
+          git config user.name 'lia-ai-import[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm LIA_AI_V2_0_CLOUD_RC1_PUBLIC.zip
+          git add public
+          git commit -m 'Restore complete verified public LIA interface'
+          git push origin HEAD:refs/heads/v2-cloud-rc1

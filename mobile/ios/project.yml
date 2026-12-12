@@ -1,0 +1,77 @@
+name: LIAMobile
+options:
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+targets:
+  LIAMobile:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.1"
+        CFBundleDisplayName: LIA AI
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.liaai.mobile.companion
+            CFBundleURLSchemes: [liaai]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_KEY_CFBundleDisplayName: LIA AI
+        INFOPLIST_KEY_UIBackgroundModes: audio
+        CODE_SIGN_ENTITLEMENTS: App/Group.entitlements
+    dependencies:
+      - target: Broadcast
+      - target: SafariCompanion
+  Broadcast:
+    type: app-extension
+    platform: iOS
+    sources: [Broadcast]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.broadcast
+        INFOPLIST_FILE: Broadcast/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Broadcast/Group.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  SafariCompanion:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Safari/SafariWebExtensionHandler.swift
+      - path: Safari/Resources
+        type: group
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.safari
+        INFOPLIST_FILE: Safari/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  CompanionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: LIAMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LIAMobile
+schemes:
+  LIAMobile:
+    build:
+      targets:
+        LIAMobile: all
+    test:
+      targets:
+        - CompanionUITests
