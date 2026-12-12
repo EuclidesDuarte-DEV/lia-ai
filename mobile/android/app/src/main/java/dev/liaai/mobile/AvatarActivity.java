@@ -17,7 +17,7 @@ public class AvatarActivity extends Activity {
   video.setOnErrorListener((mp,what,extra)->{if(!"idle".equals(state)){showState("idle");return true;}finish();return true;});
   showState(CaptureService.currentAvatarState());
  }
- private void showState(String value){if(value.equals(state))return;state=value;String clip="speaking".equals(value)?"lia-falando.mp4":"thinking".equals(value)?"lia-pensando-mudo.mp4":"lia-parada.mp4";video.setVideoURI(Uri.parse("https://"+MainActivity.HOST+"/static/videos/"+clip));}
+ private void showState(String value){if("stopped".equals(value)){finish();return;}if(value.equals(state))return;state=value;String clip="speaking".equals(value)?"lia-falando.mp4":"thinking".equals(value)?"lia-pensando-mudo.mp4":"lia-parada.mp4";video.setVideoURI(Uri.parse("https://"+MainActivity.HOST+"/static/videos/"+clip));}
  @Override public void onStop(){super.onStop();if(!isInPictureInPictureMode())finish();}
  @Override public void onDestroy(){if(registered)unregisterReceiver(receiver);if(video!=null)video.stopPlayback();super.onDestroy();}
 }

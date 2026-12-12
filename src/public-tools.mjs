@@ -174,7 +174,7 @@ export async function publicTools(r,e,p,m){
   }catch(error){if(Number(error?.status||error?.statusCode)===429||/quota|rate.limit|neurons/i.test(String(error?.message||'')))return json({ok:false,code:'VISION_PROVIDER_QUOTA',detail:'Cota externa de análise visual atingida.'},429);return err(503,'Não consegui analisar a tela.');}
   if(!answer)return err(502,'O modelo visual não respondeu.');
   if(r.signal.aborted)return err(409,'Análise interrompida.');
-  await saveTurn(e,question,answer);
+  if(d.monitor_region!==true)await saveTurn(e,question,answer);
   return json({response:answer,model:VISION,screen_analyzed:true,frame_stored:false});
  }
  const attachedPhoto=p.match(/^\/api\/workspace\/attachment\/([a-f0-9]{32})\/image$/);

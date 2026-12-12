@@ -17,9 +17,23 @@ public class MainActivity extends Activity {
   Button stop=new Button(this);stop.setText("Encerrar compartilhamento");stop.setOnClickListener(v->{launchPending=false;stopService(new Intent(this,CaptureService.class));CaptureService.clear();help.setText("Acompanhamento encerrado.");});root.addView(stop);
   web=new WebView(this);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
   web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
-  web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest r){return !trusted(r.getUrl().toString());}});
-  root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);web.loadUrl("https://"+HOST+"/conversar");
+  web.setWebViewClient(new WebViewClient(){
+   @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload){super.doUpdateVisitedHistory(v,url,reload);rememberConversation(url);}
+   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){super.onPageStarted(v,url,icon);rememberConversation(url);}
+@Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest r){return !trusted(r.getUrl().toString());}});
+  root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);openConversation(getIntent());
  }
+ private void rememberConversation(String value){
+  String thread=trusted(value)?android.net.Uri.parse(value).getQueryParameter("chat"):null;
+  getSharedPreferences("companion",MODE_PRIVATE).edit().putString("thread",validThread(thread)?thread:"").apply();
+ }
+ static boolean validThread(String id){return id!=null&&id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");}
+ private void openConversation(Intent intent){
+  android.net.Uri uri=intent.getData();
+  String id=uri!=null && "liaai".equals(uri.getScheme()) && "acompanhar".equals(uri.getHost())?uri.getQueryParameter("chat"):null;
+  web.loadUrl("https://"+HOST+"/conversar"+(validThread(id)?"?chat="+id:""));
+ }
+ @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(Intent.ACTION_VIEW.equals(intent.getAction()))openConversation(intent);}
  static boolean trusted(String value){if(value==null)return false;android.net.Uri u=android.net.Uri.parse(value);return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&(u.getPort()==-1||u.getPort()==443)&&u.getUserInfo()==null;}
  private void requestCapture(){try{MediaProjectionManager manager=getSystemService(MediaProjectionManager.class);startActivityForResult(Build.VERSION.SDK_INT>=34?manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay()):manager.createScreenCaptureIntent(),8);}catch(Exception ex){help.setText("O sistema não conseguiu abrir a autorização.");}}
  @Override public void onRequestPermissionsResult(int r,String[] permissions,int[] results){super.onRequestPermissionsResult(r,permissions,results);if(r==9){if(results.length>0&&results[0]==0)requestCapture();else help.setText("Autorize as notificações para acessar os controles de acompanhamento.");}}

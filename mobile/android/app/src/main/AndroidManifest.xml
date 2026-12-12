@@ -5,7 +5,7 @@
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
  <application android:label="LIA AI Mobile" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false" android:allowBackup="false">
-  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+  <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="liaai" android:host="acompanhar"/></intent-filter></activity>
   <activity android:name=".QuestionActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="dev.liaai.mobile.question" android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar"/>
   <activity android:name=".AvatarActivity" android:exported="false" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" android:resizeableActivity="true"/>
   <service android:name=".CaptureService" android:exported="false" android:foregroundServiceType="mediaProjection"/>

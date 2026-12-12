@@ -30,6 +30,7 @@ test('materialized interface connects explicit PiP permission and screen control
 
 test('explicit full-display permission is accepted and new questions capture current frames',async()=>{
  const x=mock();x.track.getSettings=()=>({displaySurface:'monitor'});
+ x.video.requestVideoFrameCallback=cb=>{queueMicrotask(cb);return 1;};
  assert.equal(await x.share.start(),true);assert.match(await x.share.freshFrame(),/^data:image\/jpeg/);
  x.track.muted=true;assert.throws(()=>x.share.frame());
  x.track.muted=false;const pending=x.share.freshFrame();x.share.stop();await assert.rejects(pending,/Compartilhamento alterado/);
@@ -111,7 +112,7 @@ test('capture permission reports unavailable, blocked and rejected separately fr
  const statuses=[];const share=createScreenShare({media:{getDisplayMedia:async()=>{throw Object.assign(Error('denied'),{name:'NotAllowedError'});}},doc:{},notify:s=>statuses.push(s)});
  assert.equal(await share.start(),false);assert.equal(share.active(),false);assert.equal(statuses.at(-1).code,'NOT_ALLOWED');
  const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/launcher\.setAttribute\('aria-pressed',String\(live\)\)/);
- assert.match(js,/if\(!screenShare\.supported\(\)\)\{openPanel\(\);syncMode\(\);tools\.open=true;return;\}/);
+ assert.match(js,/if\(!screenShare\.supported\(\)\)\{\s*if\(mini\?\.active\(\)\)/);
 });
 
 test('mobile prefers the whole display but cannot silently turn one tab into full-screen permission',async()=>{
@@ -148,3 +149,9 @@ test('mobile web companion requires capture first and a separate gesture for vid
 });
 
  test('fresh screen requests never reuse a stale decoded frame after background suspension',async()=>{const x=mock();x.track.getSettings=()=>({displaySurface:'monitor'});await x.share.start();x.video.requestVideoFrameCallback=()=>1;x.video.cancelVideoFrameCallback=()=>{};await assert.rejects(x.share.freshFrame(),/não entregou uma imagem nova/);x.video.requestVideoFrameCallback=cb=>{queueMicrotask(cb);return 2;};assert.match(await x.share.freshFrame(),/^data:image\/jpeg/);x.share.stop();});
+
+test('fallback rejects unverified frames and recognizes short visual requests',async()=>{
+ const x=mock();await x.share.start();
+ await assert.rejects(x.share.freshFrame(),/verificar/);x.share.stop();
+ for(const q of ['LIA, onde preciso clicar?', 'me ajuda a preencher esse formulário','o que estou vendo agora?'])assert.equal(screenQuestion(q),true);
+});

@@ -10,10 +10,19 @@ targets:
     type: application
     platform: iOS
     sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: LIA AI
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.liaai.mobile.companion
+            CFBundleURLSchemes: [liaai]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile
-        GENERATE_INFOPLIST_FILE: YES
+        GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_KEY_CFBundleDisplayName: LIA AI
         INFOPLIST_KEY_UIBackgroundModes: audio
         CODE_SIGN_ENTITLEMENTS: App/Group.entitlements

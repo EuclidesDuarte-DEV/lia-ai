@@ -1,6 +1,6 @@
 // Explicit, revocable capture. Frames remain local until an explicit visual question.
 export function captureAvailability(media,doc=globalThis.document){
- if(typeof media?.getDisplayMedia!=='function')return {ok:false,code:'API_UNAVAILABLE',message:'Este navegador não oferece captura de tela. No iPhone, tente o Safari em uma versão compatível do iOS; no Android, use o aplicativo nativo quando disponível. O vídeo flutuante não compartilha a tela.'};
+ if(typeof media?.getDisplayMedia!=='function')return {ok:false,code:'API_UNAVAILABLE',message:'Este navegador não oferece captura de tela. Para ver outros apps, use a LIA nativa instalada e autorize a captura pelo sistema. O vídeo flutuante não compartilha a tela.'};
  const policy=doc?.permissionsPolicy||doc?.featurePolicy;
  if(policy?.allowsFeature&&policy.features?.().includes('display-capture')&&!policy.allowsFeature('display-capture'))return {ok:false,code:'POLICY_BLOCKED',message:'A política desta página bloqueia a captura de tela. Abra a LIA diretamente no navegador.'};
  return {ok:true,code:'AVAILABLE',message:'A captura depende da autorização do sistema.'};
@@ -18,6 +18,7 @@ export function captureFailure(error){
 export function screenQuestion(text){
  const s=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/\b(?:nao|nunca|sem)\s+(?:olhe|veja|analise|leia|observe|use|compartilhe)\b/.test(s))return false;
+ if(/^(?:lia[, ]+)?(?:onde (?:eu )?preciso clicar|o que (?:eu )?estou vendo agora|(?:me )?ajud[ae] (?:a |aqui )?preencher (?:este|esse) formulario|(?:me )?(?:explic[aer]+|analis[aer]+) (?:esse|este) (?:erro|codigo))\b/.test(s))return true;
  if(/^(?:lia[, ]+)?(?:onde (?:eu )?clic[oar]|o que (?:voce )?(?:esta vendo|ve|aparece|apareceu)|o que (?:eu )?faco agora|qual (?:e )?o proximo passo)\b/.test(s))return true;
  return /\b(?:tela|aba|janela|pagina)\b/.test(s)&&/\b(?:minha|essa|esta|nessa|nesta|aqui|outra|compartilhad[ao]|na tela|da tela|na aba|da aba)\b/.test(s)&&/\b(?:olh\w*|vej\w*|ver|analis\w*|lei[ao]|leia|observ\w*|mostr\w*|ajud\w*|explic\w*|o que|qual|como|onde|consegue|esta|tem)\b/.test(s);
 }
@@ -47,7 +48,7 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
    const surface=track.getSettings?.().displaySurface||'unknown';
    if(wholeDisplay&&(surface==='browser'||surface==='window')){stop();notify({active:false,pending:false,code:surface==='browser'?'TAB_ONLY':'WINDOW_ONLY',message:surface==='browser'?'O navegador autorizou somente uma aba.':'O navegador autorizou somente uma janela.'});return false;}
    track.addEventListener('ended',()=>{if(token===generation)stop();},{once:true});
-   const report=()=>{if(token!==generation)return;const actual=track.getSettings?.().displaySurface||'unknown';notify({active:true,pending:false,surface:actual,message:track.muted?'Captura pausada pelo sistema. A LIA não recebe imagens enquanto estiver pausada.':actual==='monitor'?'Tela inteira compartilhada. A LIA analisa somente quando você pergunta. Evite dados privados.':actual==='window'?'Janela autorizada. Somente esta janela é visível.':actual==='browser'?'Apenas uma aba autorizada.': 'Captura autorizada; o navegador não informa se abrange toda a tela.'});};
+   const report=()=>{if(token!==generation)return;const actual=track.getSettings?.().displaySurface||'unknown';notify({active:true,pending:false,paused:track.muted,surface:actual,message:track.muted?'Captura pausada pelo sistema. A LIA não recebe imagens enquanto estiver pausada.':actual==='monitor'?'Tela inteira compartilhada. A LIA analisa somente quando você pergunta. Evite dados privados.':actual==='window'?'Janela autorizada. Somente esta janela é visível.':actual==='browser'?'Apenas uma aba autorizada.': 'Captura autorizada; o navegador não informa se abrange toda a tela.'});};
    track.addEventListener('mute',report);track.addEventListener('unmute',report);
    video=doc.createElement('video');video.muted=true;video.playsInline=true;video.srcObject=stream;
    let playTimer;try{await Promise.race([video.play(),new Promise((_,reject)=>{playTimer=setTimeout(()=>reject(Object.assign(Error('Sem reprodução da captura'),{name:'NotReadableError'})),8000);})]);}finally{clearTimeout(playTimer);}if(token!==generation)return false;
@@ -80,7 +81,15 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
    });
    if(token!==generation||source!==video||!active())throw Error('Compartilhamento alterado. Faça a pergunta novamente.');
    if(!fresh)throw Error('O navegador não entregou uma imagem nova. Volte à LIA, verifique a permissão e tente novamente.');
-  }else{await new Promise(resolve=>setTimeout(resolve,250));}
+  }else{
+   const before=source?.getVideoPlaybackQuality?.().totalVideoFrames;
+   if(!Number.isFinite(before))throw Error('O navegador não permite verificar se a imagem é atual. Envie um print.');
+   const until=performance.now()+1500;
+   while(source.getVideoPlaybackQuality().totalVideoFrames<=before){
+    if(token!==generation||performance.now()>=until)throw Error('Nenhuma imagem nova disponível.');
+    await new Promise(resolve=>setTimeout(resolve,60));
+   }
+  }
   if(token!==generation||source!==video||!active())throw Error('Compartilhamento alterado. Faça a pergunta novamente.');
   return frame();
  }

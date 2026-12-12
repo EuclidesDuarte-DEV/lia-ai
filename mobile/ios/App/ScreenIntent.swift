@@ -5,6 +5,7 @@ import WebKit
 struct AskLIAScreen: AppIntent {
  static var title: LocalizedStringResource = "Perguntar sobre a tela à LIA"
  static var description = IntentDescription("Envia uma captura da tela autorizada pelo ReplayKit à LIA, somente quando você faz uma pergunta. Evite dados privados.")
+ static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
  static var openAppWhenRun = false
  @Parameter(title: "Pergunta") var question: String
  @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -15,6 +16,7 @@ struct AskLIAScreen: AppIntent {
 struct TalkToLIA: AppIntent {
  static var title: LocalizedStringResource = "Conversar com a LIA"
  static var description = IntentDescription("Converse com a LIA sem compartilhar imagens da tela.")
+ static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
  static var openAppWhenRun = false
  @Parameter(title: "Mensagem") var question: String
  @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -36,12 +38,13 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
  static var busy=false
  static let group="group.dev.liaai.mobile"
  static let origin="https://lia-ai.educamaisdigital.workers.dev"
- static func live(_ d:UserDefaults?)->Bool{guard let d,d.bool(forKey:"broadcastActive") else{return false};let age=Date().timeIntervalSince1970-d.double(forKey:"broadcastHeartbeat");return age>=0 && age<15}
+ static func live(_ d:UserDefaults?)->Bool{guard let d,!d.bool(forKey:"stopBroadcast"),d.bool(forKey:"broadcastActive") else{return false};let age=Date().timeIntervalSince1970-d.double(forKey:"broadcastHeartbeat");return age>=0 && age<15}
  static func run(_ input:String, visual:Bool=true) async -> String {
   guard !busy else{return "Já estou respondendo a uma pergunta."}
   let question=input.trimmingCharacters(in:.whitespacesAndNewlines)
   guard !question.isEmpty,question.count<=2000 else{return "Informe uma pergunta de até 2.000 caracteres."}
   guard UserDefaults.standard.bool(forKey:"liaSiriScreenConsent") else{return "Abra a LIA e autorize o uso de Siri e Atalhos."}
+  let thread=UserDefaults.standard.string(forKey:"liaActiveThread")
   busy=true
   defer{busy=false}
   let d=UserDefaults(suiteName:group)
@@ -66,6 +69,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
   guard !Task.isCancelled,UserDefaults.standard.bool(forKey:"liaSiriScreenConsent"),!visual || live(d) else{return "Pedido interrompido."}
   let path=visual ? "/api/workspace/screen/ask" : "/api/chat"
   var request=URLRequest(url:URL(string:origin+path)!)
+  if let thread,UUID(uuidString:thread) != nil {request.setValue(thread,forHTTPHeaderField:"x-lia-conversation")}
   request.httpMethod="POST";request.timeoutInterval=60
   request.setValue("application/json",forHTTPHeaderField:"Content-Type")
   request.setValue(origin,forHTTPHeaderField:"Origin")
