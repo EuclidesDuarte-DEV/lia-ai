@@ -29,3 +29,8 @@ test('mobile companion exposes explicit voice, native handoff and active iOS thr
  assert.match(ios,/threadObservation=web\.observe/);assert.match(ios,/updateThread\(view\.url\)/);
  assert.match(intents,/Falar com/);assert.match(intents,/Ver a tela com/);
 });
+
+test('iOS notification reply is opt-in, authenticated, text-only and reuses the conversation',()=>{
+ const n=read('mobile/ios/App/CompanionNotifications.swift'),i=read('mobile/ios/App/ScreenIntent.swift'),a=read('mobile/ios/App/LIAApp.swift');
+ assert.match(n,/UNTextInputNotificationAction/);assert.match(n,/\.authenticationRequired/);assert.match(n,/requestAuthorization/);assert.match(n,/ScreenQuestion\.run\(question,visual:false,notification:true\)/);assert.match(n,/removeDeliveredNotifications/);assert.match(i,/notification && !visual/);assert.match(a,/CompanionNotifications\.disable\(\)/);assert.match(a,/lia-background-chat/);
+});

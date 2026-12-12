@@ -5,11 +5,12 @@ import AVKit
 
 private let group = "group.dev.liaai.mobile"
 private let host = "lia-ai.educamaisdigital.workers.dev"
-@main struct LIAApp: App { var body: some Scene { WindowGroup { CompanionView() } } }
+@main struct LIAApp: App { @UIApplicationDelegateAdaptor(CompanionNotifications.self) private var notifications; var body: some Scene { WindowGroup { CompanionView() } } }
 struct CompanionView: View {
  @StateObject private var bridge = CompanionWeb()
  @AppStorage("liaSiriScreenConsent") private var siriConsent = false
  @State private var showAvatar = false
+ @AppStorage("liaNotificationChat") private var notificationChat = false
  @State private var broadcastStatus = "Tela não autorizada"
  @State private var liveCapture = false
  private let heartbeatTimer=Timer.publish(every:1,on:.main,in:.common).autoconnect()
@@ -21,6 +22,11 @@ struct CompanionView: View {
    Button(showAvatar ? "Ocultar vídeo" : "Abrir avatar flutuante") { showAvatar.toggle() }
    if showAvatar { NativeAvatar(phase:bridge.phase).frame(height: 170) }
    Toggle("Autorizar Siri e Atalhos da LIA", isOn: $siriConsent).font(.subheadline)
+   Button(notificationChat ? "Reabrir chat nas notificações" : "Ativar chat fora da LIA") {
+    Task { let enabled=await CompanionNotifications.enable();notificationChat=enabled;status=enabled ? "Abra a Central de Notificações, mantenha pressionada a notificação da LIA e toque em Conversar." : "Autorize as notificações nos Ajustes do iPhone." }
+   }.accessibilityIdentifier("lia-background-chat")
+   if notificationChat { Button("Desativar chat externo") { CompanionNotifications.disable();notificationChat=false } }
+   Text("Chat externo: texto ou ditado pela Central de Notificações. As respostas podem aparecer nas prévias do sistema; ajuste a privacidade nos Ajustes.").font(.caption)
    VStack(alignment:.leading,spacing:5){
     Text("Converse sem voltar à LIA").font(.subheadline).bold()
     Text("1. Ative Siri e Atalhos acima. 2. Abra o avatar flutuante. 3. Em outro aplicativo, diga ‘Siri, conversar com LIA AI’ para falar ou digitar sua pergunta.")
@@ -44,7 +50,7 @@ struct CompanionView: View {
    if liveCapture { Button("Encerrar acompanhamento") {
     let d=UserDefaults(suiteName:group)
     d?.set(true,forKey:"stopBroadcast");d?.removeObject(forKey:"intentCapture");d?.removeObject(forKey:"captureAt")
-    siriConsent=false;showAvatar=false;status="Encerrando a transmissão do sistema…"
+    siriConsent=false;CompanionNotifications.disable();notificationChat=false;showAvatar=false;status="Encerrando a transmissão do sistema…"
    }}
    Button("Cancelar captura pendente"){UserDefaults(suiteName:group)?.removeObject(forKey:"captureAt");if let folder=FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:group){try? FileManager.default.removeItem(at:folder.appendingPathComponent("screen.jpg"))};status="Para encerrar a transmissão, use a Central de Controle."}
    Text(status).font(.caption)

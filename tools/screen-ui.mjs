@@ -139,7 +139,7 @@ if(!floatingLia){
  const nativeLink=make('a','','Abrir aplicativo LIA instalado');
  const nativeAddress=()=>{const thread=new URL(location.href).searchParams.get('chat');return 'liaai://acompanhar'+(thread&&/^[a-f0-9-]{36}$/.test(thread)?'?chat='+encodeURIComponent(thread):'');};
  nativeLink.href=nativeAddress();nativeLink.addEventListener('click',()=>{nativeLink.href=nativeAddress();});
- const nativeHelp=make('p','lia-mobile-limit','No iPhone, o aplicativo nativo precisa estar instalado. Autorize Siri e Atalhos na LIA e diga “Conversar com LIA AI” ou “Perguntar sobre a tela com LIA AI” após autorizar ReplayKit. No Android, use os controles nativos de conversa e captura. A mesma conta deve ter acesso à conversa.');
+ const nativeHelp=make('p','lia-mobile-limit','No iPhone, instale o aplicativo nativo e use Ativar chat fora da LIA para digitar ou ditar pela Central de Notificações. Para visão da tela, autorize Siri e Atalhos e ReplayKit e diga “Perguntar sobre a tela com LIA AI”. No Android, use os controles nativos de conversa e captura. A mesma conta deve ter acesso à conversa.');
  const nativeActions=make('div','lia-mobile-native-actions');nativeActions.append(nativeLink,nativeHelp);
  const permissionRow=make('div','lia-mobile-permission-row');panelToggle=make('button','','Compartilhar tela inteira');panelToggle.type='button';panelToggle.onclick=()=>requestMobileCapture(true);
  basicButton=make('button','','Tentar preferência de tela inteira');basicButton.type='button';basicButton.onclick=()=>requestMobileCapture(false);tools.append(basicButton);
@@ -196,5 +196,5 @@ if(dom.readout&&typeof MutationObserver==='function')new MutationObserver(cleanT
 cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
-html=html.replace('focus50-avatar2','focus50-avatar2-mobile15').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile15');
+html=html.replace('focus50-avatar2','focus50-avatar2-mobile16').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile16');
 writeFileSync(app,js);writeFileSync(page,html);

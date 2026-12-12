@@ -28,3 +28,6 @@ Na web, a análise periódica exige captura ativa, prévia local da região e au
 
 ## Mobile R15
 O painel web móvel agora oferece botão explícito Falar e acesso visível ao aplicativo instalado. O link atualiza o identificador da conversa no toque. O app iOS observa mudanças de URL da conversa para manter a mesma thread nos Atalhos; as frases de Siri incluem Falar com LIA AI e Ver a tela com LIA AI. O PiP web permanece vídeo, sem teclado ou microfone garantidos fora da página. No iOS 26 a captura fora do navegador ainda requer ReplayKit, assinatura e instalação nativa. Nenhuma captura automática foi adicionada.
+
+## Mobile R16 — chat nativo por notificações (iOS)
+No app instalado, toque Ativar chat fora da LIA e autorize notificações. Em outro aplicativo, abra a Central de Notificações, pressione a notificação LIA AI e toque Conversar para escrever ou ditar. A resposta chega como uma nova notificação com a mesma ação. O modo é texto apenas, não captura a tela e exige autenticação do aparelho. Para visão use o atalho ReplayKit separado. A Apple pode limitar o tempo de execução em segundo plano; respostas longas ficam sujeitas aos limites de notificação e do sistema. Desative prévias sensíveis nos Ajustes e use Encerrar chat para revogar. Ainda requer compilação, assinatura e teste em aparelho real; não adiciona teclado ao PiP do Safari.
