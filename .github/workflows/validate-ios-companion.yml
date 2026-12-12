@@ -28,3 +28,6 @@ jobs:
           xcrun simctl launch "$DEVICE" dev.liaai.mobile
           xcrun simctl openurl "$DEVICE" 'liaai://acompanhar'
           xcrun simctl get_app_container "$DEVICE" dev.liaai.mobile app
+          xcrun simctl openurl "$DEVICE" 'https://lia-ai.educamaisdigital.workers.dev/conversar'
+          cd mobile/ios
+          xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -derivedDataPath build/simulator -only-testing:CompanionUITests test

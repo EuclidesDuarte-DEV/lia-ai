@@ -13,6 +13,8 @@ targets:
     info:
       path: App/Info.plist
       properties:
+        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.1"
         CFBundleDisplayName: LIA AI
         UIBackgroundModes: [audio]
         UILaunchScreen: {}
@@ -53,3 +55,23 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.safari
         INFOPLIST_FILE: Safari/Info.plist
         APPLICATION_EXTENSION_API_ONLY: YES
+
+  CompanionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: LIAMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LIAMobile
+schemes:
+  LIAMobile:
+    build:
+      targets:
+        LIAMobile: all
+    test:
+      targets:
+        - CompanionUITests
