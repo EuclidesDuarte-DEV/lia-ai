@@ -150,3 +150,22 @@ export function mobileAvatarPiP(video,doc=globalThis.document){
  async function toggle(){return active()?stop():start();}
  return {supported,active,start,stop,toggle};
 }
+
+// Experimental system media controls. Explicit opt-in; only while the avatar PiP is active.
+// Accepted handlers are not proof that iOS exposes the corresponding controls.
+export function companionMediaControls({session=globalThis.navigator?.mediaSession,isActive=()=>false,onVoice=()=>{},onReplay=()=>{},onStatus=()=>{}}={}){
+ const registered=new Set();let enabled=false;
+ const actions={togglemicrophone:onVoice,nexttrack:onVoice,previoustrack:onReplay};
+ function detach(){for(const action of registered){try{session?.setActionHandler(action,null);}catch{}}registered.clear();}
+ function refresh(){
+  detach();
+  if(!enabled||!isActive()||typeof session?.setActionHandler!=='function')return [];
+  for(const [action,callback] of Object.entries(actions)){
+   try{session.setActionHandler(action,()=>{if(enabled&&isActive()&&registered.has(action)){onStatus('Comando de mídia recebido: '+(action==='previoustrack'?'ouvir resposta':'alternar microfone'));callback();}});registered.add(action);}catch{}
+  }
+  return [...registered];
+ }
+ function setEnabled(value){enabled=!!value;return refresh();}
+ function stop(){enabled=false;detach();}
+ return {refresh,setEnabled,stop};
+}

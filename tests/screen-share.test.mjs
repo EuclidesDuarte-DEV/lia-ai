@@ -161,3 +161,14 @@ test('generic code questions without capture remain in chat',()=>{
  assert.equal(screenQuestion('LIA, explica esse erro do meu código',{sharing:true}),true);
  assert.equal(screenQuestion('LIA, olha minha tela',{sharing:false}),true);
 });
+
+test('experimental PiP media controls require opt-in, active PiP and explicit system action',async()=>{
+ const {companionMediaControls}=await import('../public/static/js/lia-screen.mjs');
+ const handlers=new Map();let active=false,voice=0,replay=0;
+ const session={setActionHandler:(key,value)=>{if(key==='togglemicrophone')throw Error('unsupported');handlers.set(key,value);}};
+ const c=companionMediaControls({session,isActive:()=>active,onVoice:()=>voice++,onReplay:()=>replay++});
+ assert.deepEqual(c.setEnabled(true),[]);active=true;assert.deepEqual(c.refresh(),['nexttrack','previoustrack']);
+ assert.equal(voice,0);handlers.get('nexttrack')();handlers.get('previoustrack')();assert.equal(voice,1);assert.equal(replay,1);
+ const stale=handlers.get('nexttrack');active=false;stale();assert.equal(voice,1);c.refresh();assert.equal(handlers.get('nexttrack'),null);
+ active=true;c.refresh();c.stop();stale();assert.equal(voice,1);assert.equal(handlers.get('previoustrack'),null);
+});
