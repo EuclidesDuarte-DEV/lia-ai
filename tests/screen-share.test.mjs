@@ -88,7 +88,8 @@ test('mobile assistance uses explicit video PiP start and stop, not a live scree
  assert.equal(await mini.stop(),false);assert.equal(mini.active(),false);assert.equal(paused,1);
  const js=readFileSync('public/static/js/app.js','utf8'),css=readFileSync('public/static/css/lia-interface.css','utf8');
  assert.match(js,/mini\.toggle\(\)\.then\(syncMini\)/);
- assert.match(js,/Avatar flutuante: somente vídeo/);
+ assert.match(js,/Avatar flutuante: somente vídeo\. Não concede visão de tela/);
+ assert.match(js,/Avatar com respostas: texto somente para leitura\. Não concede visão de tela/);
  assert.match(js,/launcher\.dataset\.active=String\(live\)/);
  assert.match(js,/tools\.open=false;syncMode\(\)/);
  assert.match(css,/lia-mobile-options:not\(\[open\]\) > :not\(summary\)/);

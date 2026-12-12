@@ -88,7 +88,8 @@ if(!floatingLia){
   if((!cap.ok&&mini?.active())||composedPiP?.active())launcher.textContent='Encerrar acompanhamento';
   launcher.disabled=starting||finishPending;launcher.dataset.active=String(live);launcher.setAttribute('aria-pressed',String(live));
   modeStatus.textContent=starting?'Autorize a captura no seletor do sistema.':live?screenStatus.message:screenStatus.code?screenStatus.message:cap.ok?'Tela não compartilhada. Toque para autorizar.':cap.message;
-  if(!live&&(mini?.active()||composedPiP?.active()))modeStatus.textContent+=' Avatar flutuante não concede visão de tela. Use os recursos disponíveis no dispositivo.';
+  if(!live&&mini?.active())modeStatus.textContent+=' Avatar flutuante: somente vídeo. Não concede visão de tela.';
+  if(!live&&composedPiP?.active())modeStatus.textContent+=' Avatar com respostas: texto somente para leitura. Não concede visão de tela.';
   if(!live&&['TAB_ONLY','WINDOW_ONLY'].includes(screenStatus.code))modeStatus.textContent+=' Selecione Tela inteira no seletor do sistema; se não aparecer, a captura completa não está disponível neste navegador.';
   if(phase==='finish')modeStatus.textContent+=' Toque em Concluir acompanhamento para abrir o avatar flutuante.';
   if(live&&mini?.active())modeStatus.textContent+=' Avatar flutuante ativo. A voz fora da aba depende do navegador e do sistema.';
@@ -224,7 +225,7 @@ if(!floatingLia){
    void composedPiP.start().then(()=>{composedStatus.textContent='Solicitação de janela enviada. Verifique se o texto aparece.';}).catch(error=>{composedStatus.textContent=error.message;void stopComposed();});
   };
   for(const event of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'])composedVideo.addEventListener(event,()=>{
-   if(composedPiP.active()){composedButton.textContent='Fechar avatar com respostas';mediaControl.refresh();if(!externalTimer){void pollExternal();externalTimer=setInterval(()=>void pollExternal(),8000);}}
+   if(composedPiP.active()){composedButton.textContent='Fechar avatar com respostas';syncMode();mediaControl.refresh();if(!externalTimer){void pollExternal();externalTimer=setInterval(()=>void pollExternal(),8000);}}
    else if(externalTimer)void stopComposed();
   });
   pipTools.append(composedButton,composedStatus);
@@ -275,5 +276,5 @@ if(dom.readout&&typeof MutationObserver==='function')new MutationObserver(cleanT
 cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
-html=html.replace('focus50-avatar2','focus50-avatar2-mobile21').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile21');
+html=html.replace('focus50-avatar2','focus50-avatar2-mobile21-fix1').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile21-fix1');
 writeFileSync(app,js);writeFileSync(page,html);
