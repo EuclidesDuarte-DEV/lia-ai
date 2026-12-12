@@ -172,3 +172,14 @@ test('experimental PiP media controls require opt-in, active PiP and explicit sy
  const stale=handlers.get('nexttrack');active=false;stale();assert.equal(voice,1);c.refresh();assert.equal(handlers.get('nexttrack'),null);
  active=true;c.refresh();c.stop();stale();assert.equal(voice,1);assert.equal(handlers.get('previoustrack'),null);
 });
+
+test('continuous full display watch requires known monitor grant and detects visual changes',async()=>{
+ const {watchScopeAllowed,screenChanged,WATCH_INTERVAL,SEND_INTERVAL,SESSION_LIMIT}=await import('../public/static/js/lia-screen-watch.mjs');
+ assert.equal(watchScopeAllowed('full',{active:true,surface:'monitor'}),true);
+ for(const surface of ['browser','window','unknown',undefined])assert.equal(watchScopeAllowed('full',{active:true,surface}),false);
+ assert.equal(watchScopeAllowed('full',{active:true,surface:'monitor',paused:true}),false);
+ assert.equal(watchScopeAllowed('center',{active:true,surface:'browser'}),true);
+ const a=new Uint8ClampedArray(4096).fill(20),b=new Uint8ClampedArray(4096).fill(21),c=new Uint8ClampedArray(4096).fill(100);
+ assert.equal(screenChanged(null,a),true);assert.equal(screenChanged(a,b),false);assert.equal(screenChanged(a,c),true);
+ assert.equal(WATCH_INTERVAL,5000);assert.equal(SEND_INTERVAL,30000);assert.equal(SESSION_LIMIT,600000);
+});
