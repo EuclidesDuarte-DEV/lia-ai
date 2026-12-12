@@ -193,3 +193,18 @@ test('experimental video chat wraps responses without exposing interactive HTML'
  assert.ok(wrapPiPText('abcdefghijklmnop',measure,5,5).every(x=>x.length<=5));
  const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/Preparar avatar com respostas/);assert.match(js,/composedPiP\.supported/);
 });
+
+test('universal compatibility routes by runtime APIs instead of user agent labels',async()=>{
+ const {universalCapabilities,universalSummary}=await import('../public/static/js/lia-universal.mjs');
+ const canvas={captureStream(){}};
+ const profile=(win,nav,video,enabled=true)=>universalCapabilities({win,nav,video,doc:{pictureInPictureEnabled:enabled,createElement:()=>canvas}});
+ const desktop=profile({documentPictureInPicture:{requestWindow(){}}},{mediaDevices:{getDisplayMedia(){}}},{});
+ assert.equal(desktop.mode,'interactive');assert.equal(desktop.capture,true);
+ const ios=profile({webkitSpeechRecognition:function(){}},{},{srcObject:null,webkitSetPresentationMode(){},webkitSupportsPresentationMode:()=>true});
+ assert.equal(ios.mode,'video');assert.equal(ios.composedVideo,true);assert.equal(ios.capture,false);assert.equal(ios.speech,true);
+ const android=profile({}, {mediaDevices:{getUserMedia(){}}},{srcObject:null,requestPictureInPicture(){}});
+ assert.equal(android.mode,'video');assert.equal(android.microphone,true);assert.equal(android.capture,false);
+ const restricted=profile({}, {},{requestPictureInPicture(){},webkitSupportsPresentationMode(){throw Error('blocked');},webkitSetPresentationMode(){}},false);
+ assert.equal(restricted.mode,'inline');assert.equal(restricted.composedVideo,false);assert.match(universalSummary(restricted).join(' '),/print autorizado/);
+ const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/Compatibilidade neste dispositivo/);assert.match(js,/avatarVideo.controls=!supported/);
+});

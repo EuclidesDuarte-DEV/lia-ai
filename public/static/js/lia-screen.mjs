@@ -129,7 +129,8 @@ export function mobileCompanionPhase({starting=false,live=false,pipSupported=fal
 }
 // Mobile video-only PiP: feature detection, never pretends to capture the display.
 export function mobileAvatarPiP(video,doc=globalThis.document){
- const supported=()=>Boolean(video&&(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')||doc?.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'));
+ const webkit=()=>{try{return typeof video?.webkitSetPresentationMode==='function'&&!!video.webkitSupportsPresentationMode?.('picture-in-picture');}catch{return false;}};
+ const supported=()=>Boolean(video&&(webkit()||doc?.pictureInPictureEnabled&&typeof video.requestPictureInPicture==='function'));
  const active=()=>Boolean(video&&(video.webkitPresentationMode==='picture-in-picture'||doc?.pictureInPictureElement===video));
  async function stop(){
   if(video?.webkitPresentationMode==='picture-in-picture')video.webkitSetPresentationMode('inline');
@@ -139,7 +140,7 @@ export function mobileAvatarPiP(video,doc=globalThis.document){
  async function start(){
   if(!supported())throw Error('Mini-janela de vídeo indisponível neste navegador.');
   if(active())return true;
-  if(typeof video.webkitSetPresentationMode==='function'&&video.webkitSupportsPresentationMode?.('picture-in-picture')){
+  if(webkit()){
    // Initiate both operations in the same trusted click; do not await before opening PiP.
    const playing=video.play();
    try{video.webkitSetPresentationMode('picture-in-picture');}catch(error){void Promise.resolve(playing).catch(()=>{});video.pause?.();throw error;}

@@ -19,7 +19,7 @@ export function wrapPiPText(text,measure,maxWidth,maxLines=5){
 }
 export function createPiPConversation({doc=globalThis.document,source,target,read=()=>({}),onError=()=>{}}){
  const canvas=doc.createElement('canvas');canvas.width=480;canvas.height=640;
- const context=canvas.getContext('2d',{alpha:false});
+ let context=null;try{context=canvas.getContext('2d',{alpha:false});}catch{}
  let stream=null,timer=null;
  const supported=()=>!!context&&typeof canvas.captureStream==='function'&&'srcObject' in target;
  function paint(){
