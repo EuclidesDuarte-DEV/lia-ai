@@ -1,3 +1,4 @@
+import {clampPosition} from './lia-away.mjs?v=23';
 // PermissionStatus can be unavailable on WebKit. Keep the recognition error
 // callbacks in that case. Query without consuming the tap needed by start().
 export function watchMicrophone(permissions, denied) {
@@ -28,13 +29,13 @@ export function companionAddress(address) {
  return url.href;
 }
 
-export function installCompanion({dom, state, screen, status, onStop, onSubmit, blocked, openOptions, pick, clearPrint}) {
+export function installCompanion({dom, state, away, screen, status, onStop, onSubmit, blocked, openOptions, pick, clearPrint}) {
  const standalone = new URL(location.href).searchParams.get('companhia') === '1';
  const portrait = document.getElementById('portrait');
  const voice = document.getElementById('cloudVoiceToggle');
  const viewport = window.visualViewport;
  const panel = document.createElement('section');
- panel.className = 'lia-dock';
+ panel.className = 'lia-dock';panel.id='liaDock';
  panel.setAttribute('aria-label','Conversa flutuante com a LIA');
  panel.hidden = true;
  panel.innerHTML = `
@@ -44,6 +45,10 @@ export function installCompanion({dom, state, screen, status, onStop, onSubmit, 
    <button type="button" data-action="min" aria-label="Minimizar conversa">−</button>
    <button type="button" data-action="close" aria-label="Encerrar acompanhamento">×</button>
   </header>
+  <div class="lia-away" hidden>
+   <button type="button" data-action="away">Flutuar fora da aba</button>
+   <span role="status"></span>
+  </div>
   <div class="lia-dock-face"></div>
   <div class="lia-dock-actions">
    <button type="button" data-action="mic">Falar</button>
@@ -78,28 +83,68 @@ export function installCompanion({dom, state, screen, status, onStop, onSubmit, 
  browsing.className='lia-browse';browsing.hidden=true;
  browsing.innerHTML=`<form><input type="url" aria-label="Endereço do site" placeholder="https://…" required><button>Abrir</button><button type="button">Fechar site</button></form>
   <p>Alguns sites bloqueiam esta visualização. O chat só recebe o que você enviar ou autorizar.</p>
+  <button class="lia-new-tab" type="button">Abrir em outra aba</button>
   <iframe title="Página escolhida por você" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'"></iframe>`;
  const page=browsing.querySelector('iframe');
- browsing.querySelector('form').onsubmit=event=>{
-  event.preventDefault();
-  const url=new URL(browsing.querySelector('input').value);
-  if(url.protocol!=='https:'||url.username||url.password||url.origin===location.origin){
+ const fieldURL=browsing.querySelector('input');
+ const pageURL=()=>{
+  let url;
+  try{url=new URL(fieldURL.value);}catch{}
+  if(!url||url.protocol!=='https:'||url.username||url.password||url.origin===location.origin){
    browsing.querySelector('p').textContent='Use o endereço HTTPS de outro site, sem usuário ou senha.';return;
   }
+  return url;
+ };
+ browsing.querySelector('.lia-new-tab').onclick=()=>{
+  const url=pageURL();if(!url)return;
+  if(away&&!away.active()&&!browsing.dataset.warned){
+   show();notice.textContent='Para levar o vídeo, toque em Flutuar fora da aba. Depois, minimize e toque novamente em Abrir em outra aba.';
+   browsing.querySelector('.lia-new-tab').textContent='Abrir mesmo sem vídeo';
+   browsing.dataset.warned='true';
+   return;
+  }
+  window.open(url.href,'_blank','noopener,noreferrer');
+ };
+ browsing.querySelector('form').onsubmit=event=>{
+  event.preventDefault();
+  const url=pageURL();if(!url)return;
   page.src=url.href;
   browsing.querySelector('p').textContent='Se o site bloquear a visualização, abra em outra aba. A LIA precisa de autorização para analisar a tela.';
   minimize();
  };
  function closeSite(){
-  browsing.hidden=true;page.removeAttribute('src');browsing.querySelector('input').value='';
+  browsing.hidden=true;delete browsing.dataset.warned;browsing.querySelector('.lia-new-tab').textContent='Abrir em outra aba';page.removeAttribute('src');browsing.querySelector('input').value='';
  }
  browsing.querySelector('[type=button]').onclick=()=>{closeSite();show();};
  document.body.append(browsing,panel,restore);
  get('a').href=companionAddress(location.href);
  if(standalone)get('a').hidden=true;
  let home=null, expanded=standalone, dragging=null, position=null, pending=false;
+ let chipPosition=null,chipDrag=null,dragged=false;
+ function positionChip(){
+  if(restore.hidden||!chipPosition)return;
+  const at=clampPosition(chipPosition,viewport||{width:innerWidth,height:innerHeight},restore.getBoundingClientRect());
+  Object.assign(restore.style,{right:'auto',bottom:'auto',left:at.left+'px',top:at.top+'px'});
+ }
+ restore.onpointerdown=e=>{
+  if(e.button!==0)return;
+  dragged=false;
+  restore.setPointerCapture(e.pointerId);
+  const rect=restore.getBoundingClientRect();
+  chipDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top};
+ };
+ restore.onpointermove=e=>{
+  if(chipDrag?.id!==e.pointerId)return;
+  const dx=e.clientX-chipDrag.x,dy=e.clientY-chipDrag.y;
+  if(!dragged&&Math.hypot(dx,dy)<6)return;
+  dragged=true;
+  chipPosition={x:chipDrag.left+dx-(viewport?.offsetLeft||0),y:chipDrag.top+dy-(viewport?.offsetTop||0)};
+  positionChip();
+ };
+ restore.onlostpointercapture=()=>{chipDrag=null;};
+ restore.onclick=e=>{if(!dragged||e.detail===0)show();dragged=false;};
  function layout(){
-  if(panel.hidden)return;
+  if(panel.hidden){positionChip();return;}
   const w=viewport?.width||innerWidth,h=viewport?.height||innerHeight;
   const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
   panel.style.setProperty('--dock-h',Math.floor(h)+'px');
@@ -150,10 +195,25 @@ export function installCompanion({dom, state, screen, status, onStop, onSubmit, 
  function sync(){
   if(!home)return;
   const current=status(), live=screen.active();
+  if(away){
+   const phase=away.phase(),outside=away.active();
+   get('.lia-away').hidden=false;
+   panel.dataset.away=phase;
+   const control=button('away');
+   control.disabled=phase==='opening';
+   control.textContent=outside?'Recolher vídeo':phase==='opening'?'Abrindo…':phase==='manual'?'Voltar ao chat':phase==='retry'?'Tentar PiP de novo':away.available()?'Flutuar fora da aba':'Controles de vídeo';
+   get('.lia-away span').textContent=outside?'PiP ativo. Arraste o vídeo para um canto. O teclado fica aqui.':
+    phase==='opening'?'Aguardando o sistema…':phase==='manual'?'Use o ícone PiP do vídeo, se disponível.':
+    phase==='retry'?'Janela não confirmada. Tente novamente ou use os controles em Opções.':
+    away.available()?'Leve o vídeo para outras abas. O chat fica aqui.':'Procure o ícone PiP nos controles do navegador.';
+   const native=portrait.querySelector('.lia-mobile-pip-source');
+   if(native)native.controls=phase==='manual';
+  }
   if(current.code && !live)notice.textContent=current.message;
   const label=live?(current.paused?'Captura pausada':({monitor:'Tela inteira ativa',window:'Uma janela ativa',browser:'Uma aba ativa'}[current.surface]||'Captura ativa')):'Sem captura';
   get('.lia-grip span').textContent=label;
   restore.textContent='LIA  ·  '+(state.recognitionRunning?'Microfone ligado · ':state.voiceWanted?'Conectando mic · ':'')+label;
+  positionChip();
   panel.dataset.live=String(live&&!current.paused);
   button('capture').textContent=live||current.pending?'Parar captura':'Compartilhar tela';
   button('capture').hidden=!live&&!screen.supported();
@@ -197,7 +257,11 @@ export function installCompanion({dom, state, screen, status, onStop, onSubmit, 
    window.history.replaceState(null,'',address);
   }
  }
- restore.onclick=show;
+ button('away').onclick=()=>{
+  if(!away)return;
+  if(away.active()||away.phase()==='manual')void away.stop();
+  else away.open();
+ };
  button('min').onclick=minimize;button('close').onclick=close;
  button('more').onclick=()=>setTools(tools.hidden);
  button('size').onclick=()=>{expanded=!expanded;layout();};

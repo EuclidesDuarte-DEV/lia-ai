@@ -2,10 +2,10 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const app='public/static/js/app.js',page='public/assistente.html';
 let js=readFileSync(app,'utf8'),html=readFileSync(page,'utf8');
 function replace(before,after){if(!js.includes(before))throw Error('Screen integration hook: '+before);js=js.replace(before,after);}
-js="import {installCompanion,watchMicrophone} from './lia-companion.mjs?v=22.2';\nimport {universalCapabilities,universalSummary} from './lia-universal.mjs?v=21';\nimport {createPiPConversation} from './lia-pip-conversation.mjs?v=21';\nimport {screenWatch} from './lia-screen-watch.mjs?v=22';\nimport {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP,mobileCompanionPhase,companionMediaControls} from './lia-screen.mjs?v=22';\nimport {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';\n"+js;
+js="import {outsideTab} from './lia-away.mjs?v=23';\nimport {installCompanion,watchMicrophone} from './lia-companion.mjs?v=23';\nimport {universalCapabilities,universalSummary} from './lia-universal.mjs?v=21';\nimport {createPiPConversation} from './lia-pip-conversation.mjs?v=21';\nimport {screenWatch} from './lia-screen-watch.mjs?v=22';\nimport {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP,mobileCompanionPhase,companionMediaControls} from './lia-screen.mjs?v=23';\nimport {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';\n"+js;
 replace("lia-floating.mjs?v=avatar1","lia-floating.mjs?v=reading22");
 replace("async function sendMessage(input,inlineVideoGrant=null) {","async function sendMessage(input,inlineVideoGrant=null) {\n  if(mobileScreenshot&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads&&String(input).trim()){return askSharedScreen(String(input).trim(),mobileScreenshot);}\n  if(screenQuestion(input,{sharing:screenShare.active()})&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads){if(!screenShare.active()){if(dock?.active()){readout('Sem captura ativa. Use Opções para compartilhar a tela ou escolher um print.');return;}if(!floatingLia){mobileScreenHint();return;}readout('Ative o acompanhamento para a LIA ver sua tela.');return;}return askSharedScreen(String(input).trim());}");
-replace("const floatingLia=setupFloatingLia({","const screenStatusNodes=[];\nlet screenStatus={active:false,pending:false,message:'A LIA analisa a tela somente quando você pergunta.'},screenRequest=null,screenCapturePending=false,updateWatch=()=>{},mobileSyncMode=()=>{},dock=null,stopMobile=()=>{};\nconst screenShare=createScreenShare({notify:status=>{screenStatus=status;updateWatch(status);if((!status.active||status.paused)&&screenRequest)screenRequest.abort();syncScreenControls();mobileSyncMode();dock?.sync();}});\nconst screenControls={\n stop:()=>screenShare.stop(),\n active:()=>screenShare.active(),\n toggle:media=>void toggleCompanion(media),\n ask:text=>{if(!screenShare.active()){readout('Ative o acompanhamento primeiro.');return false;}if(state.busy||screenCapturePending){readout('Aguarde a resposta atual.');return false;}void askSharedScreen(text);return true;},\n bind:(button,status)=>{screenStatusNodes.push({button,status});syncScreenControls();}\n};\nasync function toggleCompanion(media){\n if(screenStatus.pending){screenShare.stop();return;}\n if(screenShare.active()){\n  if(floatingLia&&!floatingLia.isOpen()){await floatingLia.open();syncScreenControls();return;}\n  screenShare.stop();floatingLia?.close();syncScreenControls();return;\n }\n const setting=$('liaAutoFloat');\n if(setting){setting.checked=true;setting.dispatchEvent(new Event('change'));}\n // Capture must be requested in the trusted click before awaiting the chooser.\n const ok=await screenShare.start(media);\n if(ok&&floatingLia&&!floatingLia.isOpen()&&navigator.userActivation?.isActive)await floatingLia.open();\n syncScreenControls();\n}\nfunction syncScreenControls(){\n for(let i=screenStatusNodes.length-1;i>=0;i--){\n  const {button,status}=screenStatusNodes[i];\n  if(!button.isConnected&&button.ownerDocument!==document&&button.ownerDocument?.defaultView?.closed){screenStatusNodes.splice(i,1);continue;}\n  const open=typeof floatingLia!=='undefined'&&floatingLia?.isOpen();\n  button.textContent=screenStatus.pending?'Cancelar':screenStatus.active?(open||!floatingLia?'Encerrar acompanhamento':'Concluir acompanhamento'):'Ativar acompanhamento';\n  button.dataset.active=String(screenStatus.active);button.setAttribute('aria-pressed',String(screenStatus.active));\n  status.textContent=screenStatus.message+(screenStatus.active&&floatingLia&&!open?' · Clique para abrir a LIA flutuante.':'');\n }\n}\nconst floatingLia=setupFloatingLia({\n screenControls,answerSource:dom.chat,");
+replace("const floatingLia=setupFloatingLia({","const screenStatusNodes=[];\nlet screenStatus={active:false,pending:false,message:'A LIA analisa a tela somente quando você pergunta.'},screenRequest=null,screenCapturePending=false,updateWatch=()=>{},mobileSyncMode=()=>{},dock=null,away=null,stopMobile=()=>{};\nconst screenShare=createScreenShare({notify:status=>{screenStatus=status;updateWatch(status);if((!status.active||status.paused)&&screenRequest)screenRequest.abort();syncScreenControls();mobileSyncMode();dock?.sync();}});\nconst screenControls={\n stop:()=>screenShare.stop(),\n active:()=>screenShare.active(),\n toggle:media=>void toggleCompanion(media),\n ask:text=>{if(!screenShare.active()){readout('Ative o acompanhamento primeiro.');return false;}if(state.busy||screenCapturePending){readout('Aguarde a resposta atual.');return false;}void askSharedScreen(text);return true;},\n bind:(button,status)=>{screenStatusNodes.push({button,status});syncScreenControls();}\n};\nasync function toggleCompanion(media){\n if(screenStatus.pending){screenShare.stop();return;}\n if(screenShare.active()){\n  if(floatingLia&&!floatingLia.isOpen()){await floatingLia.open();syncScreenControls();return;}\n  screenShare.stop();floatingLia?.close();syncScreenControls();return;\n }\n const setting=$('liaAutoFloat');\n if(setting){setting.checked=true;setting.dispatchEvent(new Event('change'));}\n // Capture must be requested in the trusted click before awaiting the chooser.\n const ok=await screenShare.start(media);\n if(ok&&floatingLia&&!floatingLia.isOpen()&&navigator.userActivation?.isActive)await floatingLia.open();\n syncScreenControls();\n}\nfunction syncScreenControls(){\n for(let i=screenStatusNodes.length-1;i>=0;i--){\n  const {button,status}=screenStatusNodes[i];\n  if(!button.isConnected&&button.ownerDocument!==document&&button.ownerDocument?.defaultView?.closed){screenStatusNodes.splice(i,1);continue;}\n  const open=typeof floatingLia!=='undefined'&&floatingLia?.isOpen();\n  button.textContent=screenStatus.pending?'Cancelar':screenStatus.active?(open||!floatingLia?'Encerrar acompanhamento':'Concluir acompanhamento'):'Ativar acompanhamento';\n  button.dataset.active=String(screenStatus.active);button.setAttribute('aria-pressed',String(screenStatus.active));\n  status.textContent=screenStatus.message+(screenStatus.active&&floatingLia&&!open?' · Clique para abrir a LIA flutuante.':'');\n }\n}\nconst floatingLia=setupFloatingLia({\n screenControls,answerSource:dom.chat,");
 // Recognition runs inside the original gesture. Watch permission changes in
 // parallel because some engines omit onerror when the mic is already denied.
 replace("state.voiceWanted = true;", `state.voiceWanted = true;
@@ -144,7 +144,7 @@ window.addEventListener('lia-native-screenshot',event=>{
 if(!floatingLia){
  const panel=$('liaAvatarPanel'),portrait=$('portrait'),launcher=document.createElement('button');
  launcher.type='button';launcher.className='lia-companion-button';launcher.textContent='Ativar acompanhamento';
- launcher.setAttribute('aria-controls','liaAvatarPanel');launcher.setAttribute('aria-expanded',String(document.body.dataset.avatar==='open'));
+ launcher.setAttribute('aria-controls','liaDock');launcher.setAttribute('aria-expanded',String(document.body.dataset.avatar==='open'));
  let stopComposedMode=async()=>{},composed=null,composedPiP=null,mediaControl=null,mini=null,miniVideo=null,starting=false,panelToggle=null,panelStatus=null,basicButton=null,stopButton=null,finishPending=false;
  const modeStatus=document.createElement('p');modeStatus.className='lia-mobile-mode-status';modeStatus.setAttribute('role','status');
  const openPanel=()=>{if(document.body.dataset.avatar!=='open')$('liaAvatarToggle')?.click();};
@@ -154,7 +154,7 @@ if(!floatingLia){
   launcher.textContent=phase==='authorizing'?'Autorizando…':phase==='finish'?'Concluir acompanhamento':phase==='stop'?'Encerrar acompanhamento':'Ativar acompanhamento';
   if((!cap.ok&&mini?.active())||composedPiP?.active())launcher.textContent='Encerrar acompanhamento';
   launcher.disabled=starting||finishPending;launcher.dataset.active=String(live);launcher.setAttribute('aria-pressed',String(live));
-  modeStatus.textContent=starting?'Autorize a captura no seletor do sistema.':live?screenStatus.message:screenStatus.code?screenStatus.message:cap.ok?'Tela não compartilhada. Toque para autorizar.':cap.message;
+  modeStatus.textContent=starting?'Autorize a captura no seletor do sistema.':live?screenStatus.message:screenStatus.code?screenStatus.message:cap.ok?'Tela não compartilhada. Toque para autorizar.':mini?.supported()?'O avatar pode sair da aba em vídeo. O chat fica aqui. Sem captura de tela.':'Chat nesta página. Use um print para pedir ajuda com outra tela.';
   if(!live&&mini?.active())modeStatus.textContent+=' Avatar flutuante: somente vídeo. Não concede visão de tela.';
   if(!live&&composedPiP?.active())modeStatus.textContent+=' Avatar com respostas: texto somente para leitura. Não concede visão de tela.';
   if(!live&&['TAB_ONLY','WINDOW_ONLY'].includes(screenStatus.code))modeStatus.textContent+=' Selecione Tela inteira no seletor do sistema; se não aparecer, a captura completa não está disponível neste navegador.';
@@ -165,7 +165,7 @@ if(!floatingLia){
   if(basicButton)basicButton.hidden=!cap.ok||live||starting;
  }
  mobileSyncMode=syncMode;
- async function stopMobileCapture(){screenShare.stop();disableMicrophone();abortCurrent();mediaControl?.stop();clearMobileScreenshot();if(composed?.active())await stopComposedMode();try{await mini?.stop();}catch{}syncMode();}
+ async function stopMobileCapture(){screenShare.stop();disableMicrophone();abortCurrent();mediaControl?.stop();clearMobileScreenshot();if(composed?.active())await stopComposedMode();await away?.stop();syncMode();}
  async function requestMobileCapture(simple=true){
   if(starting||finishPending)return;
   if(dock?.active() && !screenShare.active() && !mini?.active() && !composedPiP?.active()){
@@ -175,7 +175,7 @@ if(!floatingLia){
   if(screenShare.active()){
    if(mini?.supported()&&!mini.active()){
     finishPending=true;syncMode();
-    try{await mini.start();}catch(error){readout(error.message||'O navegador não abriu o avatar flutuante.');}
+    try{away?.unblock();await mini.start();}catch(error){readout(error.message||'O navegador não abriu o avatar flutuante.');}
     finally{finishPending=false;syncMode();}
     return;
    }
@@ -183,8 +183,12 @@ if(!floatingLia){
   }
   // Invoke the permission picker before any panel click or asynchronous work.
   if(!screenShare.supported()){
-   if(mini?.active()){await stopMobileCapture();return;}
-   dock.show();syncMode();return;
+   if(mini?.active()){if(dock.active())dock.close();else await stopMobileCapture();return;}
+   dock.show();
+   // The system window must be requested directly by this tap, before a
+   // different activation-consuming API. Do not open a mic or ask for a frame.
+   if(away?.available()&&!composed?.active())away.open();
+   syncMode();return;
   }
   starting=true;
   try{const capturePromise=screenShare.start(navigator.mediaDevices,{wholeDisplay:true,simple});dock.show();syncMode();const granted=await capturePromise;if(!granted){tools.open=true;readout(screenStatus.message);}else{tools.open=false;}}
@@ -236,7 +240,7 @@ if(!floatingLia){
  basicButton=make('button','','Tentar preferência de tela inteira');basicButton.type='button';basicButton.onclick=()=>requestMobileCapture(false);tools.append(basicButton);
  panelStatus=make('p','lia-mobile-mode-status');panelStatus.setAttribute('role','status');stopButton=make('button','lia-mobile-stop','Parar tela');stopButton.type='button';stopButton.hidden=true;stopButton.onclick=()=>void stopMobileCapture();permissionRow.append(panelToggle,stopButton,panelStatus);
  if(!floatingLia){
-  const avatarVideo=make('video','lia-mobile-pip-preview');miniVideo=avatarVideo;avatarVideo.src='/static/videos/lia-parada.mp4';avatarVideo.poster='/static/img/lia-lovable-poster.jpg';avatarVideo.muted=true;avatarVideo.loop=true;avatarVideo.playsInline=true;avatarVideo.preload='metadata';
+  const avatarVideo=make('video','lia-mobile-pip-preview');miniVideo=avatarVideo;avatarVideo.src='/static/videos/lia-parada.mp4';avatarVideo.poster='/static/img/lia-lovable-poster.jpg';avatarVideo.muted=true;avatarVideo.loop=true;avatarVideo.playsInline=true;avatarVideo.preload='auto';avatarVideo.setAttribute('playsinline','');avatarVideo.setAttribute('muted','');
   avatarVideo.setAttribute('aria-label','Vídeo flutuante opcional, sem visão da tela');
   mini=mobileAvatarPiP(avatarVideo);const miniButton=make('button','','Abrir avatar flutuante');miniButton.type='button';
   const miniStatus=make('p','lia-mobile-limit','O vídeo acompanha o estado do avatar enquanto o navegador mantém a página ativa.');
@@ -304,7 +308,9 @@ if(!floatingLia){
   portrait.append(avatarVideo);avatarVideo.classList.add('lia-mobile-pip-source');
   function refreshMini(){const supported=mini.supported();pipTools.hidden=false;miniButton.hidden=!supported;avatarVideo.hidden=false;avatarVideo.controls=!supported;composedButton.hidden=!supported||!composed.supported();if(!supported)miniStatus.textContent='Este navegador não oferece abertura programática. Se houver um botão PiP nos controles do vídeo, use-o; caso contrário, converse no painel desta página.';refreshUniversal();syncMode();}
   function mirrorMini(){
-   if(!mini.active()&&!composed?.active()&&!avatarVideo.controls)return;
+   // Never replace an MP4 source under a system PiP presentation.
+   // Some mobile browsers dismiss the window if its track is replaced.
+   if(mini.active()||(!composed?.active()&&!avatarVideo.controls))return;
    const source=portrait.dataset.avatarSrc;
    if(!source||!/^\/static\/videos\/lia-[a-z0-9-]+\.mp4$/.test(source)||avatarVideo.getAttribute('src')===source)return;
    avatarVideo.src=source;void avatarVideo.play().catch(()=>{miniStatus.textContent='O sistema pausou o vídeo flutuante.';});
@@ -313,14 +319,18 @@ if(!floatingLia){
   miniObserver.observe(portrait,{attributes:true,attributeFilter:['data-avatar-src']});
   window.addEventListener('pagehide',()=>miniObserver.disconnect(),{once:true});
   function syncMini(){const active=mini.active();if(!active&&mediaOpt.checked){mediaOpt.checked=false;mediaControl.stop();disableMicrophone();}showMediaResult(mediaControl.refresh());mirrorMini();miniButton.textContent=active?'Fechar vídeo flutuante':'Abrir avatar flutuante';avatarVideo.dataset.pip=String(active);syncMode();}
-  miniButton.onclick=()=>{if(composed?.active()){composedStatus.textContent='Feche o modo experimental antes de abrir o original.';return;}void mini.toggle().then(syncMini).catch(error=>{miniStatus.textContent=error.message;});};
+  away=outsideTab({video:avatarVideo,pip:mini,
+   changed:()=>{syncMode();dock?.sync();},
+   onExit:()=>{disableMicrophone();mediaControl?.stop();mediaOpt.checked=false;}
+  });
+  miniButton.onclick=()=>{away.unblock();if(composed?.active()){composedStatus.textContent='Feche o modo experimental antes de abrir o original.';return;}void mini.toggle().then(syncMini).catch(error=>{miniStatus.textContent=error.message;});};
   for(const event of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'])avatarVideo.addEventListener(event,syncMini);
-  avatarVideo.addEventListener('loadedmetadata',refreshMini);refreshMini();
+  avatarVideo.addEventListener('loadedmetadata',()=>{refreshMini();dock?.sync();});refreshMini();
  }
  panel.append(response,tools,form);panel.insertBefore(permissionRow,tools);panel.insertBefore(nativeActions,tools);mobileTools.hidden=false;tools.open=false;syncMode();
  let source=null,last='';
  const sync=()=>{
-  launcher.setAttribute('aria-expanded',String(document.body.dataset.avatar==='open'));
+  launcher.setAttribute('aria-expanded',String(!!dock?.active()||document.body.dataset.avatar==='open'));
   const current=latestAnswer(dom.chat),text=current?.text||'Olá! Converse comigo ou envie um print para receber orientação.';
   if(text!==last||source!==current?.source){const top=answerText.scrollTop,keep=source===current?.source;renderAnswer(document,answerText,text);answerText.scrollTop=keep?top:0;source=current?.source;last=text;}
   panel.dataset.reading=String(!!current?.text);send.disabled=state.busy||pendingUploads>0||screenCapturePending;talk.textContent=state.voiceWanted?'Parar voz':'Falar';talk.setAttribute('aria-pressed',String(!!state.voiceWanted));nativeActions.hidden=screenShare.active();
@@ -335,7 +345,7 @@ if(!floatingLia){
  window.addEventListener('pagehide',()=>{mobileObserver.disconnect();hintObserver.disconnect();void mini?.stop().catch(()=>{});},{once:true});
 }
 dock=installCompanion({
- dom,state,screen:screenShare,status:()=>screenStatus,
+ dom,state,screen:screenShare,status:()=>screenStatus,away,
  onStop:()=>{
   if(!floatingLia){void stopMobile();return;}
   clearMobileScreenshot();screenShare.stop();disableMicrophone();abortCurrent();floatingLia.close();
@@ -372,6 +382,6 @@ if(dom.readout&&typeof MutationObserver==='function')new MutationObserver(cleanT
 cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
-html=html.replace('focus50-avatar2','focus50-avatar2-mobile22-2').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile22-2');
-html=html.replace('</head>','<link rel="stylesheet" href="/static/css/lia-companion.css?v=22.2"></head>');
+html=html.replace('focus50-avatar2','focus50-avatar2-mobile23').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile23');
+html=html.replace('</head>','<link rel="stylesheet" href="/static/css/lia-companion.css?v=23"></head>');
 writeFileSync(app,js);writeFileSync(page,html);

@@ -236,3 +236,52 @@ test('microphone reacts to denial, revocation and cleanup without waiting for sp
  closePending();await Promise.resolve();assert.equal(count,2);
  watchMicrophone(undefined,()=>++count)();
 });
+
+test('R23 requests actual external presentation during the tap and only confirms a live element',async()=>{
+ const {outsideTab}=await import('../public/static/js/lia-away.mjs');
+ const {mobileAvatarPiP}=await import('../public/static/js/lia-screen.mjs');
+ const doc=new EventTarget();doc.pictureInPictureEnabled=true;
+ let play=0,requests=0,events=0,exits=0;
+ const video=Object.assign(new EventTarget(),{play(){play++;return Promise.resolve();},pause(){},requestPictureInPicture(){requests++;return Promise.resolve();}});
+ doc.exitPictureInPicture=async()=>{doc.pictureInPictureElement=null;video.dispatchEvent(new Event('leavepictureinpicture'));};
+ const away=outsideTab({video,pip:mobileAvatarPiP(video,doc),doc,changed:()=>events++,onExit:()=>exits++});
+ away.open();away.open();
+ assert.deepEqual([play,requests,away.phase()],[1,1,'opening']);
+ await Promise.resolve();assert.equal(away.active(),false);
+ doc.pictureInPictureElement=video;video.dispatchEvent(new Event('enterpictureinpicture'));
+ assert.equal(away.phase(),'outside');assert.ok(events>1);
+ doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));
+ assert.equal(away.active(),true);
+ await away.stop();assert.equal(away.active(),false);assert.equal(exits,1);
+ assert.equal(away.phase(),'inline');
+});
+
+test('R23 ignores a late PiP grant after closing and allows a fresh user activation',async()=>{
+ const {outsideTab}=await import('../public/static/js/lia-away.mjs');
+ const video=new EventTarget();video.pause=()=>{};
+ let done,live=false,stops=0;
+ const pip={active:()=>live,supported:()=>true,start:()=>new Promise(resolve=>{done=resolve;}),stop:async()=>{live=false;stops++;}};
+ const away=outsideTab({video,pip,doc:new EventTarget()});
+ away.open();await away.stop();live=true;done();await Promise.resolve();
+ assert.equal(away.active(),false);assert.equal(stops,2);
+ away.open();live=true;done();await Promise.resolve();
+ assert.equal(away.phase(),'outside');await away.stop();
+});
+
+test('R23 keeps a movable minimized chat in the visual viewport',async()=>{
+ const {clampPosition}=await import('../public/static/js/lia-away.mjs');
+ const view={width:375,height:240,offsetTop:22,offsetLeft:4};
+ assert.deepEqual(clampPosition({x:666,y:444},view,{width:160,height:45}),{top:217,left:219});
+ assert.deepEqual(clampPosition({x:-50,y:-12},view,{width:160,height:45}),{top:22,left:4});
+});
+
+test('R23 denied or unconfirmed PiP keeps the page chat available',async()=>{
+ const {outsideTab}=await import('../public/static/js/lia-away.mjs');
+ const video=new EventTarget();video.pause=()=>{};video.play=()=>Promise.resolve();
+ for(const launch of [async()=>{throw Error('NotAllowedError');},async()=>true]){
+  const pip={active:()=>false,supported:()=>true,start:launch,stop:async()=>{}};
+  const away=outsideTab({video,pip,doc:new EventTarget(),delay:12});
+  away.open();await new Promise(resolve=>setTimeout(resolve,25));assert.equal(away.phase(),'retry');assert.equal(away.active(),false);
+  await away.stop();
+ }
+});

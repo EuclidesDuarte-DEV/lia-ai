@@ -65,3 +65,23 @@
 .lia-dock[data-keyboard=true]:has(textarea:focus) .lia-dock-actions{display:none}
 .lia-dock[data-keyboard=true]:has(.lia-dock-tools:not([hidden])) form{display:none}
 .lia-dock[data-keyboard=true] form{margin-top:auto}
+
+/* An operating-system PiP and a movable, local chat are separate surfaces. */
+.lia-away{display:flex;gap:10px;align-items:center;flex:none;color:var(--muted);font-size:11.5px;line-height:1.28}
+.lia-away span{min-width:0;overflow-wrap:anywhere}
+.lia-away button{flex:none;max-width:51%;background:var(--accent,#6442cd);color:white;min-height:40px;font-size:12px}
+.lia-dock[data-away=outside] .lia-away button{background:var(--soft);color:var(--ink)}
+.lia-dock[data-away=outside] .lia-away span{color:var(--ink)}
+.lia-dock[data-away=manual] #portrait .lia-mobile-pip-source{
+ display:block!important;position:absolute!important;inset:0!important;z-index:50!important;opacity:1!important;pointer-events:auto!important;
+ width:100%!important;height:100%!important;object-fit:contain!important;background:#161425
+}
+.lia-dock[data-short=true][data-away=manual] .lia-dock-face{display:block}
+.lia-dock[data-short=true]:not([data-side=true]) .lia-away span,.lia-dock[data-keyboard=true] .lia-away{display:none}
+.lia-dock[data-short=true]:not([data-side=true]) .lia-away button{width:100%;max-width:100%;min-height:34px}
+.lia-dock:has(.lia-dock-tools:not([hidden])) .lia-away{display:none}
+.lia-dock[data-short=true] .lia-dock-log{min-height:0}
+.lia-dock-reopen{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;max-width:calc(100vw - 28px)}
+.lia-dock-reopen:active{cursor:grabbing}
+.lia-dock[data-full=false]:not([data-side=true]){width:min(370px,calc(var(--dock-w) - 22px))}
+.lia-browse .lia-new-tab{margin:0 0 8px;color:var(--accent);background:var(--soft)}

@@ -148,7 +148,10 @@ export function mobileAvatarPiP(video,doc=globalThis.document){
    try{video.webkitSetPresentationMode('picture-in-picture');}catch(error){void Promise.resolve(playing).catch(()=>{});video.pause?.();throw error;}
    void Promise.resolve(playing).catch(()=>{});return true;
   }
-  await video.requestPictureInPicture();void video.play().catch(()=>{});return true;
+  // Both calls start during the tap. Awaiting play first can lose activation.
+  const playing=Promise.resolve(video.play()).catch(()=>{});
+  try{await video.requestPictureInPicture();}catch(error){video.pause?.();throw error;}
+  void playing;return true;
  }
  async function toggle(){return active()?stop():start();}
  return {supported,active,start,stop,toggle};
