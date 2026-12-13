@@ -164,40 +164,44 @@ if "package:" in adb("pm","path","com.android.chrome"):
             tap_web(chip)
             expect(panel).to_be_visible(timeout=12000)
             print("Chrome Android: restored by tapping the chip.")
-            # Use the site's own new-tab action inside Chrome, avoiding the
-            # Android intent handler's option to reuse/replace the caller tab.
-            tap_web(panel.locator("[data-action=more]"))
-            tap_web(panel.locator("[data-action=browse]"))
-            site = page.locator(".lia-browse")
-            site.locator("input").fill("https://www.ufmt.br/")
-            site.locator("input").blur()
-            if not external_state()["active"]:
-                tap_web(site.locator(".lia-new-tab"))
-                tap_web(panel.locator("[data-action=min]"))
-            with page.context.expect_page(timeout=25000) as new_tab:
-                tap_web(site.locator(".lia-new-tab"))
-            university = new_tab.value
-            # A public destination may be offline. Confirm the target actually
-            # opened and record navigation separately from PiP availability.
-            from playwright.sync_api import TimeoutError as NavigationTimeout
-            try:
-                university.wait_for_url(re.compile(r"^https://([a-z0-9-]+[.])*ufmt[.]br/"),wait_until="commit",timeout=28000)
-                print("Chrome Android: UFMT navigation committed.")
-            except NavigationTimeout:
-                print("UFMT did not commit a navigation. Checking a second HTTPS origin instead.")
-                response = university.goto("https://example.com/",wait_until="commit",timeout=30000)
-                assert response and response.ok
-            assert university != page and not university.url.startswith(origin)
-            time.sleep(2)
-            print("Chrome Android on a separate site:",external_state(), "other visibility",university.evaluate("document.visibilityState"))
+            # Chrome for Android can put its whole activity in PiP. Drive
+            # the other site through Android, not a popup in a background
+            # renderer, and verify both tabs with the device target list.
+            from urllib.request import build_opener, ProxyHandler
+            import json
+            inspector = build_opener(ProxyHandler({}))
+            def targets():
+                with inspector.open("http://127.0.0.1:"+port+"/json/list",timeout=10) as response:
+                    return [v for v in json.load(response) if v.get("type")=="page"]
+            print("LIA document visibility after PiP:",page.evaluate("document.visibilityState"))
+            before = next(v["id"] for v in targets() if v["url"].startswith(origin+"/conversar"))
+            other = None
+            for destination in ("https://www.ufmt.br/","https://example.com/"):
+                adb("am","start","-W","-a","android.intent.action.VIEW","-d",destination,"--ez","create_new_tab","true","com.android.chrome")
+                for _ in range(30):
+                    page.wait_for_timeout(500)
+                    tabs = targets()
+                    other = next((v for v in tabs if v["id"]!=before and re.match(r"^https://([a-z0-9-]+[.])*(ufmt[.]br|example[.]com)/",v.get("url",""))),None)
+                    if other:
+                        break
+                if other:
+                    break
+            assert other, "No separate Android target for either HTTPS site"
+            assert any(v["id"]==before and v["url"].startswith(origin+"/conversar") for v in tabs)
+            print("Chrome Android new target:", "UFMT" if "ufmt.br" in other["url"] else "example.com")
+            page.wait_for_timeout(2200)
+            print("Chrome Android on a separate site:",external_state(),"LIA visibility",page.evaluate("document.visibilityState"))
             if external_state()["active"]:
                 first=page.evaluate("document.pictureInPictureElement?.currentTime")
-                time.sleep(1)
+                page.wait_for_timeout(1200)
                 second=page.evaluate("document.pictureInPictureElement?.currentTime")
                 print("Cross-tab video times:",first,second)
-            university.close()
-            page.bring_to_front()
-            tap_web(site.locator("[type=button]").first)
+            if external_state()["active"]:
+                tap_web(external)
+                page.wait_for_function("!document.pictureInPictureElement",timeout=9000)
+            with inspector.open("http://127.0.0.1:"+port+"/json/activate/"+before,timeout=10):
+                pass
+            page.wait_for_function("document.visibilityState==='visible'",timeout=22000)
             expect(panel).to_be_visible(timeout=15000)
             if external_state()["active"]:
                 external.click()
