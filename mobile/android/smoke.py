@@ -144,17 +144,38 @@ if "package:" in adb("pm","path","com.android.chrome"):
             print("Chrome Android on activation:", external_state())
             # Verify the restore target with PiP still up. Android can place
             # its own overlay in the bottom-right corner, outside the DOM.
-            find_mobile_control("Minimizar conversa")
+            # With a CDP connection, UIAutomator may only expose a "Web View".
+            # Use the current layout coordinates to tap Chromium's web content.
+            touch = page.context.new_cdp_session(page)
+            def tap_web(locator):
+                expect(locator).to_be_visible(timeout=12000)
+                locator.scroll_into_view_if_needed()
+                rect = locator.bounding_box()
+                point = {"x":rect["x"]+rect["width"]/2, "y":rect["y"]+rect["height"]/2}
+                touch.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[point]})
+                touch.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+            tap_web(panel.locator("[data-action=min]"))
             chip = page.locator(".lia-dock-reopen")
             expect(chip).to_be_visible()
             print("Restore position", chip.bounding_box())
             if external_state()["active"]:
                 assert chip.bounding_box()["x"] < page.evaluate("innerWidth / 2")
-            find_mobile_control("LIA  ·  Sem captura")
+            expect(chip).to_contain_text("Sem captura")
+            tap_web(chip)
             expect(panel).to_be_visible(timeout=12000)
             print("Chrome Android: restored by tapping the chip.")
+            # Use the site's own new-tab action inside Chrome, avoiding the
+            # Android intent handler's option to reuse/replace the caller tab.
+            tap_web(panel.locator("[data-action=more]"))
+            tap_web(panel.locator("[data-action=browse]"))
+            site = page.locator(".lia-browse")
+            site.locator("input").fill("https://www.ufmt.br/")
+            site.locator("input").blur()
+            if not external_state()["active"]:
+                tap_web(site.locator(".lia-new-tab"))
+                tap_web(panel.locator("[data-action=min]"))
             with page.context.expect_page(timeout=25000) as new_tab:
-                adb("am","start","-W","-a","android.intent.action.VIEW","-d","https://www.ufmt.br/","--ez","create_new_tab","true","com.android.chrome")
+                tap_web(site.locator(".lia-new-tab"))
             university = new_tab.value
             # A public destination may be offline. Confirm the target actually
             # opened and record navigation separately from PiP availability.
@@ -168,9 +189,15 @@ if "package:" in adb("pm","path","com.android.chrome"):
                 assert response and response.ok
             assert university != page and not university.url.startswith(origin)
             time.sleep(2)
-            print("Chrome Android on a separate site:",external_state())
+            print("Chrome Android on a separate site:",external_state(), "other visibility",university.evaluate("document.visibilityState"))
+            if external_state()["active"]:
+                first=page.evaluate("document.pictureInPictureElement?.currentTime")
+                time.sleep(1)
+                second=page.evaluate("document.pictureInPictureElement?.currentTime")
+                print("Cross-tab video times:",first,second)
             university.close()
             page.bring_to_front()
+            tap_web(site.locator("[type=button]").first)
             expect(panel).to_be_visible(timeout=15000)
             if external_state()["active"]:
                 external.click()
@@ -199,9 +226,11 @@ if "package:" in adb("pm","path","com.android.chrome"):
             expect(panel).to_be_visible(timeout=25000)
             expect(reply).to_contain_text("31")
             print("Chrome Android: compact chat retained its answer on returning from Home.")
+            tap_web(panel.locator("[data-action=close]"))
+            expect(panel).to_be_hidden(timeout=12000)
+            assert not external_state()["active"]
     finally:
         subprocess.run(["adb","forward","--remove","tcp:"+port],check=True)
-    find_mobile_control("Encerrar acompanhamento")
     assert "dev.liaai.mobile" not in adb("dumpsys","media_projection")
     print("Chrome Android: opened, minimized, restored and closed interactive chat.")
 else:
