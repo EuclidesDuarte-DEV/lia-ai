@@ -53,3 +53,37 @@ for _ in range(15):
 else:
     raise RuntimeError("Projection still active")
 print("Android 35: launched, granted display, switched to Home, ended projection.")
+
+def inspect_controls():
+    adb("uiautomator", "dump", "/data/local/tmp/lia-ui.xml")
+    root = ET.fromstring(adb("cat", "/data/local/tmp/lia-ui.xml"))
+    for node in root.iter("node"):
+        text = node.get("text") or node.get("content-desc")
+        if text and node.get("enabled") == "true":
+            yield text, node.get("bounds")
+
+def find_mobile_control(target):
+    for _ in range(15):
+        controls = list(inspect_controls())
+        for text,bounds in controls:
+            if " ".join(text.split()) in (" ".join(target.split()),"Use without an account","No thanks","Continue without an account","Got it","Skip","Not now"):
+                x1,y1,x2,y2 = map(int, re.findall(r"\d+",bounds))
+                adb("input","tap",str((x1+x2)//2),str((y1+y2)//2))
+                if " ".join(text.split()) == " ".join(target.split()):
+                    return
+                break
+        time.sleep(1)
+    print("Visible on the disposable browser:", [text[:44] for text,_ in controls][:22])
+    raise RuntimeError("Android browser control unavailable: " + target)
+
+if "package:" in adb("pm","path","com.android.chrome"):
+    print("Testing Chrome Android",next((line.strip() for line in adb("dumpsys","package","com.android.chrome").splitlines() if "versionName=" in line),""))
+    adb("am","start","-W","-a","android.intent.action.VIEW","-d","https://lia-ai.educamaisdigital.workers.dev/conversar","com.android.chrome")
+    find_mobile_control("Ativar acompanhamento")
+    find_mobile_control("Minimizar conversa")
+    find_mobile_control("LIA  ·  Sem captura")
+    find_mobile_control("Encerrar acompanhamento")
+    assert "dev.liaai.mobile" not in adb("dumpsys","media_projection")
+    print("Chrome Android: opened, minimized, restored and closed interactive chat.")
+else:
+    print("Chrome Android is absent from this system image.")
