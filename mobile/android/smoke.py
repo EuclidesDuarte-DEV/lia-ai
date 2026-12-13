@@ -7,11 +7,34 @@ import xml.etree.ElementTree as ET
 def adb(*args):
     return subprocess.check_output(["adb", "shell", *args], text=True)
 
+def android_ui():
+    """Only use a fresh UI tree. The launcher can restart during cold boot."""
+    path = "/data/local/tmp/lia-ui.xml"
+    for _ in range(8):
+        adb("rm","-f",path)
+        try:
+            adb("uiautomator","dump",path)
+            adb("test","-s",path)
+            root = ET.fromstring(adb("cat",path))
+        except (subprocess.CalledProcessError, ET.ParseError):
+            time.sleep(1)
+            continue
+        labels = {node.get("text","") for node in root.iter("node")}
+        # Handle only a transient launcher ANR on this disposable emulator.
+        # Never dismiss errors for LIA, Chrome or a permission dialog.
+        if "Pixel Launcher isn't responding" in labels and "Wait" in labels:
+            action = next(node for node in root.iter("node") if node.get("text")=="Wait")
+            x,y,r,b = map(int,re.findall(r"\d+",action.get("bounds")))
+            adb("input","tap",str((x+r)//2),str((y+b)//2))
+            time.sleep(1)
+            continue
+        return root
+    raise RuntimeError("Android did not expose a current UI hierarchy")
+
 def tap(pattern):
     print("Looking for", pattern)
     for _ in range(12):
-        adb("uiautomator", "dump", "/data/local/tmp/lia-ui.xml")
-        root = ET.fromstring(adb("cat", "/data/local/tmp/lia-ui.xml"))
+        root = android_ui()
         for node in root.iter("node"):
             if re.search(pattern, node.get("text", ""), re.I):
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
@@ -21,6 +44,9 @@ def tap(pattern):
     print([node.get("text","")[:64] for node in root.iter("node") if node.get("text")][:24])
     raise RuntimeError("Expected control unavailable: "+pattern)
 
+# sys.boot_completed can precede the usable launcher and accessibility tree.
+adb("wm","dismiss-keyguard")
+android_ui()
 adb("am","start","-W","-a","android.intent.action.VIEW","-d","liaai://acompanhar","dev.liaai.mobile")
 tap("^Ativar acompanhamento$")
 tap("^(Start now|Start recording|Start sharing|Share screen|Share|Start|Allow)$")
@@ -55,8 +81,7 @@ else:
 print("Android 35: launched, granted display, switched to Home, ended projection.")
 
 def inspect_controls():
-    adb("uiautomator", "dump", "/data/local/tmp/lia-ui.xml")
-    root = ET.fromstring(adb("cat", "/data/local/tmp/lia-ui.xml"))
+    root = android_ui()
     for node in root.iter("node"):
         text = node.get("text") or node.get("content-desc")
         if text and node.get("enabled") == "true":
