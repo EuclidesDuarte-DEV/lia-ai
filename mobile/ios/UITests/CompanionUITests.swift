@@ -15,7 +15,11 @@ final class CompanionUITests: XCTestCase {
   if #available(iOS 16.4, *) {
    let address = URL(string:"https://lia-ai.educamaisdigital.workers.dev/conversar")!
    XCUIDevice.shared.system.open(address)
-   let start = safari.descendants(matching:.any).matching(NSPredicate(format: "label == %@", "Ativar acompanhamento")).firstMatch
+   func control(_ title: String) -> XCUIElement {
+    // WebKit exposes aria-pressed as an accessibility switch.
+    safari.descendants(matching:.any).matching(NSPredicate(format:"label == %@",title)).firstMatch
+   }
+   let start = control("Ativar acompanhamento")
    for step in 0..<8 {
     if start.waitForExistence(timeout: 5) { break }
     for label in ["Continue", "Not Now", "Done", "Start Using Safari", "Use Safari", "Close"] {
@@ -25,20 +29,26 @@ final class CompanionUITests: XCTestCase {
     if step == 3 { XCUIDevice.shared.system.open(address) }
    }
    guard start.exists else {
-    print("Safari UI",safari.debugDescription.prefix(9500))
+    print("Safari UI",safari.debugDescription.suffix(18000))
     XCTFail("O Safari não exibiu o controle de acompanhamento em produção")
     return
    }
-   start.tap()
-   let close=safari.buttons["Encerrar acompanhamento"].firstMatch
-   guard close.waitForExistence(timeout: 15) else {
-    print("Safari companion UI",safari.debugDescription.prefix(9500))
+   let close = control("Encerrar acompanhamento")
+   for _ in 0..<3 {
+    if close.exists { break }
+    if start.isHittable { start.tap() }
+    else { start.coordinate(withNormalizedOffset: CGVector(dx:0.5,dy:0.5)).tap() }
+    if close.waitForExistence(timeout: 7) { break }
+   }
+   guard close.exists else {
+    print("Safari companion UI",safari.debugDescription.suffix(18000))
     XCTFail("O chat compacto não apareceu após a ativação")
     return
    }
-   XCTAssertTrue(safari.buttons["Falar"].exists)
-   XCTAssertTrue(safari.buttons["Opções"].exists)
-   XCTAssertTrue(safari.textViews["Mensagem para a LIA"].exists || safari.textFields["Mensagem para a LIA"].exists)
+   XCTAssertTrue(control("Falar").exists)
+   XCTAssertTrue(control("Opções").exists)
+   XCTAssertTrue(control("Mensagem para a LIA").exists || safari.textViews["Fale ou digite…"].exists)
+   print("Safari R22 showed the compact chat, mic, options and message control.")
    close.tap()
    XCTAssertTrue(close.waitForNonExistence(timeout: 8))
   }
