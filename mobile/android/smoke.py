@@ -80,8 +80,6 @@ if "package:" in adb("pm","path","com.android.chrome"):
     print("Testing Chrome Android",next((line.strip() for line in adb("dumpsys","package","com.android.chrome").splitlines() if "versionName=" in line),""))
     adb("am","start","-W","-a","android.intent.action.VIEW","-d","https://lia-ai.educamaisdigital.workers.dev/conversar","com.android.chrome")
     find_mobile_control("Ativar acompanhamento")
-    find_mobile_control("Minimizar conversa")
-    find_mobile_control("LIA  ·  Sem captura")
     # Use the actual Android browser, with its profile, permissions and tab lifecycle.
     # Avoid collecting screenshots or cookie values from the remote debugging session.
     from playwright.sync_api import sync_playwright, expect
@@ -103,12 +101,33 @@ if "package:" in adb("pm","path","com.android.chrome"):
                     phase:document.querySelector('.lia-dock').dataset.away
                 })""")
             print("Chrome Android on activation:", external_state())
+            # Verify the restore target with PiP still up. Android can place
+            # its own overlay in the bottom-right corner, outside the DOM.
+            find_mobile_control("Minimizar conversa")
+            chip = page.locator(".lia-dock-reopen")
+            expect(chip).to_be_visible()
+            print("Restore position", chip.bounding_box())
+            if external_state()["active"]:
+                assert chip.bounding_box()["x"] < page.evaluate("innerWidth / 2")
+            find_mobile_control("LIA  ·  Sem captura")
+            expect(panel).to_be_visible(timeout=12000)
+            print("Chrome Android: restored by tapping the chip.")
             with page.context.expect_page(timeout=25000) as new_tab:
                 adb("am","start","-W","-a","android.intent.action.VIEW","-d","https://www.ufmt.br/","--ez","create_new_tab","true","com.android.chrome")
             university = new_tab.value
-            university.wait_for_url("https://**ufmt.br/**",wait_until="commit",timeout=40000)
+            # A public destination may be offline. Confirm the target actually
+            # opened and record navigation separately from PiP availability.
+            from playwright.sync_api import TimeoutError as NavigationTimeout
+            try:
+                university.wait_for_url(re.compile(r"^https://([a-z0-9-]+[.])*ufmt[.]br/"),wait_until="commit",timeout=28000)
+                print("Chrome Android: UFMT navigation committed.")
+            except NavigationTimeout:
+                print("UFMT did not commit a navigation. Checking a second HTTPS origin instead.")
+                response = university.goto("https://example.com/",wait_until="commit",timeout=30000)
+                assert response and response.ok
+            assert university != page and not university.url.startswith(origin)
             time.sleep(2)
-            print("Chrome Android on the separate UFMT tab:",external_state())
+            print("Chrome Android on a separate site:",external_state())
             university.close()
             page.bring_to_front()
             expect(panel).to_be_visible(timeout=15000)

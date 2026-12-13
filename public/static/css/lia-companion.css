@@ -82,6 +82,9 @@
 .lia-dock:has(.lia-dock-tools:not([hidden])) .lia-away{display:none}
 .lia-dock[data-short=true] .lia-dock-log{min-height:0}
 .lia-dock-reopen{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;max-width:calc(100vw - 28px)}
+/* Keep the restore target clear of the default system PiP corner.
+   A position explicitly chosen by dragging still takes precedence. */
+.lia-dock[data-away=outside]+.lia-dock-reopen{right:auto;bottom:auto;left:max(14px,env(safe-area-inset-left));top:max(30dvh,env(safe-area-inset-top))}
 .lia-dock-reopen:active{cursor:grabbing}
 .lia-dock[data-full=false]:not([data-side=true]){width:min(370px,calc(var(--dock-w) - 22px))}
 .lia-browse .lia-new-tab{margin:0 0 8px;color:var(--accent);background:var(--soft)}
