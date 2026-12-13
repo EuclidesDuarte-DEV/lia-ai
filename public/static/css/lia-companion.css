@@ -46,3 +46,22 @@
 .lia-dock .lia-dock-actions button[data-action=voice]{flex:1.1}
 .lia-dock a:focus-visible,.lia-dock button:focus-visible{outline-offset:1px}
 .lia-dock textarea:focus-visible{outline:none}
+
+/* Horizontal phone and tablet. Use the available width for the portrait. */
+.lia-dock[data-side=true][data-full=false]{width:min(590px,calc(var(--dock-w) - 16px))}
+.lia-dock[data-side=true]:not(:has(.lia-dock-tools:not([hidden]))){
+ padding-left:calc(var(--face-w) + 24px + env(safe-area-inset-left,0px));
+ padding-right:max(12px,env(safe-area-inset-right,0px));
+}
+.lia-dock[data-side=true]:not(:has(.lia-dock-tools:not([hidden]))) .lia-dock-face{
+ display:block;position:absolute;left:max(10px,env(safe-area-inset-left,0px));width:var(--face-w);
+ top:max(10px,env(safe-area-inset-top,0px));bottom:max(10px,env(safe-area-inset-bottom,0px))
+}
+.lia-dock[data-short=true] .lia-dock-tools{min-height:0;flex-shrink:1}
+.lia-dock[data-keyboard=true]{height:var(--dock-h);gap:2px;padding-block:2px}
+.lia-dock[data-keyboard=true] .lia-dock-log{min-height:0}
+.lia-dock[data-keyboard=true] .lia-dock-notice{max-height:20px}
+.lia-dock[data-keyboard=true] .lia-dock-print img{height:28px}
+.lia-dock[data-keyboard=true]:has(textarea:focus) .lia-dock-actions{display:none}
+.lia-dock[data-keyboard=true]:has(.lia-dock-tools:not([hidden])) form{display:none}
+.lia-dock[data-keyboard=true] form{margin-top:auto}

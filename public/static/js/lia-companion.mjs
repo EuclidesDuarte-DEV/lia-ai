@@ -104,6 +104,12 @@ export function installCompanion({dom, state, screen, status, onStop, onSubmit, 
   const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
   panel.style.setProperty('--dock-h',Math.floor(h)+'px');
   panel.style.setProperty('--dock-w',Math.floor(w)+'px');
+  // Keep the original portrait beside the chat when the phone is horizontal.
+  // visualViewport also shrinks for the on-screen keyboard.
+  const side=w>=540&&w>=h*1.15&&h>=275&&(expanded||h<445);
+  panel.dataset.side=String(side);
+  panel.dataset.keyboard=String(h<285);
+  panel.style.setProperty('--face-w',Math.round(Math.min(w*.31,(h-72)*.68,360))+'px');
   panel.dataset.short=String(h<445);
   panel.dataset.full=String(expanded);
   const dx=Math.max(0,w-panel.offsetWidth),dy=Math.max(0,h-panel.offsetHeight);
@@ -163,7 +169,9 @@ export function installCompanion({dom, state, screen, status, onStop, onSubmit, 
   else get('.lia-dock-print img').removeAttribute('src');
  }
  function setTools(on){
-  tools.hidden=!on;button('more').setAttribute('aria-expanded',String(on));
+  tools.hidden=!on;
+  if(on)field.blur();
+  button('more').setAttribute('aria-expanded',String(on));
  }
  function show(){
   if(document.body.dataset.avatar==='open')document.getElementById('liaAvatarClose')?.click();
