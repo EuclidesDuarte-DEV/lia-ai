@@ -87,6 +87,8 @@ with TemporaryDirectory() as folder, sync_playwright() as playwright:
         assert active_host_grant()
         assert "vinte e seis" not in site.locator("body").inner_text()
         print("Pinned chat answered 28 in the example site. No page text or image was requested.")
+        Path("companion-evidence").mkdir(exist_ok=True)
+        site.screenshot(path="companion-evidence/pinned.png")
         site.close()
     finally:
         browser.close()
