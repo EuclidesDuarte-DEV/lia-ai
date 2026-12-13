@@ -82,6 +82,42 @@ if "package:" in adb("pm","path","com.android.chrome"):
     find_mobile_control("Ativar acompanhamento")
     find_mobile_control("Minimizar conversa")
     find_mobile_control("LIA  ·  Sem captura")
+    # Use the actual Android browser, with its profile, permissions and tab lifecycle.
+    # Avoid collecting screenshots or cookie values from the remote debugging session.
+    from playwright.sync_api import sync_playwright, expect
+    port = subprocess.check_output(["adb","forward","tcp:0","localabstract:chrome_devtools_remote"],text=True).strip()
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.connect_over_cdp("http://127.0.0.1:"+port,timeout=25000)
+            origin = "https://lia-ai.educamaisdigital.workers.dev"
+            page = next(p for ctx in browser.contexts for p in ctx.pages if p.url.startswith(origin+"/conversar"))
+            panel = page.locator(".lia-dock")
+            expect(panel).to_be_visible()
+            question = panel.locator("textarea")
+            submit = panel.locator("button[type=submit]")
+            # Asking for the screen without a grant must retain the question locally.
+            question.fill("LIA, o que você está vendo agora?")
+            submit.click()
+            expect(panel.locator(".lia-dock-notice")).to_contain_text("Sem captura")
+            expect(question).to_have_value("LIA, o que você está vendo agora?")
+            if panel.locator("[data-action=voice]").get_attribute("aria-pressed")=="true":
+                panel.locator("[data-action=voice]").click()
+            question.fill("Quanto é vinte mais onze? Responda apenas com algarismos.")
+            with page.expect_response(lambda r: r.url==origin+"/api/chat" and r.request.method=="POST",timeout=60000) as result:
+                submit.click()
+            assert result.value.ok, result.value.status
+            reply = panel.locator(".lia-dock-log .reply").last
+            expect(reply).to_contain_text("31",timeout=45000)
+            print("Chrome Android: confirmed missing consent and a live reply of 31.")
+            adb("input","keyevent","KEYCODE_HOME")
+            time.sleep(2)
+            assert "com.android.chrome" not in next((s for s in adb("dumpsys","activity","activities").splitlines() if "topResumedActivity=" in s),"")
+            adb("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","com.android.chrome")
+            expect(panel).to_be_visible(timeout=25000)
+            expect(reply).to_contain_text("31")
+            print("Chrome Android: compact chat retained its answer on returning from Home.")
+    finally:
+        subprocess.run(["adb","forward","--remove","tcp:"+port],check=True)
     find_mobile_control("Encerrar acompanhamento")
     assert "dev.liaai.mobile" not in adb("dumpsys","media_projection")
     print("Chrome Android: opened, minimized, restored and closed interactive chat.")

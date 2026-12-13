@@ -21,6 +21,7 @@ jobs:
           name: lia-mobile-android-debug
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 3
+      - run: python3 -m pip install playwright==1.56.0
       - name: Install and exercise the companion on Android 35
         timeout-minutes: 15
         shell: bash

@@ -46,3 +46,18 @@ Modo separado do avatar original: compõe vídeo e texto via Canvas.captureStrea
 
 ## R21 — compatibilidade universal por recursos
 A página verifica APIs no dispositivo em vez de selecionar por marca ou sistema: janela HTML se disponível; PiP de vídeo padrão ou WebKit; vídeo composto apenas se houver Canvas.captureStream e PiP programático; controles manuais do navegador ou chat na página quando não houver API. O diagnóstico Compatibilidade neste dispositivo informa APIs detectadas, não permissões concedidas. A captura inteira continua condicionada à concessão monitor e quadros recentes. Os testes de perfis são simulados, não certificam aparelhos Android/iOS/tablets. O modo composto invalida respostas atrasadas ao fechar e limpa o acompanhamento. Nenhum serviço pago ou instalação obrigatória foi adicionado.
+
+## R22 · Chat compacto e outras abas
+
+Abra [a conversa compacta](https://lia-ai.educamaisdigital.workers.dev/conversar?companhia=1) ou toque em **Ativar acompanhamento**. Quando o navegador dispõe de Document Picture-in-Picture, o fluxo de desktop permite digitar na janela independente. Sem esse recurso, a LIA abre um chat móvel dentro da página. Arraste pelo título, minimize e reabra pelo botão de status. O × encerra o acompanhamento.
+
+- **Opções → Abrir site com a LIA** abre uma página HTTPS isolada. Toque no botão da LIA para conversar ao lado da página. O site pode recusar a incorporação. Formulários, autenticação e permissões do site incorporado são limitados. A LIA não lê o conteúdo automaticamente.
+- **Opções → Abrir conversa em outra janela** preserva a conversa selecionada. Use as janelas lado a lado quando o sistema permitir. O navegador pode abrir apenas uma aba. O canal entre abas da mesma origem envia apenas um aviso de atualização. Cada janela consulta o histórico da sessão atual.
+- **Opções → Escolher print** envia uma imagem só com a pergunta seguinte. Remova ou oculte dados sensíveis antes. **Compartilhar tela** aparece quando a API está disponível. O sistema escolhe o que pode ser compartilhado. O indicador distingue aba, janela, tela inteira ou ausência de captura. Pare antes de acessar bancos, senhas ou mensagens privadas.
+- **Opções → Vídeo, Atalhos e outros recursos** permite experimentar as alternativas do aparelho. O PiP de vídeo não recebe teclado. O navegador pode suspender voz e processamento. Workers, WebRTC, PWA e controles de mídia não concedem permissão de captura nem uma janela de sistema interativa.
+
+### Extensão opcional de teste
+
+Use apenas em navegadores que aceitam extensões Manifest V3 locais. Baixe o ZIP gerado pelo build em /static/lia-companion-r22.zip e extraia os arquivos. Em Chromium para computador, use Carregar sem compactação em chrome://extensions no modo de desenvolvedor. No Firefox, use o carregamento temporário pelo about:debugging e selecione manifest.json. No iPhone, a extensão Safari exige o app assinado e a autorização do usuário. O ZIP não se instala diretamente no iOS.
+
+Mantenha a conversa da LIA aberta na mesma janela do navegador. Em outra aba, abra a extensão e escolha a conversa. Uma pergunta comum não anexa a página. Para analisar texto ou uma imagem, toque em Ler página autorizada ou Ver print desta aba, confira a prévia e confirme. O envio é vinculado à aba e ao endereço, e a prévia expira em 45 segundos. O bloqueio de campos sensíveis não detecta todos os casos. Revise sempre. O acesso à aba não inclui outros aplicativos.
