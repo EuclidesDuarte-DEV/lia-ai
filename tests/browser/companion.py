@@ -3,7 +3,7 @@ import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ORIGIN = "https://lia-ai.educamaisdigital.workers.dev"
 with TemporaryDirectory() as folder, sync_playwright() as playwright:
@@ -23,11 +23,11 @@ with TemporaryDirectory() as folder, sync_playwright() as playwright:
         main.wait_for_function("document.readyState==='complete'",timeout=60000)
         other = browser.new_page()
         other.goto(f"chrome-extension://{ext_id}/popup.html", wait_until="domcontentloaded")
-        other.wait_for_function("document.getElementById('status').textContent.includes('conectada')",timeout=30000)
+        expect(other.locator("#status")).to_contain_text("conectada",timeout=30000)
         assert main.evaluate("document.hidden")
         other.locator("#question").fill("Quanto é 16 mais 21? Responda apenas com algarismos.")
         other.locator("#ask").click()
-        other.wait_for_function("document.getElementById('answer').textContent.includes('37')",timeout=60000)
+        expect(other.locator("#answer")).to_contain_text("37",timeout=60000)
         print("Production returned 37 to the installed extension while the LIA tab was hidden.")
         main.bring_to_front()
         main.wait_for_function("document.querySelector('#chat .assistant:last-child .content')?.textContent.includes('37')",timeout=30000)
