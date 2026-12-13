@@ -59,7 +59,9 @@ export function screenWatch(parent, share, request) {
    if(id!==epoch||!granted)return;
    if(!valid()||Date.now()>=deadline)throw Error('Autorização encerrada.');
    if(sample.shape!==shape)throw Error('Dimensões da tela alteradas. Revise a área novamente.');
-   if(screenChanged(previous,sample.signature)&&Date.now()-lastSent>=SEND_INTERVAL){
+   const changed=screenChanged(previous,sample.signature);
+   if(changed)lastAnswer='';
+   if(changed&&Date.now()-lastSent>=SEND_INTERVAL){
     lastSent=Date.now();controller=new AbortController();
     const response=await request('/api/workspace/screen/ask',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({question:'Descreva brevemente a atividade e o conteúdo visível na captura atual. Não transcreva dados pessoais, financeiros, mensagens privadas, códigos ou credenciais. Se houver conteúdo sensível, informe apenas que é necessário pausar.',frame:sample.jpeg,confirm_screen:true,monitor_region:true})});
     const data=await response.json();
@@ -68,7 +70,7 @@ export function screenWatch(parent, share, request) {
     if(!data.screen_analyzed)throw Error('Análise indisponível.');
     previous=sample.signature;lastAnswer=data.response;
    }
-   result.textContent=(lastAnswer||'Verificando alterações…')+' · Última verificação: '+new Date().toLocaleTimeString('pt-BR');
+   result.textContent=(lastAnswer||'A imagem mudou. Aguardando nova análise…')+' · Última verificação: '+new Date().toLocaleTimeString('pt-BR');
    if(id===epoch)timer=setTimeout(()=>void tick(id),Math.min(WATCH_INTERVAL,Math.max(0,deadline-Date.now())));
   }catch(error){if(id===epoch)reset('Acompanhamento encerrado. '+error.message);}
  }

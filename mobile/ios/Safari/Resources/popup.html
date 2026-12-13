@@ -1,1 +1,26 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="popup.css"><title>LIA Companion</title></head><body><header>LIA <span>Companion</span></header><p>Leia um trecho da aba atual. Revise antes de enviar à LIA. Não inclua informações bancárias, senhas ou dados pessoais.</p><button id="read">Ler página autorizada</button><label for="page">Trecho da página (editável)</label><textarea id="page" rows="5" maxlength="10000"></textarea><label for="question">Sua pergunta</label><textarea id="question" rows="2" maxlength="2000" placeholder="Explique a atividade ou diga o próximo passo"></textarea><button id="ask" disabled>Autorizar envio e perguntar</button><p id="status" role="status"></p><section id="answer" aria-live="polite"></section><button id="open">Abrir conversa da LIA</button><script src="popup.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <link rel="stylesheet" href="popup.css">
+ <title>LIA AI · Conversar nesta aba</title>
+</head>
+<body>
+ <header><img width="36" height="36" alt="LIA" referrerpolicy="no-referrer" src="https://lia-ai.educamaisdigital.workers.dev/static/img/lia-lovable-poster.jpg"><strong>LIA <span>AI</span></strong><button id="close" aria-label="Fechar">×</button></header>
+ <select id="conversation" aria-label="Conversa da LIA"></select>
+ <div id="history" aria-label="Histórico da conversa"></div>
+ <section id="answer" aria-live="polite"></section>
+ <p id="status" role="status"></p>
+ <div class="row"><button id="read">Ler página autorizada</button><button id="capture">Ver print desta aba</button></div>
+ <section id="preview" hidden>
+  <p>Revise antes do envio. Evite dados pessoais, bancários ou senhas.</p>
+  <textarea id="page" rows="4" aria-label="Trecho da página (editável)" maxlength="10000"></textarea>
+  <img id="image" alt="Prévia local da aba">
+  <button id="clear">Descartar</button>
+ </section>
+ <textarea id="question" rows="2" maxlength="2000" aria-label="Sua pergunta" placeholder="Pergunte à LIA…"></textarea>
+ <div class="row"><button id="mic">Ditar</button><button id="ask" disabled>Enviar</button><button id="stop" disabled>Parar</button></div>
+ <div class="row"><button id="listen" disabled>Ouvir resposta</button><button id="open">Abrir LIA</button></div>
+ <script src="popup.js"></script>
+</body></html>

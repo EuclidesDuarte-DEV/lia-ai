@@ -101,7 +101,7 @@ test('mobile screen capture uses simple browser permission options only when ava
  assert.deepEqual(x.options(),{video:true,audio:false});assert.equal(x.share.active(),true);x.share.stop();
  const js=readFileSync('public/static/js/app.js','utf8');
  assert.match(js,/if\(!floatingLia\)\{\s*const panel=/);
- assert.match(js,/const capturePromise=screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true,simple\}\);openPanel\(\)/);
+ assert.match(js,/const capturePromise=screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true,simple\}\);dock\.show\(\)/);
  assert.match(js,/const live=screenShare\.active\(\)/);
 });
 
@@ -208,4 +208,15 @@ test('universal compatibility routes by runtime APIs instead of user agent label
  const restricted=profile({}, {},{requestPictureInPicture(){},webkitSupportsPresentationMode(){throw Error('blocked');},webkitSetPresentationMode(){}},false);
  assert.equal(restricted.mode,'inline');assert.equal(restricted.composedVideo,false);assert.match(universalSummary(restricted).join(' '),/print autorizado/);
  const js=readFileSync('public/static/js/app.js','utf8');assert.match(js,/Compatibilidade neste dispositivo/);assert.match(js,/avatarVideo.controls=!supported/);
+});
+
+test('R22 compact conversation keeps only the selected conversation in the new URL',async()=>{
+ const {companionAddress}=await import('../public/static/js/lia-companion.mjs');
+ const id='e9459874-5892-4dc2-a341-6e35b63430cc';
+ assert.equal(companionAddress('https://lia.example/conversar?chat='+id+'&private=abc#ignored'),'https://lia.example/conversar?chat='+id+'&companhia=1');
+ assert.equal(companionAddress('https://lia.example/conversar?chat=invalid'),'https://lia.example/conversar?companhia=1');
+ for(const text of ['Me ajude a preencher esse formulário.','O que significa esse erro?', 'Você conseguiu perceber que mudei de aplicativo?', 'Me explique essa página.']){
+  assert.equal(screenQuestion(text,{sharing:true}),true);
+ }
+ assert.equal(screenQuestion('Não analise minha tela agora.'),false);
 });

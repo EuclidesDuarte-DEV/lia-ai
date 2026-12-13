@@ -1,0 +1,213 @@
+// The compact view uses the active chat's controls, animated portrait and authenticated requests.
+export function companionAddress(address) {
+ const url = new URL('/conversar', address);
+ const thread = new URL(address).searchParams.get('chat');
+ if (thread && /^[a-f0-9-]{36}$/i.test(thread)) url.searchParams.set('chat',thread);
+ url.searchParams.set('companhia','1');
+ return url.href;
+}
+
+export function installCompanion({dom, state, screen, status, onStop, onSubmit, blocked, openOptions, pick, clearPrint}) {
+ const standalone = new URL(location.href).searchParams.get('companhia') === '1';
+ const portrait = document.getElementById('portrait');
+ const voice = document.getElementById('cloudVoiceToggle');
+ const viewport = window.visualViewport;
+ const panel = document.createElement('section');
+ panel.className = 'lia-dock';
+ panel.setAttribute('aria-label','Conversa flutuante com a LIA');
+ panel.hidden = true;
+ panel.innerHTML = `
+  <header>
+   <div class="lia-grip" title="Arrastar conversa"><strong>LIA AI</strong><span role="status"></span></div>
+   <button type="button" data-action="size" aria-label="Expandir conversa">⤢</button>
+   <button type="button" data-action="min" aria-label="Minimizar conversa">−</button>
+   <button type="button" data-action="close" aria-label="Encerrar acompanhamento">×</button>
+  </header>
+  <div class="lia-dock-face"></div>
+  <div class="lia-dock-actions">
+   <button type="button" data-action="mic">Falar</button>
+   <button type="button" data-action="voice">Voz</button>
+   <button type="button" data-action="stop">Interromper</button>
+   <button type="button" data-action="more" aria-expanded="false">Opções</button>
+  </div>
+  <div class="lia-dock-tools" hidden>
+   <button type="button" data-action="capture">Compartilhar tela</button>
+   <button type="button" data-action="pick">Escolher print</button>
+   <button type="button" data-action="options">Vídeo, Atalhos e outros recursos</button>
+   <a target="_blank" rel="noopener noreferrer">Abrir conversa em outra janela</a>
+   <p>Use tela dividida ou janelas lado a lado se o aparelho permitir. Em alguns celulares o navegador abre outra aba.</p>
+   <button type="button" data-action="browse">Abrir site com a LIA</button>
+   <a href="/static/lia-companion-r22.zip" download>Baixar extensão de teste (.zip)</a>
+   <p>Para navegadores que aceitam extensões locais. Com a LIA aberta, use o menu de extensões na outra aba.</p>
+  </div>
+  <div class="lia-dock-log" role="log" aria-live="polite" aria-label="Mensagens desta conversa"></div>
+  <div class="lia-dock-notice" role="status"></div>
+  <div class="lia-dock-print" hidden><img alt="Print escolhido para esta pergunta"><button type="button" data-action="clear">Remover print</button></div>
+  <form>
+   <textarea rows="1" aria-label="Mensagem para a LIA" placeholder="Fale ou digite…" maxlength="6000"></textarea>
+   <button type="submit">Enviar</button>
+  </form>`;
+ const get = selector => panel.querySelector(selector);
+ const button = name => get('[data-action="'+name+'"]');
+ const tools=get('.lia-dock-tools'), log=get('.lia-dock-log'), notice=get('.lia-dock-notice');
+ const field=get('textarea'), preview=get('.lia-dock-print'), face=get('.lia-dock-face');
+ const restore=document.createElement('button');
+ restore.type='button';restore.className='lia-dock-reopen';restore.hidden=true;
+ const browsing=document.createElement('section');
+ browsing.className='lia-browse';browsing.hidden=true;
+ browsing.innerHTML=`<form><input type="url" aria-label="Endereço do site" placeholder="https://…" required><button>Abrir</button><button type="button">Fechar site</button></form>
+  <p>Alguns sites bloqueiam esta visualização. O chat só recebe o que você enviar ou autorizar.</p>
+  <iframe title="Página escolhida por você" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'"></iframe>`;
+ const page=browsing.querySelector('iframe');
+ browsing.querySelector('form').onsubmit=event=>{
+  event.preventDefault();
+  const url=new URL(browsing.querySelector('input').value);
+  if(url.protocol!=='https:'||url.username||url.password||url.origin===location.origin){
+   browsing.querySelector('p').textContent='Use o endereço HTTPS de outro site, sem usuário ou senha.';return;
+  }
+  page.src=url.href;
+  browsing.querySelector('p').textContent='Se o site bloquear a visualização, abra em outra aba. A LIA precisa de autorização para analisar a tela.';
+  minimize();
+ };
+ function closeSite(){
+  browsing.hidden=true;page.removeAttribute('src');browsing.querySelector('input').value='';
+ }
+ browsing.querySelector('[type=button]').onclick=()=>{closeSite();show();};
+ document.body.append(browsing,panel,restore);
+ get('a').href=companionAddress(location.href);
+ if(standalone)get('a').hidden=true;
+ let home=null, expanded=standalone, dragging=null, position=null, pending=false;
+ function layout(){
+  if(panel.hidden)return;
+  const w=viewport?.width||innerWidth,h=viewport?.height||innerHeight;
+  const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
+  panel.style.setProperty('--dock-h',Math.floor(h)+'px');
+  panel.style.setProperty('--dock-w',Math.floor(w)+'px');
+  panel.dataset.short=String(h<445);
+  panel.dataset.full=String(expanded);
+  const dx=Math.max(0,w-panel.offsetWidth),dy=Math.max(0,h-panel.offsetHeight);
+  panel.style.left=left+(expanded?0:Math.min(dx,Math.max(0,position?.x??dx-10)))+'px';
+  panel.style.top=top+(expanded?0:Math.min(dy,Math.max(0,position?.y??dy-10)))+'px';
+  button('size').setAttribute('aria-label',expanded?'Reduzir conversa':'Expandir conversa');
+ }
+ const grip=get('.lia-grip');
+ grip.onpointerdown=event=>{
+  if(expanded||event.button!==0)return;
+  grip.setPointerCapture(event.pointerId);
+  const rect=panel.getBoundingClientRect();
+  dragging={id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
+ };
+ grip.onpointermove=event=>{
+  if(event.pointerId!==dragging?.id)return;
+  position={x:event.clientX-dragging.dx-(viewport?.offsetLeft||0),y:event.clientY-dragging.dy-(viewport?.offsetTop||0)};
+  layout();
+ };
+ grip.onlostpointercapture=()=>{dragging=null;};
+ window.addEventListener('resize',layout);
+ viewport?.addEventListener('resize',layout);viewport?.addEventListener('scroll',layout);
+ function history(){
+  if(panel.hidden)return;
+  const follow=log.scrollHeight-log.clientHeight-log.scrollTop<42;
+  const messages=Array.from(dom.chat.querySelectorAll('article.message')).slice(-60);
+  if(!messages.length){log.textContent='Como posso ajudar?';return;}
+  if(log.firstChild?.nodeType===Node.TEXT_NODE)log.replaceChildren();
+  while(log.childElementCount>messages.length)log.lastChild.remove();
+  messages.forEach((message,index)=>{
+   const row=log.children[index]||log.appendChild(document.createElement('p'));
+   row.className=message.classList.contains('user')?'mine':'reply';
+   const text=message.querySelector('.content')?.textContent||'';
+   if(row.textContent!==text)row.textContent=text;
+  });
+  if(follow)log.scrollTop=log.scrollHeight;
+ }
+ function sync(){
+  if(!home)return;
+  const current=status(), live=screen.active();
+  if(current.code && !live)notice.textContent=current.message;
+  const label=live?(current.paused?'Captura pausada':({monitor:'Tela inteira ativa',window:'Uma janela ativa',browser:'Uma aba ativa'}[current.surface]||'Captura ativa')):'Sem captura';
+  get('.lia-grip span').textContent=label;
+  restore.textContent='LIA  ·  '+(state.voiceWanted?'Microfone ligado · ':'')+label;
+  panel.dataset.live=String(live&&!current.paused);
+  button('capture').textContent=live||current.pending?'Parar captura':'Compartilhar tela';
+  button('capture').hidden=!live&&!screen.supported();
+  button('mic').textContent=state.voiceWanted?'Desligar mic':'Falar';
+  button('mic').setAttribute('aria-pressed',String(state.voiceWanted));
+  button('voice').textContent=voice.checked?'Voz ligada':'Voz desligada';
+  button('voice').setAttribute('aria-pressed',String(voice.checked));
+  button('stop').disabled=dom.stop.disabled&&!pending;
+  get('[type=submit]').disabled=!!state.busy||pending;
+  const print=pick.preview.getAttribute('src');
+  preview.hidden=!print;
+  if(print)get('.lia-dock-print img').src=print;
+  else get('.lia-dock-print img').removeAttribute('src');
+ }
+ function setTools(on){
+  tools.hidden=!on;button('more').setAttribute('aria-expanded',String(on));
+ }
+ function show(){
+  if(document.body.dataset.avatar==='open')document.getElementById('liaAvatarClose')?.click();
+  if(!home){
+   home=document.createComment('Local do avatar da LIA');
+   portrait.before(home);face.append(portrait);
+  }
+  restore.hidden=true;panel.hidden=false;
+  history();sync();layout();log.scrollTop=log.scrollHeight;
+ }
+ function minimize(){
+  if(!home)return;
+  field.blur();panel.hidden=true;restore.hidden=false;sync();
+ }
+ function close(){
+  if(!home)return;
+  panel.hidden=restore.hidden=true;closeSite();setTools(false);
+  home.replaceWith(portrait);home=null;pending=false;field.value='';log.replaceChildren();
+  notice.textContent='';preview.hidden=true;get('.lia-dock-print img').removeAttribute('src');
+  onStop();
+  if(standalone){
+   const address=new URL(location.href);address.searchParams.delete('companhia');
+   window.history.replaceState(null,'',address);
+  }
+ }
+ restore.onclick=show;
+ button('min').onclick=minimize;button('close').onclick=close;
+ button('more').onclick=()=>setTools(tools.hidden);
+ button('size').onclick=()=>{expanded=!expanded;layout();};
+ button('browse').onclick=()=>{
+  setTools(false);browsing.hidden=false;expanded=false;minimize();browsing.querySelector('input').focus();
+ };
+ button('options').onclick=()=>{setTools(false);minimize();closeSite();openOptions();};
+ button('capture').onclick=async()=>{
+  if(screen.active()||status().pending)screen.stop();
+  else if(await screen.start(navigator.mediaDevices,{simple:true}))setTools(false);
+  sync();
+ };
+ button('pick').onclick=()=>{setTools(false);pick.input.click();};
+ button('clear').onclick=()=>{clearPrint();sync();};
+ button('mic').onclick=()=>dom.mic.click();
+ button('stop').onclick=()=>{dom.stop.click();sync();};
+ button('voice').onclick=()=>{voice.checked=!voice.checked;voice.dispatchEvent(new Event('change'));sync();};
+ get('form').onsubmit=async event=>{
+  event.preventDefault();const text=field.value.trim();
+  if(!text||pending||state.busy)return;
+  const reason=blocked(text);
+  if(reason){notice.textContent=reason;return;}
+  setTools(false);notice.textContent='';field.value='';pending=true;sync();
+  try{await onSubmit(text);}
+  catch(error){if(home)notice.textContent=error.message;}
+  finally{pending=false;sync();}
+ };
+ const observer=new MutationObserver(()=>{history();sync();});
+ observer.observe(dom.chat,{childList:true,subtree:true,characterData:true});
+ observer.observe(dom.stop,{attributes:true,attributeFilter:['disabled']});
+ observer.observe(dom.micLabel,{childList:true});
+ observer.observe(pick.preview,{attributes:true,attributeFilter:['src']});
+ const feedback=new MutationObserver(()=>{
+  if(!home)return;
+  const text=dom.readout.textContent;
+  if(/microfone|reconhecimento|nenhuma imagem|não foi possível|não entregou|captura|sem permissão/i.test(text))notice.textContent=text;
+ });
+ feedback.observe(dom.readout,{childList:true,characterData:true,subtree:true});
+ window.addEventListener('pagehide',close);
+ if(standalone)requestAnimationFrame(show);
+ return {show,close,sync,active:()=>!!home};
+}

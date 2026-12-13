@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "LIA Companion",
-  "version": "0.1.0",
-  "description": "Orientação sobre a página autorizada, sob demanda.",
+  "version": "0.2.2",
+  "description": "Converse na aba atual e revise texto ou imagem antes de pedir orientação.",
   "permissions": [
     "activeTab",
     "scripting"

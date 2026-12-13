@@ -40,6 +40,15 @@ execFileSync(process.execPath,['tools/media-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/interface-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/avatar-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/screen-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--check','public/static/js/lia-companion.mjs'],{stdio:'inherit'});
+execFileSync('python3',['-c',`
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+source = Path('mobile/ios/Safari/Resources')
+with ZipFile('public/static/lia-companion-r22.zip','w',ZIP_DEFLATED) as package:
+    for name in ['manifest.json','popup.html','popup.css','popup.js','lia-bridge.js']:
+        package.write(source / name, name)
+`],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-interface.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/interface-ui.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-video-clip.mjs'],{stdio:'inherit'});

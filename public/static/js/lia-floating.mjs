@@ -62,7 +62,7 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
     share.type='button';status.setAttribute('role','status');share.onclick=()=>screenControls.toggle(win.navigator?.mediaDevices);
     screenControls.bind(share,status);screenPanel.append(share,status);
     form.onsubmit=ev=>{ev.preventDefault();const text=input.value.trim();if(!text)return;
-     const sent=screenControls.active()?screenControls.ask(text):onSend(text);
+     const sent=onSend(text);
      if(sent!==false)input.value='';
     };
    }
@@ -83,7 +83,7 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
     feedback.hidden=!value;
     root.dataset.reading=String(!!answer?.text);
     expand.hidden=!answer?.text;
-    if(screenControls){input.placeholder=screenControls.active()?'Pergunte sobre a tela…':'Fale ou digite…';send.title=screenControls.active()?'Enviar pergunta e captura autorizada':'Enviar mensagem';}
+    if(screenControls){input.placeholder=screenControls.active()?'Pergunte sobre a tela…':'Fale ou digite…';send.title=screenControls.active()?'Enviar mensagem. Peça para ver a tela para incluir uma captura.':'Enviar mensagem';}
     state.textContent=stateLabel?.textContent||'LIA pronta';
    };
    observer=new MutationObserver(sync);for(const el of [micLabel,readout,stateLabel].filter(Boolean))observer.observe(el,{childList:true,subtree:true,characterData:true});observer.observe(stopButton,{attributes:true,attributeFilter:['disabled']});if(answerSource)observer.observe(answerSource,{childList:true,subtree:true,characterData:true});
