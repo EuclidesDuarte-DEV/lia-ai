@@ -63,8 +63,8 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
    <a target="_blank" rel="noopener noreferrer">Abrir conversa em outra janela</a>
    <p>Use tela dividida ou janelas lado a lado se o aparelho permitir. Em alguns celulares o navegador abre outra aba.</p>
    <button type="button" data-action="browse">Abrir site com a LIA</button>
-   <a href="/static/lia-companion-r22.zip" download>Baixar extensão de teste (.zip)</a>
-   <p>Para navegadores que aceitam extensões locais. Com a LIA aberta, use o menu de extensões na outra aba.</p>
+   <a href="/static/lia-companion-r23.zip" download>Baixar extensão de teste (.zip)</a>
+   <p>Em navegadores compatíveis, abra a extensão no outro site e escolha “Fixar chat nesta aba”. No iPhone, a extensão do Safari exige o app assinado.</p>
   </div>
   <div class="lia-dock-log" role="log" aria-live="polite" aria-label="Mensagens desta conversa"></div>
   <div class="lia-dock-notice" role="status"></div>

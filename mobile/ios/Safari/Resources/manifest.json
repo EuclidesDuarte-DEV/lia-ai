@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LIA Companion",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Converse na aba atual e revise texto ou imagem antes de pedir orientação.",
   "permissions": [
     "activeTab",
@@ -25,5 +25,22 @@
       "run_at": "document_idle",
       "all_frames": false
     }
-  ]
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "float.html"
+      ],
+      "matches": [
+        "https://*/*"
+      ]
+    }
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+L"
+      }
+    }
+  }
 }

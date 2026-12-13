@@ -8,7 +8,7 @@ function sync(){
  const canSend=!!$('question').value.trim()&&tabs.has($('conversation').value);
  $('ask').disabled=busy||!canSend||(inspected&&!preview?.frame&&!$('page').value.trim());
  $('ask').textContent=inspected?'Autorizar e enviar':'Enviar';
- for(const name of ['conversation','read','capture','mic','question','clear'])$(name).disabled=busy;
+ for(const name of ['pin','conversation','read','capture','mic','question','clear'])$(name).disabled=busy;
  $('stop').disabled=!busy&&!dictation&&!globalThis.speechSynthesis?.speaking;
  $('listen').disabled=busy||!$('answer').textContent||!globalThis.speechSynthesis;
 }

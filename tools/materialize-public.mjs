@@ -44,10 +44,12 @@ execFileSync(process.execPath,['--check','public/static/js/lia-companion.mjs'],{
 execFileSync('python3',['-c',`
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
+from shutil import copyfile
 source = Path('mobile/ios/Safari/Resources')
-with ZipFile('public/static/lia-companion-r22.zip','w',ZIP_DEFLATED) as package:
-    for name in ['manifest.json','popup.html','popup.css','popup.js','lia-bridge.js']:
+with ZipFile('public/static/lia-companion-r23.zip','w',ZIP_DEFLATED) as package:
+    for name in ['manifest.json','popup.html','popup.css','popup.js','lia-bridge.js','pin.js','float.html','float.js']:
         package.write(source / name, name)
+copyfile('public/static/lia-companion-r23.zip','public/static/lia-companion-r22.zip')
 `],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-interface.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/interface-ui.test.mjs'],{stdio:'inherit'});
