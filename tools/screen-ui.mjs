@@ -2,16 +2,34 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const app='public/static/js/app.js',page='public/assistente.html';
 let js=readFileSync(app,'utf8'),html=readFileSync(page,'utf8');
 function replace(before,after){if(!js.includes(before))throw Error('Screen integration hook: '+before);js=js.replace(before,after);}
-js="import {installCompanion} from './lia-companion.mjs?v=22';\nimport {universalCapabilities,universalSummary} from './lia-universal.mjs?v=21';\nimport {createPiPConversation} from './lia-pip-conversation.mjs?v=21';\nimport {screenWatch} from './lia-screen-watch.mjs?v=22';\nimport {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP,mobileCompanionPhase,companionMediaControls} from './lia-screen.mjs?v=22';\nimport {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';\n"+js;
+js="import {installCompanion,watchMicrophone} from './lia-companion.mjs?v=22.1';\nimport {universalCapabilities,universalSummary} from './lia-universal.mjs?v=21';\nimport {createPiPConversation} from './lia-pip-conversation.mjs?v=21';\nimport {screenWatch} from './lia-screen-watch.mjs?v=22';\nimport {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP,mobileCompanionPhase,companionMediaControls} from './lia-screen.mjs?v=22';\nimport {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';\n"+js;
 replace("lia-floating.mjs?v=avatar1","lia-floating.mjs?v=reading22");
 replace("async function sendMessage(input,inlineVideoGrant=null) {","async function sendMessage(input,inlineVideoGrant=null) {\n  if(mobileScreenshot&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads&&String(input).trim()){return askSharedScreen(String(input).trim(),mobileScreenshot);}\n  if(screenQuestion(input,{sharing:screenShare.active()})&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads){if(!screenShare.active()){if(dock?.active()){readout('Sem captura ativa. Use Opções para compartilhar a tela ou escolher um print.');return;}if(!floatingLia){mobileScreenHint();return;}readout('Ative o acompanhamento para a LIA ver sua tela.');return;}return askSharedScreen(String(input).trim());}");
 replace("const floatingLia=setupFloatingLia({","const screenStatusNodes=[];\nlet screenStatus={active:false,pending:false,message:'A LIA analisa a tela somente quando você pergunta.'},screenRequest=null,screenCapturePending=false,updateWatch=()=>{},mobileSyncMode=()=>{},dock=null,stopMobile=()=>{};\nconst screenShare=createScreenShare({notify:status=>{screenStatus=status;updateWatch(status);if((!status.active||status.paused)&&screenRequest)screenRequest.abort();syncScreenControls();mobileSyncMode();dock?.sync();}});\nconst screenControls={\n stop:()=>screenShare.stop(),\n active:()=>screenShare.active(),\n toggle:media=>void toggleCompanion(media),\n ask:text=>{if(!screenShare.active()){readout('Ative o acompanhamento primeiro.');return false;}if(state.busy||screenCapturePending){readout('Aguarde a resposta atual.');return false;}void askSharedScreen(text);return true;},\n bind:(button,status)=>{screenStatusNodes.push({button,status});syncScreenControls();}\n};\nasync function toggleCompanion(media){\n if(screenStatus.pending){screenShare.stop();return;}\n if(screenShare.active()){\n  if(floatingLia&&!floatingLia.isOpen()){await floatingLia.open();syncScreenControls();return;}\n  screenShare.stop();floatingLia?.close();syncScreenControls();return;\n }\n const setting=$('liaAutoFloat');\n if(setting){setting.checked=true;setting.dispatchEvent(new Event('change'));}\n // Capture must be requested in the trusted click before awaiting the chooser.\n const ok=await screenShare.start(media);\n if(ok&&floatingLia&&!floatingLia.isOpen()&&navigator.userActivation?.isActive)await floatingLia.open();\n syncScreenControls();\n}\nfunction syncScreenControls(){\n for(let i=screenStatusNodes.length-1;i>=0;i--){\n  const {button,status}=screenStatusNodes[i];\n  if(!button.isConnected&&button.ownerDocument!==document&&button.ownerDocument?.defaultView?.closed){screenStatusNodes.splice(i,1);continue;}\n  const open=typeof floatingLia!=='undefined'&&floatingLia?.isOpen();\n  button.textContent=screenStatus.pending?'Cancelar':screenStatus.active?(open||!floatingLia?'Encerrar acompanhamento':'Concluir acompanhamento'):'Ativar acompanhamento';\n  button.dataset.active=String(screenStatus.active);button.setAttribute('aria-pressed',String(screenStatus.active));\n  status.textContent=screenStatus.message+(screenStatus.active&&floatingLia&&!open?' · Clique para abrir a LIA flutuante.':'');\n }\n}\nconst floatingLia=setupFloatingLia({\n screenControls,answerSource:dom.chat,");
-// A Stale recognition callback must never restart a closed microphone.
-replace("async function finishPhrase() {","let voiceEpoch=0, voiceFailures=0;\nasync function finishPhrase() {\n  const epoch=voiceEpoch;");
+// Recognition runs inside the original gesture. Watch permission changes in
+// parallel because some engines omit onerror when the mic is already denied.
+replace("state.voiceWanted = true;", `state.voiceWanted = true;
+  voiceWatch?.();
+  voiceWatch=watchMicrophone(navigator.permissions,()=>{
+    disableMicrophone();
+    readout('Microfone bloqueado. Autorize o acesso no navegador ou use o teclado.');
+  });`);
+replace("dom.micLabel.textContent = 'Desligar microfone';", "dom.micLabel.textContent = 'Cancelar conexão do microfone';");
+replace("Escutando em português brasileiro. Pausas são respeitadas conforme o ajuste.", "Conectando o microfone. Autorize o acesso se o navegador solicitar.");
+replace("try { recognition.start(); }", `clearTimeout(voiceStartTimer);
+  voiceStartTimer=setTimeout(()=>{
+    if(state.recognition!==recognition||state.recognitionRunning)return;
+    disableMicrophone();
+    readout('O microfone não respondeu. Toque em Falar para tentar novamente.');
+  },15000);
+  try { recognition.start(); }`);
+replace("state.recognitionRunning = true; if (!state.busy", "state.recognitionRunning = true; if(!state.busy)readout('Escutando em português brasileiro.'); if (!state.busy");
+// A stale recognition callback must never restart a closed microphone.
+replace("async function finishPhrase() {","let voiceEpoch=0, voiceFailures=0, voiceWatch=null, voiceStartTimer=null;\nasync function finishPhrase() {\n  const epoch=voiceEpoch;");
 replace("  void sendMessage(finalText);","  if(state.voiceWanted&&epoch===voiceEpoch)void sendMessage(finalText);");
-replace("function disableMicrophone() {","function disableMicrophone() {\n  ++voiceEpoch;voiceFailures=0;");
+replace("function disableMicrophone() {","function disableMicrophone() {\n  ++voiceEpoch;voiceFailures=0;clearTimeout(voiceStartTimer);voiceWatch?.();voiceWatch=null;");
 replace("if (!state.voiceWanted || state.recognitionRunning) return;", "if (!state.voiceWanted || state.recognitionRunning || state.recognition) return;");
-replace("recognition.onstart = () => { state.recognitionRunning", "recognition.onstart = () => { if(state.recognition!==recognition||!state.voiceWanted){recognition.abort();return;} state.recognitionRunning");
+replace("recognition.onstart = () => { state.recognitionRunning", "recognition.onstart = () => { if(state.recognition!==recognition||!state.voiceWanted){recognition.abort();return;}clearTimeout(voiceStartTimer);dom.micLabel.textContent='Desligar microfone';state.recognitionRunning");
 replace("recognition.onresult = e => {", "recognition.onresult = e => {\n    if(state.recognition!==recognition||!state.voiceWanted)return;voiceFailures=0;");
 replace("recognition.onerror = e => {", `recognition.onerror = e => {
     if(state.recognition!==recognition||!state.voiceWanted)return;
@@ -19,7 +37,7 @@ replace("recognition.onerror = e => {", `recognition.onerror = e => {
       if(++voiceFailures>2){disableMicrophone();readout('Microfone interrompido. Toque em Falar para reconectar ou use o teclado.');return;}
       readout('Reconectando o microfone…');return;
     }`);
-replace("if (state.recognition === recognition) state.recognition = null;", "if(state.recognition!==recognition)return;state.recognition = null;");
+replace("if (state.recognition === recognition) state.recognition = null;", "if(state.recognition!==recognition)return;clearTimeout(voiceStartTimer);state.recognition = null;if(state.voiceWanted)dom.micLabel.textContent='Cancelar conexão do microfone';");
 replace("setTimeout(() => ensureRecognition(), 450)", "setTimeout(() => ensureRecognition(), voiceFailures ? 700*voiceFailures : 450)");
 replace("readout('Não foi possível iniciar o reconhecimento: ' + err.message); state.recognition = null;", "disableMicrophone();readout('Não foi possível iniciar o reconhecimento. Toque em Falar para tentar de novo.');");
 replace("cloudHistoryLoaded=true;if(!lastVisualId", "cloudHistoryLoaded=true;knownTurn=d.turns?.at(-1)?.id||0;if(!lastVisualId");
@@ -245,7 +263,7 @@ if(!floatingLia){
    const local=localAnswer(),current=threadNow();
    if(local!==baseline){baseline=local;externalAnswer='';}
    if(current!==externalThread){externalAnswer='';externalTurn=0;externalThread=current;}
-   return {status:state.busy?'Pensando':state.voiceWanted?'Ouvindo':'Conversa',text:externalAnswer||local||'Use a voz ou os Atalhos para conversar.'};
+   return {status:state.busy?'Pensando':state.recognitionRunning?'Ouvindo':'Conversa',text:externalAnswer||local||'Use a voz ou os Atalhos para conversar.'};
   },onError:()=>{composedStatus.textContent='Composição interrompida. Use o avatar original.';void stopComposed();}});
   composedPiP=mobileAvatarPiP(composedVideo);
   async function pollExternal(){
@@ -354,6 +372,6 @@ if(dom.readout&&typeof MutationObserver==='function')new MutationObserver(cleanT
 cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
-html=html.replace('focus50-avatar2','focus50-avatar2-mobile22').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile22');
+html=html.replace('focus50-avatar2','focus50-avatar2-mobile22-1').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile22-1');
 html=html.replace('</head>','<link rel="stylesheet" href="/static/css/lia-companion.css?v=22"></head>');
 writeFileSync(app,js);writeFileSync(page,html);

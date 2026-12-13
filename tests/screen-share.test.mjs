@@ -220,3 +220,19 @@ test('R22 compact conversation keeps only the selected conversation in the new U
  }
  assert.equal(screenQuestion('Não analise minha tela agora.'),false);
 });
+
+test('microphone reacts to denial, revocation and cleanup without waiting for speech errors',async()=>{
+ const {watchMicrophone}=await import('../public/static/js/lia-companion.mjs');
+ const status=new EventTarget();status.state='denied';
+ let count=0;
+ const query=async({name})=>{assert.equal(name,'microphone');return status;};
+ const close=watchMicrophone({query},()=>++count);
+ await Promise.resolve();assert.equal(count,1);close();
+ status.state='granted';
+ const stop=watchMicrophone({query},()=>++count);await Promise.resolve();assert.equal(count,1);
+ status.state='denied';status.dispatchEvent(new Event('change'));assert.equal(count,2);
+ stop();status.dispatchEvent(new Event('change'));assert.equal(count,2);
+ const closePending=watchMicrophone({query},()=>++count);
+ closePending();await Promise.resolve();assert.equal(count,2);
+ watchMicrophone(undefined,()=>++count)();
+});

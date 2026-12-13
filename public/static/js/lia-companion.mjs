@@ -1,3 +1,24 @@
+// PermissionStatus can be unavailable on WebKit. Keep the recognition error
+// callbacks in that case. Query without consuming the tap needed by start().
+export function watchMicrophone(permissions, denied) {
+ let stopped=false, status=null;
+ const check=()=>{if(!stopped&&status?.state==='denied')denied();};
+ void (async()=>{
+  try {
+   const current=await permissions?.query({name:'microphone'});
+   if(stopped||!current)return;
+   status=current;
+   status.addEventListener?.('change',check);
+   check();
+  }catch{/* SpeechRecognition will report any unsupported permission. */}
+ })();
+ return ()=>{
+  stopped=true;
+  status?.removeEventListener?.('change',check);
+  status=null;
+ };
+}
+
 // The compact view uses the active chat's controls, animated portrait and authenticated requests.
 export function companionAddress(address) {
  const url = new URL('/conversar', address);
@@ -126,12 +147,12 @@ export function installCompanion({dom, state, screen, status, onStop, onSubmit, 
   if(current.code && !live)notice.textContent=current.message;
   const label=live?(current.paused?'Captura pausada':({monitor:'Tela inteira ativa',window:'Uma janela ativa',browser:'Uma aba ativa'}[current.surface]||'Captura ativa')):'Sem captura';
   get('.lia-grip span').textContent=label;
-  restore.textContent='LIA  ·  '+(state.voiceWanted?'Microfone ligado · ':'')+label;
+  restore.textContent='LIA  ·  '+(state.recognitionRunning?'Microfone ligado · ':state.voiceWanted?'Conectando mic · ':'')+label;
   panel.dataset.live=String(live&&!current.paused);
   button('capture').textContent=live||current.pending?'Parar captura':'Compartilhar tela';
   button('capture').hidden=!live&&!screen.supported();
-  button('mic').textContent=state.voiceWanted?'Desligar mic':'Falar';
-  button('mic').setAttribute('aria-pressed',String(state.voiceWanted));
+  button('mic').textContent=state.recognitionRunning?'Desligar mic':state.voiceWanted?'Cancelar mic':'Falar';
+  button('mic').setAttribute('aria-pressed',String(!!state.recognitionRunning));
   button('voice').textContent=voice.checked?'Voz ligada':'Voz desligada';
   button('voice').setAttribute('aria-pressed',String(voice.checked));
   button('stop').disabled=dom.stop.disabled&&!pending;
@@ -183,7 +204,7 @@ export function installCompanion({dom, state, screen, status, onStop, onSubmit, 
  };
  button('pick').onclick=()=>{setTools(false);pick.input.click();};
  button('clear').onclick=()=>{clearPrint();sync();};
- button('mic').onclick=()=>dom.mic.click();
+ button('mic').onclick=()=>{notice.textContent='';dom.mic.click();sync();};
  button('stop').onclick=()=>{dom.stop.click();sync();};
  button('voice').onclick=()=>{voice.checked=!voice.checked;voice.dispatchEvent(new Event('change'));sync();};
  get('form').onsubmit=async event=>{
