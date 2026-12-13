@@ -70,7 +70,23 @@ else:
     print("PiP unverified on this emulator")
 adb("input","keyevent","KEYCODE_HOME")
 assert "dev.liaai.mobile" in adb("dumpsys","media_projection"), "Projection lost on Home"
-adb("am","start","-W","-n","dev.liaai.mobile/.MainActivity")
+# Wait out the launcher transition. Starting an activity during the Home
+# animation can send it straight back to the background.
+def resume_from_home(package,component=None):
+    time.sleep(2)
+    intent = ["am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER"]
+    intent += ["-n",component] if component else [package]
+    for _ in range(4):
+        adb(*intent)
+        time.sleep(1.5)
+        tasks = adb("dumpsys","activity","activities")
+        if any(package in line and "topResumedActivity=" in line for line in tasks.splitlines()):
+            return
+        tree = android_ui()
+        if any(n.get("package")==package for n in tree.iter("node")):
+            return
+    raise RuntimeError("Launcher did not resume "+package)
+resume_from_home("dev.liaai.mobile","dev.liaai.mobile/.MainActivity")
 tap("^Encerrar compartilhamento$")
 for _ in range(15):
     if "dev.liaai.mobile" not in adb("dumpsys","media_projection"):
@@ -179,7 +195,7 @@ if "package:" in adb("pm","path","com.android.chrome"):
             adb("input","keyevent","KEYCODE_HOME")
             time.sleep(2)
             assert "com.android.chrome" not in next((s for s in adb("dumpsys","activity","activities").splitlines() if "topResumedActivity=" in s),"")
-            adb("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","com.android.chrome")
+            resume_from_home("com.android.chrome")
             expect(panel).to_be_visible(timeout=25000)
             expect(reply).to_contain_text("31")
             print("Chrome Android: compact chat retained its answer on returning from Home.")

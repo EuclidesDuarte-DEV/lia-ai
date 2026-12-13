@@ -82,6 +82,9 @@
 .lia-dock:has(.lia-dock-tools:not([hidden])) .lia-away{display:none}
 .lia-dock[data-short=true] .lia-dock-log{min-height:0}
 .lia-dock-reopen{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;max-width:calc(100vw - 28px)}
+/* Leave the upper-right PiP corner free for the system on phones. */
+.lia-dock[data-away=outside] header [data-action=close]{order:-2;min-width:44px}
+.lia-dock[data-away=outside] header [data-action=min]{order:-1;min-width:44px}
 /* Keep the restore target clear of the default system PiP corner.
    A position explicitly chosen by dragging still takes precedence. */
 .lia-dock[data-away=outside]+.lia-dock-reopen{right:auto;bottom:auto;left:max(14px,env(safe-area-inset-left));top:max(30dvh,env(safe-area-inset-top))}

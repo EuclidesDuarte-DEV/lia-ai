@@ -248,10 +248,13 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
  }
  function close(){
   if(!home)return;
-  panel.hidden=restore.hidden=true;closeSite();setTools(false);
-  home.replaceWith(portrait);home=null;pending=false;field.value='';log.replaceChildren();
-  notice.textContent='';preview.hidden=true;get('.lia-dock-print img').removeAttribute('src');
-  onStop();
+  // Tell WebKit to leave PiP before the source becomes hidden or changes parent.
+  // The browser may finish the presentation transition asynchronously.
+  try{onStop();}finally{
+   panel.hidden=restore.hidden=true;closeSite();setTools(false);
+   home.replaceWith(portrait);home=null;pending=false;field.value='';log.replaceChildren();
+   notice.textContent='';preview.hidden=true;get('.lia-dock-print img').removeAttribute('src');
+  }
   if(standalone){
    const address=new URL(location.href);address.searchParams.delete('companhia');
    window.history.replaceState(null,'',address);

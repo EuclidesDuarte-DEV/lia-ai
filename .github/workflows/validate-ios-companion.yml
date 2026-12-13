@@ -23,7 +23,7 @@ jobs:
           xcrun simctl boot "$DEVICE" || xcrun simctl list devices booted | grep -F "$DEVICE"
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
       - run: |
-          command -v xcodegen || brew install xcodegen
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           cd mobile/ios
           xcodegen generate
           xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/simulator build
@@ -43,7 +43,34 @@ jobs:
       - name: Exercise native controls and the production Safari page
         run: |
           cd mobile/ios
-          xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -derivedDataPath build/simulator -only-testing:CompanionUITests test
+          xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -derivedDataPath build/simulator -resultBundlePath "$RUNNER_TEMP/CompanionQA.xcresult" -only-testing:CompanionUITests test
 
       - name: Open the native companion link after Safari has finished
         run: xcrun simctl openurl "$DEVICE" 'liaai://acompanhar'
+
+      - name: Export only labeled screenshots from the disposable iPhone
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p ios-evidence
+          if test -d "$RUNNER_TEMP/CompanionQA.xcresult"; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/CompanionQA.xcresult" --output-path "$RUNNER_TEMP/lia-ui"
+            python3 - <<'PY'
+          from pathlib import Path
+          import json, shutil, os, re
+          root = Path(os.environ["RUNNER_TEMP"]) / "lia-ui"
+          for case in json.loads((root / "manifest.json").read_text()):
+              for item in case.get("attachments", []):
+                  match = re.match(r"LIAQA-(safari|home|returned|closed)", item.get("suggestedHumanReadableName",""))
+                  if match:
+                      file = root / Path(item["exportedFileName"]).name
+                      if file.suffix.lower() in (".jpg",".jpeg",".png",".heic"):
+                          shutil.copy(file, "ios-evidence/"+match.group(1)+file.suffix.lower())
+          PY
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: lia-ios-qa
+          path: ios-evidence
+          retention-days: 2
+          if-no-files-found: warn

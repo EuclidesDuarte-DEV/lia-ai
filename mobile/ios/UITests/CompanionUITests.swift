@@ -33,7 +33,13 @@ final class CompanionUITests: XCTestCase {
     XCTFail("O Safari não exibiu o controle de acompanhamento em produção")
     return
    }
-   let close = control("Encerrar acompanhamento")
+   func record(_ name: String) {
+    let proof = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    proof.name = "LIAQA-" + name
+    proof.lifetime = .keepAlways
+    add(proof)
+   }
+   let close = safari.buttons["Encerrar acompanhamento"].firstMatch
    for _ in 0..<3 {
     if close.exists { break }
     if start.isHittable { start.tap() }
@@ -48,9 +54,22 @@ final class CompanionUITests: XCTestCase {
    XCTAssertTrue(control("Falar").exists)
    XCTAssertTrue(control("Opções").exists)
    XCTAssertTrue(control("Mensagem para a LIA").exists || safari.textViews["Fale ou digite…"].exists)
-   print("Safari R22 showed the compact chat, mic, options and message control.")
+   print("Safari showed the compact chat, mic, options and message control.")
+   let outside = control("Recolher vídeo")
+   print("Safari reported PiP on activation:", outside.waitForExistence(timeout: 5))
+   record("safari")
+   XCUIDevice.shared.press(.home)
+   Thread.sleep(forTimeInterval: 2)
+   record("home")
+   safari.activate()
+   XCTAssertTrue(close.waitForExistence(timeout: 15))
+   record("returned")
    close.tap()
-   XCTAssertTrue(close.waitForNonExistence(timeout: 8))
+   let closed = close.waitForNonExistence(timeout: 12)
+   record("closed")
+   XCTAssertTrue(closed, "The compact chat should be gone after the close gesture")
+   XCTAssertTrue(start.waitForExistence(timeout: 10), "The page must return to the idle state")
+   XCTAssertFalse(outside.exists)
   }
   app.activate()
   XCTAssertTrue(app.buttons["Abrir avatar flutuante"].waitForExistence(timeout: 15))
