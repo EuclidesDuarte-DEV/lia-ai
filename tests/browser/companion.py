@@ -24,10 +24,20 @@ with TemporaryDirectory() as folder, sync_playwright() as playwright:
         other = browser.new_page()
         other.goto(f"chrome-extension://{ext_id}/popup.html", wait_until="domcontentloaded")
         expect(other.locator("#status")).to_contain_text("conectada",timeout=30000)
-        assert main.evaluate("document.hidden")
+        # Playwright forces the page to appear focused even behind another tab.
+        cdp = browser.new_cdp_session(main)
+        cdp.send("Emulation.setFocusEmulationEnabled", {"enabled": False})
+        main.bring_to_front()
+        other.bring_to_front()
+        main.wait_for_function("document.hidden", polling=200, timeout=10000)
+        print("Confirmed visibility of the original LIA page:",main.evaluate("document.visibilityState"))
         other.locator("#question").fill("Quanto é 16 mais 21? Responda apenas com algarismos.")
         other.locator("#ask").click()
-        expect(other.locator("#answer")).to_contain_text("37",timeout=60000)
+        try:
+            expect(other.locator("#answer")).to_contain_text("37",timeout=60000)
+        except AssertionError:
+            print("Extension status:",other.locator("#status").inner_text()[:130])
+            raise
         print("Production returned 37 to the installed extension while the LIA tab was hidden.")
         main.bring_to_front()
         main.wait_for_function("document.querySelector('#chat .assistant:last-child .content')?.textContent.includes('37')",timeout=30000)
