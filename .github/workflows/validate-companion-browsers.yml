@@ -1,0 +1,26 @@
+name: Check LIA companion browsers
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2-cloud-rc1]
+    paths: ['tests/browser/companion.py', 'tests/browser/layout.py', '.github/workflows/validate-companion-browsers.yml']
+permissions:
+  contents: read
+jobs:
+  browsers:
+    if: github.repository == 'EuclidesDuarte-DEV/lia-ai'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/materialize-public.mjs
+      - run: python -m pip install playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium firefox webkit
+      - name: Exercise another tab with the packaged extension
+        run: xvfb-run -a python -u tests/browser/companion.py
+      - name: Check the compact chat in WebKit and Firefox
+        if: ${{ !cancelled() }}
+        run: xvfb-run -a python -u tests/browser/layout.py
