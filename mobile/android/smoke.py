@@ -93,6 +93,29 @@ if "package:" in adb("pm","path","com.android.chrome"):
             page = next(p for ctx in browser.contexts for p in ctx.pages if p.url.startswith(origin+"/conversar"))
             panel = page.locator(".lia-dock")
             expect(panel).to_be_visible()
+            external = panel.locator('[data-action="away"]')
+            expect(external).to_be_visible()
+            def external_state():
+                return page.evaluate("""() => ({
+                    api:Boolean(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture),
+                    active:Boolean(document.pictureInPictureElement),
+                    playing:!!document.pictureInPictureElement && !document.pictureInPictureElement.paused,
+                    phase:document.querySelector('.lia-dock').dataset.away
+                })""")
+            print("Chrome Android on activation:", external_state())
+            with page.context.expect_page(timeout=25000) as new_tab:
+                adb("am","start","-W","-a","android.intent.action.VIEW","-d","https://www.ufmt.br/","--ez","create_new_tab","true","com.android.chrome")
+            university = new_tab.value
+            university.wait_for_url("https://**ufmt.br/**",wait_until="commit",timeout=40000)
+            time.sleep(2)
+            print("Chrome Android on the separate UFMT tab:",external_state())
+            university.close()
+            page.bring_to_front()
+            expect(panel).to_be_visible(timeout=15000)
+            if external_state()["active"]:
+                external.click()
+                page.wait_for_function("!document.pictureInPictureElement",timeout=9000)
+            print("Chrome Android: returned to the original chat after switching sites.")
             question = panel.locator("textarea")
             submit = panel.locator("button[type=submit]")
             # Asking for the screen without a grant must retain the question locally.

@@ -61,3 +61,15 @@ Abra [a conversa compacta](https://lia-ai.educamaisdigital.workers.dev/conversar
 Use apenas em navegadores que aceitam extensões Manifest V3 locais. Baixe o ZIP gerado pelo build em /static/lia-companion-r22.zip e extraia os arquivos. Em Chromium para computador, use Carregar sem compactação em chrome://extensions no modo de desenvolvedor. No Firefox, use o carregamento temporário pelo about:debugging e selecione manifest.json. No iPhone, a extensão Safari exige o app assinado e a autorização do usuário. O ZIP não se instala diretamente no iOS.
 
 Mantenha a conversa da LIA aberta na mesma janela do navegador. Em outra aba, abra a extensão e escolha a conversa. Uma pergunta comum não anexa a página. Para analisar texto ou uma imagem, toque em Ler página autorizada ou Ver print desta aba, confira a prévia e confirme. O envio é vinculado à aba e ao endereço, e a prévia expira em 45 segundos. O bloqueio de campos sensíveis não detecta todos os casos. Revise sempre. O acesso à aba não inclui outros aplicativos.
+
+## R23 · Levar a LIA para outra aba
+
+Em um navegador móvel que permita PiP de vídeo e não ofereça captura web, **Ativar acompanhamento** tenta abrir o vídeo do sistema no próprio toque. Se o aparelho oferecer um seletor de tela, a autorização ocorre separadamente. No chat compacto, use **Flutuar fora da aba** e aguarde “PiP ativo” antes de trocar de aplicativo. O sistema escolhe os cantos disponíveis. Quando o navegador exigir controles manuais, toque em **Controles de vídeo** e procure o ícone de PiP. Se o sistema não apresentar a janela, o chat continua disponível na aba original.
+
+O vídeo do sistema não recebe teclado nem compartilha outras telas. Para usar a voz, toque em **Falar** e autorize o microfone. A escuta depende do navegador em segundo plano. **Recolher vídeo** fecha o PiP. O × do chat encerra o acompanhamento completo. Dentro da página, arraste o título ou o botão minimizado. Em **Abrir site com a LIA**, use **Abrir em outra aba** para sites que bloqueiam incorporação.
+
+### Fixar chat nesta aba
+
+A extensão experimental está em /static/lia-companion-r23.zip. Mantenha a conversa da LIA aberta e, na outra página HTTPS, abra a extensão e escolha **Fixar chat nesta aba**. O atalho padrão em teclados compatíveis é Alt + Shift + L. O chat fica naquela página até fechar ou navegar para um novo documento. A extensão verifica a aba de destino e responde uma única vez ao pedido de conexão daquela janela. As mensagens ficam em um quadro da própria extensão. O painel não lê a tela nem transfere o histórico anterior. O usuário pode digitar, usar o ditado do teclado e ouvir a resposta se o navegador oferecer síntese de voz. Algumas páginas e navegadores recusam a inclusão do painel.
+
+O ZIP é para navegadores que aceitam extensões locais. No iPhone, a extensão do Safari requer o aplicativo assinado e a permissão do usuário. Instalar a extensão no computador não ativa a mesma função no Chrome do iPhone.
