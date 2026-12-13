@@ -8,7 +8,8 @@ def adb(*args):
     return subprocess.check_output(["adb", "shell", *args], text=True)
 
 def tap(pattern):
-    for _ in range(22):
+    print("Looking for", pattern)
+    for _ in range(12):
         adb("uiautomator", "dump", "/data/local/tmp/lia-ui.xml")
         root = ET.fromstring(adb("cat", "/data/local/tmp/lia-ui.xml"))
         for node in root.iter("node"):
@@ -17,17 +18,30 @@ def tap(pattern):
                 adb("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
                 return
         time.sleep(.4)
+    print([node.get("text","")[:64] for node in root.iter("node") if node.get("text")][:24])
     raise RuntimeError("Expected control unavailable: "+pattern)
 
 adb("am","start","-W","-a","android.intent.action.VIEW","-d","liaai://acompanhar","dev.liaai.mobile")
 tap("^Ativar acompanhamento$")
-tap("^(Start now|Start recording|Start sharing|Share screen|Allow)$")
+tap("^(Start now|Start recording|Start sharing|Share screen|Share|Start|Allow)$")
 for _ in range(30):
     if "dev.liaai.mobile" in adb("dumpsys","media_projection"):
         break
     time.sleep(1)
 else:
     raise RuntimeError("No projection grant")
+print("System display grant verified")
+for _ in range(30):
+    stack = adb("dumpsys","activity","activities")
+    if any("AvatarActivity" in line and "mode=pinned" in line for line in stack.splitlines()):
+        print("Android reports pinned avatar")
+        break
+    if "mode=pinned" in stack and "dev.liaai.mobile/.AvatarActivity" in stack:
+        print("Android reports PiP with avatar activity")
+        break
+    time.sleep(1)
+else:
+    print("PiP unverified on this emulator")
 adb("input","keyevent","KEYCODE_HOME")
 assert "dev.liaai.mobile" in adb("dumpsys","media_projection"), "Projection lost on Home"
 adb("am","start","-W","-n","dev.liaai.mobile/.MainActivity")

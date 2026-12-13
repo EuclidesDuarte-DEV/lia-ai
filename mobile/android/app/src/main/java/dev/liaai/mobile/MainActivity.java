@@ -5,6 +5,11 @@ public class MainActivity extends Activity {
  static final String HOST="lia-ai.educamaisdigital.workers.dev"; WebView web; private TextView help;private Button start;private boolean launchPending;private final Handler ui=new Handler(Looper.getMainLooper());
  @Override public void onCreate(Bundle b){super.onCreate(b);
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);
+  if(Build.VERSION.SDK_INT>=30)root.setOnApplyWindowInsetsListener((view,insets)->{
+   android.graphics.Insets edges=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+   view.setPadding(edges.left,edges.top,edges.right,edges.bottom);
+   return insets;
+  });
   start=new Button(this);start.setText("Ativar acompanhamento");start.setOnClickListener(v->{if(CaptureService.isActive()){openAvatar();return;}if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},9);return;}requestCapture();});root.addView(start);
   Button avatar=new Button(this);avatar.setText("Abrir avatar flutuante");avatar.setOnClickListener(v->startActivity(new Intent(this,AvatarActivity.class)));root.addView(avatar);
   help=new TextView(this);help.setText("Autorize a tela inteira. A LIA abrirá o avatar quando a captura estiver pronta. Toque no avatar para Conversar ou Ver tela.");root.addView(help);

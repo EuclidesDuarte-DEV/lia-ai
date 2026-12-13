@@ -30,10 +30,21 @@ jobs:
           sudo setfacl -m u:"$(id -un)":rw /dev/kvm
           sdkmanager 'system-images;android-35;google_apis;x86_64'
           echo no | avdmanager create avd -n lia-test -k 'system-images;android-35;google_apis;x86_64' --force
-          emulator -avd lia-test -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect >/tmp/lia-emulator.log 2>&1 &
-          adb wait-for-device
+          adb start-server
+          emulator -avd lia-test -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader -no-metrics >/tmp/lia-emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          trap 'tail -60 /tmp/lia-emulator.log; kill "$EMULATOR_PID" || true' EXIT
+          for attempt in {1..60}; do
+            kill -0 "$EMULATOR_PID" || exit 1
+            if adb devices | grep -Eq '^emulator-.*[[:space:]]device$'; then break; fi
+            sleep 2
+          done
+          timeout 20 adb wait-for-device
           for i in {1..100}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 3; done
           adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
           adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
           adb shell pm grant dev.liaai.mobile android.permission.POST_NOTIFICATIONS
-          python3 mobile/android/smoke.py
+          python3 -u mobile/android/smoke.py
