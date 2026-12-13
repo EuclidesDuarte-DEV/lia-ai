@@ -29,7 +29,15 @@ jobs:
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sudo setfacl -m u:"$(id -un)":rw /dev/kvm
           sdkmanager 'system-images;android-35;google_apis;x86_64'
-          echo no | avdmanager create avd -n lia-test -k 'system-images;android-35;google_apis;x86_64' --force
+          export ANDROID_USER_HOME="$RUNNER_TEMP/lia-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --path "$ANDROID_AVD_HOME/lia-test.avd" -n lia-test -k 'system-images;android-35;google_apis;x86_64' --force
+          if [ ! -f "$ANDROID_AVD_HOME/lia-test.ini" ]; then
+            test -f "$ANDROID_AVD_HOME/lia-test.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/lia-test.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/lia-test.ini"
+          fi
+          emulator -list-avds | grep -Fx lia-test
           adb start-server
           emulator -avd lia-test -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader -no-metrics >/tmp/lia-emulator.log 2>&1 &
           EMULATOR_PID=$!
