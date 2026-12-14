@@ -154,9 +154,19 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
  grip.onlostpointercapture=()=>{dragging=null;};
  window.addEventListener('resize',layout);
  viewport?.addEventListener('resize',layout);viewport?.addEventListener('scroll',layout);
+ // A keyboard or orientation change can shrink the log after the DOM
+ // mutation that put the answer in view. Respect manual reading position.
+ let followLast=true;
+ const atBottom=()=>log.scrollHeight-log.clientHeight-log.scrollTop<42;
+ log.addEventListener('scroll',()=>{if(!panel.hidden&&log.clientHeight)followLast=atBottom();},{passive:true});
+ if(typeof ResizeObserver==='function'){
+  new ResizeObserver(()=>{
+   if(followLast&&!panel.hidden&&log.clientHeight)log.scrollTop=log.scrollHeight;
+  }).observe(log);
+ }
  function history(){
   if(panel.hidden)return;
-  const follow=log.scrollHeight-log.clientHeight-log.scrollTop<42;
+  const follow=followLast||atBottom();
   const messages=Array.from(dom.chat.querySelectorAll('article.message')).slice(-60);
   if(!messages.length){log.textContent='Como posso ajudar?';return;}
   if(log.firstChild?.nodeType===Node.TEXT_NODE)log.replaceChildren();
@@ -217,7 +227,7 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
    portrait.before(home);face.append(portrait);
   }
   restore.hidden=true;panel.hidden=false;
-  history();sync();layout();log.scrollTop=log.scrollHeight;
+  followLast=true;history();sync();layout();log.scrollTop=log.scrollHeight;
  }
  function minimize(){
   if(!home)return;

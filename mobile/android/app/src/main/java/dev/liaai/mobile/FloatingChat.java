@@ -146,6 +146,7 @@ public final class FloatingChat extends Service {
  private void resize(boolean compact){
   if(closed)return;
   small=compact;hideKeyboard();
+  layout.setTitle(small?"LIA Floating Chat (minimized)":"LIA Floating Chat");
   size.setText(small?"+":"−");size.setContentDescription(small?"Expandir conversa":"Minimizar conversa");
   sound.setVisibility(small?View.GONE:View.VISIBLE);body.setVisibility(small?View.GONE:View.VISIBLE);
   if(small){avatar.pause();layout.flags|=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;}

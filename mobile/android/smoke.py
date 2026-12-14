@@ -311,13 +311,32 @@ try:
         assert control(lambda e:e.get("text")=="Enviar"),"Missing send button"
     assert control(lambda e:re.search(r"\b11\b",e.get("text","")) is not None,False,21),"Did not receive 11 in the floating window"
     print("Android 35: typed on Home and received 11 from production.")
-    # Verify the panel stays up above an unrelated activity.
-    adb("am","start","-W","-a","android.settings.SETTINGS")
-    time.sleep(2)
+    # The focused tree moves to the underlying app when the chat shrinks.
+    # Record the real header bounds while the panel is still focused.
+    tree=android_ui()
+    def bounds(name):
+        item=next(n for n in tree.iter("node") if n.get("package")==pkg and n.get("content-desc")==name)
+        return tuple(map(int,re.findall(r"\d+",item.get("bounds"))))
+    left,top,right,bottom=bounds("Minimizar conversa")
+    cx,cy,ex,ey=bounds("Fechar chat flutuante")
+    x,y=(left+right)//2,(top+bottom)//2
+    unit=(right-left)/44
+    # System settings may intentionally hide overlays. Exercise a regular app.
+    if "package:" in adb("pm","path","com.android.chrome"):
+        adb("am","start","-W","-a","android.intent.action.VIEW","-d","https://example.org/","com.android.chrome")
+        time.sleep(2)
+        assert any("topResumedActivity=" in line and "com.android.chrome" in line for line in adb("dumpsys","activity","activities").splitlines())
     assert "LIA Floating Chat" in adb("dumpsys","window","windows")
-    assert control(lambda e:e.get("content-desc")=="Minimizar conversa")
-    assert control(lambda e:e.get("content-desc")=="Expandir conversa")
-    assert control(lambda e:e.get("content-desc")=="Fechar chat flutuante")
+    adb("input","tap",str(x),str(y))
+    time.sleep(1)
+    assert "LIA Floating Chat (minimized)" in adb("dumpsys","window","windows"), "Panel did not minimize over the foreground app"
+    # Same left edge, header width changes from 335 to 190 dp on this emulator.
+    adb("input","tap",str(round(x-145*unit)),str(y))
+    time.sleep(1)
+    windows=adb("dumpsys","window","windows")
+    assert "LIA Floating Chat" in windows and "LIA Floating Chat (minimized)" not in windows
+    assert control(lambda e:e.get("class")=="android.widget.TextView" and re.search(r"\b11\b",e.get("text","")),False,3), "Answer lost after expanding overlay"
+    adb("input","tap",str((cx+ex)//2),str((cy+ey)//2))
     time.sleep(1)
     assert "LIA Floating Chat" not in adb("dumpsys","window","windows")
     print("Android 35: switched app, minimized, expanded and closed the panel.")
