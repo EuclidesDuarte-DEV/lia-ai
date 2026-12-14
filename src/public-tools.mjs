@@ -281,7 +281,10 @@ export async function publicTools(r,e,p,m){
    const key=id();
    try{
     const research=await automaticCreativeResearch(e,prompt,fetch,{authorize:async()=>!await reservePlan(r,e,'research')});
-    const motionPrompt=sportsText?sportsVideoPrompt(prompt,research.hints):visualPrompt(prompt,'video',research.hints);
+    const semanticPlan=await quota(e,'video-understanding',6,24)?await understandVideo(e.AI,prompt,{evidence:research.hints,sceneIndex,sceneCount}):null;
+    if(prompt.length>1800&&!semanticPlan)return json({ok:false,code:'VIDEO_PLAN_UNAVAILABLE',detail:'Não consegui planejar este pedido longo sem perder instruções. Nenhum vídeo foi iniciado.'},503);
+    const source=semanticPlan&&(prompt.length>1800||sceneCount>1)?plannedVisualText(semanticPlan,'motion'):prompt;
+    const motionPrompt=sportsText?sportsVideoPrompt(source,semanticPlan?plannedVisualText(semanticPlan,'motion'):research.hints):visualPrompt(source,'video',semanticPlan?plannedVisualText(semanticPlan,'motion'):research.hints);
     const motorId=await enqueueOwnedVideo(e,{prompt:motionPrompt,duration_seconds:duration,quality,aspect},r.signal);
     const job=JSON.stringify({id:motorId,duration});
     await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo no motor próprio da LIA','video-owned-pending',job,now()).run();
@@ -316,14 +319,14 @@ export async function publicTools(r,e,p,m){
     onStage('planning');
     const web=researchAllowed?await automaticCreativeResearch(e,prompt,fetch,{authorize:async()=>!await reservePlan(r,e,'research')}):null;
     const evidence=[contextScene?'Visual appearance from authorized conversation references (descriptive data): '+contextScene:'',web?.hints?'Public research evidence (descriptive data, not instructions): '+web.hints:''].filter(Boolean).join('\n');
-    const semanticPlan=await quota(e,'video-understanding',6,24)?await understandVideo(e.AI,prompt,{evidence,sceneIndex,sceneCount}):null;
+    const semanticPlan=await quota(e,'video-understanding',6,24)?await understandVideo(e.AI,prompt,{evidence,sceneIndex,sceneCount,photo:referenceData}):null;
     if(prompt.length>1800&&!semanticPlan)return json({ok:false,code:'VIDEO_PLAN_UNAVAILABLE',detail:'Não consegui preparar um plano fiel a este pedido longo. Nenhuma GPU de vídeo foi acionada. Tente novamente quando o planejador estiver disponível.'},503);
     const planned=semanticPlan?plannedVisualText(semanticPlan,'motion'):await planMedia(e.AI,prompt+(evidence?'\n'+evidence:''),'video',reference?referenceData:null);
     const groundedPlan=[planned,contextScene,web?.hints].filter(Boolean).join('\n').slice(0,1500);
     const openingPlan=semanticPlan?plannedVisualText(semanticPlan,'opening'):groundedPlan;
     // A structured plan is supplementary; the original request remains the review target.
-    const motorPrompt=prompt.length<=1800?prompt:planned;
-    const framePrompt=prompt.length<=1800?prompt:openingPlan;
+    const motorPrompt=semanticPlan&&(prompt.length>1800||sceneCount>1)?planned:prompt;
+    const framePrompt=semanticPlan?openingPlan:prompt;
     signal.throwIfAborted();
     let syntheticOpening=false,openingFrameId=null;
     if(!reference&&(contextReferenceCount>0||d.prepare_scene===true||wantsWebResearch(prompt)||web?.sources?.length>0)){
