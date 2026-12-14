@@ -219,12 +219,13 @@ async function sampleCreativeFrames(url,signal){
 async function verifyCreativeClip(url,prompt,signal){
  try{
   const frames=await sampleCreativeFrames(url,signal);
-  const response=await fetchOk('/api/workspace/creative/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt.slice(0,1500),frames}),signal});
+  const response=await fetchOk('/api/workspace/creative/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,frames}),signal});
   const result=await response.json();
   return ['match','mismatch','unknown'].includes(result.verdict)?result:{verdict:'unknown'};
  }catch{return {verdict:'unknown'};}
 }
 async function createRequestedVideo(prompt,node,attachedReference=null,referencePermission=false,overrides={}){
+ if(prompt.length>6000){smartText(node,'O pedido ultrapassa 6000 caracteres. Envie uma descrição menor para evitar perder instruções.');return 'Pedido muito longo.';}
  if(!attachedReference&&requiresAttachedPhoto(prompt)&&!overrides.allowTextOnly){smartText(node,'Anexe a fotografia antes de gerar este vídeo.');return 'Foto necessária.';}
  if(!attachedReference&&cameraOnlyRequest(prompt)){await createLocalClip(prompt,node);return 'Clipe de foto com movimento de câmera criado.';}
  smartText(node,'Verificando o motor de vídeo…');
@@ -311,7 +312,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
    smartText(node,sceneLabel+'Preparando o pedido…');
    try{
     const signal=typeof AbortSignal.any==='function'?AbortSignal.any([controller.signal,AbortSignal.timeout(325000)]):controller.signal;
-    const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson','x-lia-conversation':new URLSearchParams(location.search).get('chat')||'',...tokenHeader()},body:JSON.stringify({prompt:scenePrompt(overrides.semanticRetry?prompt.slice(0,1000)+'\nPriorize todos os personagens nomeados, suas roupas e a ação solicitada. Não inclua pessoas, cenários ou ações sem relação com o pedido.':prompt,index,scenes.length,style),confirm_external:!useOwned,prepare_scene:prepareScene,confirm_context_reference:contextConsent,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:scenes[index],quality:activeQuality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
+    const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson','x-lia-conversation':new URLSearchParams(location.search).get('chat')||'',...tokenHeader()},body:JSON.stringify({prompt:scenePrompt(prompt,index,scenes.length,style),scene_index:index,scene_count:scenes.length,confirm_external:!useOwned,prepare_scene:prepareScene,confirm_context_reference:contextConsent,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:scenes[index],quality:activeQuality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
     const result=await videoResult(response,(stage,info)=>{
      smartText(node,sceneLabel+stage);
      const frameId=info?.opening_frame_id;
