@@ -112,8 +112,8 @@ export function originalScenePrompt(prompt,planned=''){
  const visual=paragraphs.map(part=>part.trim()).filter(part=>part&&(!/^(?:antes de entregar (?:o |a )?(?:video|vídeo|imagem)|analise o (?:video|vídeo) antes|verifique se (?:a cena|o resultado) (?:est[aá]|corresponde)|se estiver incompat[ií]vel,?\s+corrija)/i.test(part)||/\b(?:anime|lutando|enfrentando|movimentos|uniformes|personagens visiveis)\b/i.test(fold(part))));
  // Do not discard a paragraph that also contains the scene or requested motion.
  const brief=visual.length?visual.join('\n\n'):original;
- const body=['Create one original still image representing the opening instant of the requested action. Preserve named subjects, appearance, setting, composition, style and all content constraints. This is a still image, not a video, poster or storyboard.','Visual plan: '+String(planned).slice(0,1200),'User scene and action: '+brief].join('\n');
- return body.slice(0,3200);
+ const body='Create one original still frame of the requested action. Preserve every named subject, appearance, setting, composition and visual constraint.\nUser scene and action: '+brief;
+ return (body+'\nVisual plan: '+String(planned)).slice(0,2048);
 }
 export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape',planned='',model=FRAME_EDITOR,purpose='video'){
  const [width,height]=['text-image','original-scene'].includes(purpose)?(aspect==='portrait'?[768,1024]:aspect==='landscape'?[1024,768]:[1024,1024]):aspect==='portrait'?[448,768]:aspect==='square'?[576,576]:[768,448];
