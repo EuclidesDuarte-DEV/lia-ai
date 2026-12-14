@@ -46,3 +46,12 @@ test('Premium R2 integrates real screen controls with the composer and preserves
  const h=load('public/assistente.html'),app=load('public/static/js/app.js'),js=load('public/static/js/lia-interface.mjs'),css=load('public/static/css/lia-interface.css');
  assert.match(h,/premium-r2/);assert.ok(app.includes('dom.composer.after(screenBar)'));assert.ok(app.includes('technicalDetails.append(technicalTitle,universalStatus)'));assert.ok(app.includes('screenControls.bind(companion,screenNotice)'));assert.ok(app.includes('visionTrigger?.classList.add'));assert.ok(js.includes("previewImage.src='/static/img/lia-lovable-poster.jpg'"));assert.ok(js.includes("body.dataset.premiumVideo='open'"));assert.ok(js.includes("by('liaAvatarClose').click()"));assert.ok(css.includes('data-keyboard=open][data-premium-video=open]'));assert.ok(css.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
 });
+
+test('Neural memory is absent from the main navigation but accessible in privacy settings',()=>{
+ const h=load('public/assistente.html');
+ const sidebar=h.match(/<aside class="lia-sidebar"[\s\S]*?<\/aside>/)?.[0];
+ const privacy=h.match(/<details class="lia-video-permissions">[\s\S]*?<\/details>/)?.[0];
+ assert.ok(sidebar);assert.ok(privacy);
+ assert.doesNotMatch(sidebar,/href="\/neural"|Memória Neural|Memória privada/);
+ assert.match(privacy,/<a id="liaMemoryPreferences" href="\/neural">Gerenciar memória e personalização<\/a>/);
+});
