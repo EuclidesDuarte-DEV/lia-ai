@@ -319,7 +319,7 @@ export async function publicTools(r,e,p,m){
      let frame,checked;
      for(let attempt=0;attempt<2;attempt++){
       if(!await quota(e,'video-opening-frame',4,12))return json({ok:false,code:'FRAME_QUOTA',detail:'Cota de preparação visual indisponível.'},429);
-      const refinement=attempt?'\nCorrection: '+checked.reason+' Include all requested subjects in one color cinematic scene, preserving requested style and distinct appearance.':'';
+      const refinement=attempt?'\nCorrection: '+checked.reason+' Include all requested subjects in one coherent scene, preserving the requested color, style and distinct appearance.':'';
       frame=await renderOpeningFrame(e.AI,prompt,sceneInputs.length?sceneInputs:null,aspect,groundedPlan+refinement,{purpose:'text-image',signal});
       if(!frame.model)return frameError(frame);
       const frameData='data:image/'+frame.format+';base64,'+frame.payload;
