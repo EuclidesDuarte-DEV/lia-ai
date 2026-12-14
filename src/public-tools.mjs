@@ -314,7 +314,7 @@ export async function publicTools(r,e,p,m){
     const groundedPlan=[contextScene,planned,web?.hints].filter(Boolean).join('\n').slice(0,1250);
     signal.throwIfAborted();
     let syntheticOpening=false;
-    if(!reference&&(contextReferenceCount>0||d.prepare_scene===true||wantsWebResearch(prompt))){
+    if(!reference&&(contextReferenceCount>0||d.prepare_scene===true||wantsWebResearch(prompt)||web?.sources?.length>0)){
      onStage('planning');
      let frame,checked;
      for(let attempt=0;attempt<2;attempt++){
