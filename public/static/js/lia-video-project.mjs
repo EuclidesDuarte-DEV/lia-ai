@@ -46,7 +46,8 @@ export function scenePrompt(prompt,index,count,style='original'){
  const mode={cinematic:' Cinematic camera and natural lighting, preserving the requested subject and style.',sports:' Sports camera tracking, realistic movement and ball control where relevant.',original:''}[style]||'';
  if(count===1)return String(prompt);
  const stage=index===0?'Begin the requested action naturally.':index===count-1?'Continue and complete the requested action naturally.':'Continue the requested action without restarting it.';
- return String(prompt); // Scene index/count are passed independently to the semantic planner.
+ const original=String(prompt),suffix='\nScene '+(index+1)+' of '+count+'. '+stage+' Keep requested continuity.'+mode;
+ return original.length+suffix.length<=6000?original+suffix:original;
 }
 
 export function cameraOnlyRequest(prompt){
