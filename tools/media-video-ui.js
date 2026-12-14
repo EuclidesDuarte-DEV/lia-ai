@@ -37,6 +37,7 @@ const SCENE_STATUS={
  planning:'Pesquisando e planejando os personagens…',
  composing_scene:'Criando uma cena original a partir das características visuais…',
  reviewing_scene:'Conferindo os personagens no quadro inicial…',
+ scene_ready:'Cena inicial validada. Preparando a animação…',
  retry:'A primeira tentativa falhou. Ajustando a geração e tentando novamente…',
  upload:'Enviando a referência autorizada…',
  submit:'Enviando o pedido ao motor…',
@@ -61,7 +62,7 @@ async function videoResult(response,onStage){
    for(const line of lines){
     if(!line.trim())continue;
     const event=JSON.parse(line);
-    if(event.type==='stage'&&SCENE_STATUS[event.stage])onStage(SCENE_STATUS[event.stage]);
+    if(event.type==='stage'&&SCENE_STATUS[event.stage])onStage(SCENE_STATUS[event.stage],event.info);
     if(event.type==='result')return {ok:event.status>=200&&event.status<300,data:event.data};
    }
   }
@@ -311,7 +312,16 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
    try{
     const signal=typeof AbortSignal.any==='function'?AbortSignal.any([controller.signal,AbortSignal.timeout(325000)]):controller.signal;
     const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson','x-lia-conversation':new URLSearchParams(location.search).get('chat')||'',...tokenHeader()},body:JSON.stringify({prompt:scenePrompt(overrides.semanticRetry?prompt.slice(0,1000)+'\nPriorize todos os personagens nomeados, suas roupas e a ação solicitada. Não inclua pessoas, cenários ou ações sem relação com o pedido.':prompt,index,scenes.length,style),confirm_external:!useOwned,prepare_scene:prepareScene,confirm_context_reference:contextConsent,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:scenes[index],quality:activeQuality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
-    const result=await videoResult(response,stage=>smartText(node,sceneLabel+stage));
+    const result=await videoResult(response,(stage,info)=>{
+     smartText(node,sceneLabel+stage);
+     const frameId=info?.opening_frame_id;
+     if(typeof frameId==='string'&&/^[a-f0-9]{32}$/.test(frameId)){
+      const wrap=document.createElement('details');wrap.className='chat-result lia-opening-frame';wrap.open=true;
+      const title=document.createElement('summary');title.textContent='Cena inicial criada por IA · compatibilidade visual estimada';
+      const img=document.createElement('img');img.alt='Quadro inicial sintético';img.src='/api/workspace/attachment/'+frameId+'/image';img.style.maxWidth='100%';
+      wrap.append(title,img);node.parentElement.append(wrap);
+     }
+    });
     let data=result.data;
     if(!result.ok){lastFailureCode=data.code||'';lastFailureData=data;throw Error(data.detail||'Motor gratuito indisponível.');}
     lastFailureCode='';
@@ -375,6 +385,13 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
   if(!completed.length){
    const detail=failure||'Nenhuma cena concluída.';
    smartText(node,'Não consegui concluir o vídeo: '+detail);
+   if(!controller.signal.aborted&&['FRAME_CONTENT','FREE_VIDEO_CONTENT','FRAME_PROVIDER_REJECTED'].includes(lastFailureCode)){
+    const wrap=document.createElement('div');wrap.className='chat-result';
+    const note=document.createElement('p');note.textContent='O provedor não informou qual elemento específico motivou a recusa. A LIA não repetirá automaticamente esse conteúdo. Você pode revisar o pedido ou testar uma cena diferente.';
+    const button=document.createElement('button');button.type='button';button.textContent='Revisar pedido';
+    button.onclick=()=>{dom.input.value=prompt;dom.input.dispatchEvent(new Event('input',{bubbles:true}));dom.input.focus();};
+    wrap.append(note,button);node.parentElement.append(wrap);
+   }
    if(!controller.signal.aborted&&!lastFailureCode.includes('QUOTA')&&!lastFailureCode.includes('AUTH')&&!lastFailureCode.includes('TIMEOUT')&&!lastFailureCode.includes('INTERRUPTED')&&!lastFailureCode.includes('NETWORK')&&['FREE_VIDEO_REJECTED','FREE_VIDEO_RESOURCE','FREE_VIDEO_INPUT','FREE_VIDEO_REFERENCE','VIDEO_REFERENCE_FRAMING','FREE_VIDEO_OFFLINE'].includes(lastFailureCode)){
     const wrap=document.createElement('div');wrap.className='chat-result';let busy=false;
     const choices=[['stable',activeQuality==='fast'?'Tentar novamente':'Tentar em modo estável'],...(attachedReference?[['text','Tentar sem a foto']]:[])];
