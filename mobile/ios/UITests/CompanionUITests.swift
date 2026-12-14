@@ -8,6 +8,31 @@ final class CompanionUITests: XCTestCase {
   XCTAssertTrue(app.buttons["Capturar em 8 segundos"].exists)
   XCTAssertTrue(app.buttons["lia-background-chat"].exists, "Entrada nativa para chat externo ausente")
   XCTAssertFalse(app.buttons["Encerrar acompanhamento"].exists)
+  func recordNative(_ name: String) {
+   let proof = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+   proof.name = "LIAQA-" + name
+   proof.lifetime = .keepAlways
+   add(proof)
+  }
+  app.buttons["Abrir avatar flutuante"].tap()
+  let launch = app.buttons["Flutuar na Tela de Início"]
+  if launch.waitForExistence(timeout: 4) {
+   for _ in 0..<12 {
+    if launch.isEnabled { launch.tap(); break }
+    Thread.sleep(forTimeInterval: 0.5)
+   }
+  }
+  print("AVKit confirmed PiP:", app.buttons["Recolher vídeo"].waitForExistence(timeout: 4))
+  recordNative("nativeOpen")
+  XCUIDevice.shared.press(.home)
+  Thread.sleep(forTimeInterval: 3)
+  recordNative("nativeHome")
+  app.activate()
+  let stop = app.buttons["Encerrar avatar"]
+  XCTAssertTrue(stop.waitForExistence(timeout: 10))
+  recordNative("nativeBack")
+  stop.tap()
+  XCTAssertTrue(app.buttons["Abrir avatar flutuante"].waitForExistence(timeout: 10))
   XCUIDevice.shared.press(.home)
   let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
   safari.activate()

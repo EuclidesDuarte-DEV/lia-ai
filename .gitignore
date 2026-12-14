@@ -13,3 +13,5 @@ original/access_data/
 original/lia_data/
 *.sqlite3
 *.sqlite
+mobile/ios/Widget/portrait.jpg
+mobile/ios/App/Portrait.xcassets/

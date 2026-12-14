@@ -25,8 +25,15 @@ jobs:
       - run: |
           command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           cd mobile/ios
+          bash prepare-assets.sh
           xcodegen generate
           xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/simulator build
+      - name: Verify local clips and Home Screen widget
+        run: |
+          cd mobile/ios/build/simulator/Build/Products/Debug-iphonesimulator/LIAMobile.app
+          test -s lia-parada.mp4
+          test -s PlugIns/LIAHome.appex/portrait.jpg
+          test -s Assets.car
       - uses: actions/upload-artifact@v4
         with:
           name: lia-ios-simulator-only
@@ -60,7 +67,7 @@ jobs:
           root = Path(os.environ["RUNNER_TEMP"]) / "lia-ui"
           for case in json.loads((root / "manifest.json").read_text()):
               for item in case.get("attachments", []):
-                  match = re.match(r"LIAQA-(safari|home|returned|closed)", item.get("suggestedHumanReadableName",""))
+                  match = re.match(r"LIAQA-(safari|home|returned|closed|nativeOpen|nativeHome|nativeBack|widgetHome)", item.get("suggestedHumanReadableName",""))
                   if match:
                       file = root / Path(item["exportedFileName"]).name
                       if file.suffix.lower() in (".jpg",".jpeg",".png",".heic"):
