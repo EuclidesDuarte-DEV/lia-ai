@@ -192,6 +192,35 @@ function quotaVideoActions(node,error,{connect,retry,restore}){
  node.parentElement.append(controls);
 }
 
+// Sample actual decoded frames, never infer semantic success from movement alone.
+async function sampleCreativeFrames(url,signal){
+ const video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';
+ const event=name=>new Promise((resolve,reject)=>{
+  let timer;const cleanup=()=>{clearTimeout(timer);video.removeEventListener(name,done);video.removeEventListener('error',fail);signal?.removeEventListener('abort',fail);};
+  const done=()=>{cleanup();resolve();};const fail=()=>{cleanup();reject(Error('Quadro indisponível'));};
+  video.addEventListener(name,done,{once:true});video.addEventListener('error',fail,{once:true});signal?.addEventListener('abort',fail,{once:true});timer=setTimeout(fail,8000);if(signal?.aborted)fail();
+ });
+ try{
+  const loaded=event('loadeddata');video.src=url;video.load();await loaded;
+  if(!Number.isFinite(video.duration)||video.duration<=0||!video.videoWidth||!video.videoHeight)throw Error('Vídeo inválido');
+  const canvas=document.createElement('canvas'),scale=Math.min(1,448/Math.max(video.videoWidth,video.videoHeight));canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+  const ctx=canvas.getContext('2d',{alpha:false}),frames=[];
+  for(const fraction of [.12,.5,.88]){
+   const at=video.duration*fraction;if(Math.abs(video.currentTime-at)>.015){const seek=event('seeked');video.currentTime=at;await seek;}
+   ctx.drawImage(video,0,0,canvas.width,canvas.height);
+   const jpeg=canvas.toDataURL('image/jpeg',.66);if(jpeg.length>135000)throw Error('Quadro muito grande');frames.push(jpeg);
+  }
+  return frames;
+ }finally{video.removeAttribute('src');video.load();}
+}
+async function verifyCreativeClip(url,prompt,signal){
+ try{
+  const frames=await sampleCreativeFrames(url,signal);
+  const response=await fetchOk('/api/workspace/creative/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:prompt.slice(0,1500),frames}),signal});
+  const result=await response.json();
+  return ['match','mismatch','unknown'].includes(result.verdict)?result:{verdict:'unknown'};
+ }catch{return {verdict:'unknown'};}
+}
 async function createRequestedVideo(prompt,node,attachedReference=null,referencePermission=false,overrides={}){
  if(!attachedReference&&requiresAttachedPhoto(prompt)&&!overrides.allowTextOnly){smartText(node,'Anexe a fotografia antes de gerar este vídeo.');return 'Foto necessária.';}
  if(!attachedReference&&cameraOnlyRequest(prompt)){await createLocalClip(prompt,node);return 'Clipe de foto com movimento de câmera criado.';}
@@ -205,6 +234,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
  const plan=automaticVideoOptions(prompt,{hasReference:Boolean(attachedReference)});
  const {style}=plan;let aspect=plan.aspect;const duration=overrides.duration??plan.seconds,quality=overrides.quality??plan.quality;
  let referenceId=plan.textOnly?null:attachedReference;
+ let contextConsent=overrides.contextConsent===true;
  if(referenceId&&!referencePermission){
   smartText(node,'Para usar a foto no vídeo, autorize seu envio ao Space público do Hugging Face. Ela pode ficar temporariamente acessível fora da LIA. Use apenas fotos autorizadas e não sensíveis.');
   const wrap=document.createElement('div');wrap.className='chat-result';
@@ -219,7 +249,21 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
   try{await photo.decode();aspect=referenceAspect(photo.naturalWidth,photo.naturalHeight);}
   catch{throw Error('Não consegui ler as dimensões da foto para enquadrar o vídeo. Reutilize ou reenvie a imagem.');}
  }
- const useOwned=status.owned_video===true&&!referenceId&&!personalToken;
+ if(!referenceId&&!plan.textOnly&&!contextConsent&&overrides.contextConsent!==false){
+  try{
+   const info=await(await fetchOk('/api/workspace/creative/references',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})})).json();
+   if(info.count>0){
+    if(referencePermission)contextConsent=true;
+    else{
+     smartText(node,'Encontrei '+info.count+' referência(s) desta conversa. Autorize o uso da descrição visual dessas imagens no provedor público de vídeo. As imagens originais não serão enviadas.');
+     const choices=document.createElement('div');choices.className='chat-result';
+     const choice=await new Promise(resolve=>{for(const [label,value] of [['Usar referências',true],['Somente texto',false],['Cancelar',null]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{choices.remove();resolve(value);};choices.append(b);}node.parentElement.append(choices);});
+     if(choice===null){smartText(node,'Geração cancelada.');return 'Vídeo cancelado.';}contextConsent=choice;
+    }
+   }
+  }catch{}
+ }
+ const useOwned=status.owned_video===true&&!referenceId&&!personalToken&&!contextConsent;
  const continuity=!useOwned&&(plan.continuity||Boolean(referenceId)&&!plan.separateScenes);
  const notes=[];
  if(attachedReference&&!referenceId)notes.push('Criação apenas pelo texto; a foto não será enviada ao motor de vídeo.');
@@ -263,7 +307,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
    smartText(node,sceneLabel+'Preparando o pedido…');
    try{
     const signal=typeof AbortSignal.any==='function'?AbortSignal.any([controller.signal,AbortSignal.timeout(325000)]):controller.signal;
-    const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson',...tokenHeader()},body:JSON.stringify({prompt:scenePrompt(prompt,index,scenes.length,style),confirm_external:!useOwned,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:scenes[index],quality:activeQuality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
+    const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson',...tokenHeader()},body:JSON.stringify({prompt:scenePrompt(prompt,index,scenes.length,style),confirm_external:!useOwned,confirm_context_reference:contextConsent,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:scenes[index],quality:activeQuality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
     const result=await videoResult(response,stage=>smartText(node,sceneLabel+stage));
     let data=result.data;
     if(!result.ok){lastFailureCode=data.code||'';lastFailureData=data;throw Error(data.detail||'Motor gratuito indisponível.');}
@@ -299,13 +343,26 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
      URL.revokeObjectURL(url);lastFailureCode=assessment.code;
      throw Error('O motor retornou uma imagem quase parada ou só movimento de câmera. A LIA não vai apresentar esse resultado como a animação solicitada.');
     }
+    smartText(node,sceneLabel+'Conferindo personagens, cenário e ação nos quadros…');
+    const review=await verifyCreativeClip(url,scenePrompt(prompt,index,scenes.length,style),controller.signal);
+    if(controller.signal.aborted){URL.revokeObjectURL(url);throw Error('Geração cancelada.');}
+    if(review.verdict==='mismatch'){
+     URL.revokeObjectURL(url);lastFailureCode='VIDEO_SEMANTIC_MISMATCH';
+     if(scenes.length===1&&!overrides.semanticRetry&&status.unlimited_internal===true&&!controller.signal.aborted){
+      smartText(node,'O vídeo não corresponde ao pedido. Corrigindo a cena e tentando mais uma vez dentro da cota disponível…');
+      personalToken='';
+      return await createRequestedVideo(prompt,node,attachedReference,referencePermission,{...overrides,semanticRetry:true,contextConsent,duration,quality,...(preparedFrame?{preparedFrame}:{})});
+     }
+     throw Error('O vídeo não corresponde ao pedido. '+(review.reason||'A cena foi rejeitada pela análise visual.'));
+    }
+    if(data.research_sources?.length)showImageReferences(node,{status:'found',sources:data.research_sources});
     if(scenes.length===1){
      const video=showClip(url,1,'mp4',false,data.reference_used===true,motionResult);
-     const report=(seconds)=>smartText(node,(adapted?'Prévia adaptada · ':'')+(assessment.verified?'Vídeo com movimento detectado':'Prévia com movimento não verificado')+(Number.isFinite(seconds)?' · '+seconds.toFixed(1).replace('.',',')+' s':'')+'. Confira se a ação corresponde ao pedido.');
+     const report=(seconds)=>smartText(node,(adapted?'Prévia adaptada · ':'')+(review.verdict==='match'&&assessment.verified?'Vídeo com compatibilidade visual estimada':'Prévia sem fidelidade confirmada')+(Number.isFinite(seconds)?' · '+seconds.toFixed(1).replace('.',',')+' s':'')+'. A verificação por IA é aproximada.');
      report(NaN);video.addEventListener('loadedmetadata',()=>report(video.duration),{once:true});video.addEventListener('error',()=>smartText(node,'O arquivo do motor não pôde ser reproduzido.'),{once:true});
-     return assessment.verified?'Vídeo produzido; movimento detectado, ação não verificada.':'Prévia de vídeo; movimento não verificado.';
+     return review.verdict==='match'&&assessment.verified?'Vídeo produzido; compatibilidade visual estimada por IA.':'Prévia de vídeo; fidelidade não confirmada.';
     }
-    if(!assessment.verified){URL.revokeObjectURL(url);lastFailureCode='VIDEO_MOTION_UNVERIFIED';throw Error('Não foi possível verificar o movimento desta cena; ela não será incluída na montagem.');}
+    if(!assessment.verified||review.verdict!=='match'){URL.revokeObjectURL(url);lastFailureCode='VIDEO_MOTION_UNVERIFIED';throw Error('Não foi possível verificar o movimento desta cena; ela não será incluída na montagem.');}
     completed.push(url);showClip(url,index+1,'mp4',false,data.reference_used===true,motionResult);storedBytes+=blob.size;if(storedBytes>160000000&&index<scenes.length-1){failure='Limite de memória da montagem atingido. Salve as cenas geradas.';break;}
     if(continuity&&index<scenes.length-1){smartText(node,'Preparando quadro final da cena '+(index+1)+' para dar continuidade…');const frame=await lastFrame(url,signal);const form=new FormData();form.set('file',frame,'lia-continuity.jpg');const up=await(await fetchOk('/api/workspace/upload',{method:'POST',body:form})).json();if(!/^[a-f0-9]{32}$/.test(up.id||'')||up.type!=='image')throw Error('Não foi possível registrar o quadro de continuidade.');referenceId=up.id;}
    }catch(err){failure=controller.signal.aborted?(useOwned?'Acompanhamento encerrado. A GPU pode continuar processando. Consulte os vídeos recentes.':'Geração cancelada. O provedor pode levar algum tempo para encerrar a etapa atual.'):err.message;break;}
@@ -319,7 +376,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
     for(const [value,title] of choices){const btn=document.createElement('button');btn.type='button';btn.textContent=title;btn.onclick=()=>{if(busy)return;busy=true;wrap.remove();const next=makeMessage('assistant','Preparando nova tentativa…');void createRequestedVideo(prompt,next,value==='text'?null:attachedReference,$('liaVideoPhotoConsent')?.checked===true,{quality:value==='stable'?'fast':quality,duration,allowTextOnly:value==='text',...(value!=='text'&&preparedFrame?{preparedFrame}:{})}).catch(err=>smartText(next,'Não consegui concluir: '+err.message));};wrap.append(btn);}
     node.parentElement.append(wrap);
    }
-   if(!controller.signal.aborted&&['VIDEO_INSUFFICIENT_MOTION','VIDEO_MOTION_UNVERIFIED'].includes(lastFailureCode)){
+   if(!controller.signal.aborted&&['VIDEO_INSUFFICIENT_MOTION','VIDEO_MOTION_UNVERIFIED','VIDEO_SEMANTIC_MISMATCH'].includes(lastFailureCode)){
     const note=document.createElement('p');note.className='chat-result';note.textContent='A foto permanece na conversa. Para uma ação ampla, use uma referência que já mostre o corpo inteiro e os objetos da cena. Uma nova geração consome a cota disponível.';
     const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar nova animação';
     retry.onclick=()=>{retry.disabled=true;const next=makeMessage('assistant','Preparando nova animação…');void createRequestedVideo(prompt,next,attachedReference,referencePermission,{duration,quality,originalFrame:overrides.originalFrame===true,...(preparedFrame?{preparedFrame}:{})}).catch(err=>smartText(next,err.message));};
