@@ -1,4 +1,4 @@
-import {createSites} from './lia-sites.mjs?v=25';
+import {createSites} from './lia-sites.mjs?v=25b';
 import {clampPosition} from './lia-away.mjs?v=23';
 // PermissionStatus can be unavailable on WebKit. Keep the recognition error
 // callbacks in that case. Query without consuming the tap needed by start().
@@ -233,7 +233,7 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
    notice.textContent='';preview.hidden=true;get('.lia-dock-print img').removeAttribute('src');
   }
   if(standalone){
-   const address=new URL(location.href);address.searchParams.delete('companhia');
+   const address=new URL(location.href);address.searchParams.delete('companhia');address.searchParams.delete('navegar');
    window.history.replaceState(null,'',address);
   }
  }
@@ -245,7 +245,8 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
  button('min').onclick=minimize;button('close').onclick=close;
  button('more').onclick=()=>setTools(tools.hidden);
  button('size').onclick=()=>{expanded=!expanded;layout();};
- button('sites').onclick=button('browse').onclick=()=>{
+ button('sites').onclick=button('browse').onclick=openSites;
+ function openSites(){
   setTools(false);expanded=false;position=null;
   // The system window can cover our controls. Return its original video
   // before browsing here. Never request capture or mic for this transition.
@@ -286,6 +287,10 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
  });
  feedback.observe(dom.readout,{childList:true,characterData:true,subtree:true});
  window.addEventListener('pagehide',close);
- if(standalone)requestAnimationFrame(show);
+ if(standalone)requestAnimationFrame(()=>{
+  show();
+  // Never load a destination passed in a link. Only the user chooses a site.
+  if(new URL(location.href).searchParams.get('navegar')==='1')openSites();
+ });
  return {show,close,sync,active:()=>!!home};
 }

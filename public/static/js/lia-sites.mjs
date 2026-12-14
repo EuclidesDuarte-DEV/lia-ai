@@ -2,7 +2,7 @@
 // conversation, a permission grant, a referrer or a channel to the assistant.
 export function siteAddress(raw, origin) {
  const text=raw.trim();
- if(!text||text.length>4096||/[\\\s]/.test(text))return null;
+ if(!text||text.startsWith('/')||text.length>4096||/[\\\s]/.test(text))return null;
  try{
   const url=new URL(/^[a-z][a-z0-9+.-]*:/i.test(text)?text:'https://'+text);
   if(url.protocol!=='https:'||url.origin===origin||url.username||url.password||!url.hostname.includes('.'))return null;
@@ -15,7 +15,7 @@ export function createSites({onClose,onUse,external}){
  host.className='lia-browse';host.hidden=true;host.setAttribute('aria-label','Sites com o chat da LIA');
  host.innerHTML=`
   <form autocomplete="off">
-   <input type="text" inputmode="url" spellcheck="false" autocapitalize="none" aria-label="Endereço do site" placeholder="Cole um endereço ou digite o site" required maxlength="4096">
+   <input type="text" inputmode="url" spellcheck="false" autocapitalize="none" aria-label="Endereço do site" placeholder="Endereço do site" required maxlength="4096">
    <button type="submit">Abrir</button>
    <button type="button" class="sites-end" aria-label="Fechar todos os sites e voltar ao chat">Voltar</button>
   </form>
@@ -23,6 +23,10 @@ export function createSites({onClose,onUse,external}){
    <button type="button" class="lia-new-tab" title="Abrir o endereço original fora do painel">Outra aba</button>
   </div>
   <p role="status"></p>
+  <div class="sites-hint">
+   <div aria-hidden="true">✦</div><div><strong>Navegue com a LIA</strong>
+   <p>Abra um site na barra acima. O chat acompanha você ao mudar de página aqui.</p></div>
+  </div>
   <div class="sites-content"></div>`;
  const q=s=>host.querySelector(s), field=q('input'),row=q('.sites-row'),bar=q('.sites-tabs'),area=q('.sites-content'),info=q('p');
  const tabs=[];
@@ -33,10 +37,10 @@ export function createSites({onClose,onUse,external}){
    item.frame.hidden=item!==tab;
    item.name.setAttribute('aria-pressed',String(item===tab));
   }
-  row.hidden=!tab;
+  row.hidden=!tab;q('.sites-hint').hidden=!!tab;
   field.value='';
-  field.placeholder=tab?'Adicionar site':'Cole um endereço ou digite o site';
-  info.textContent=tab?'Se o site bloquear a exibição, use Outra aba. O chat fica nesta janela.':'Abra até três sites compatíveis aqui. Arraste a LIA pelo título. Evite dados privados.';
+  field.placeholder=tab?'Adicionar site':'Endereço do site';
+  info.textContent=tab?'O chat fica aqui se você abrir outra aba. Alguns sites bloqueiam a exibição.':'Até três sites compatíveis. Mova o chat pelo título. Evite dados privados.';
   if(tab)tab.name.scrollIntoView({block:'nearest',inline:'nearest'});
  }
  function remove(tab){

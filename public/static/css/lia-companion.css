@@ -129,3 +129,9 @@
  .lia-dock[data-sites=true][data-full=false][data-short=true]:not([data-keyboard=true]):not(:has(.lia-dock-tools:not([hidden]))) .lia-dock-face{display:block;position:absolute;inset:8px auto 8px 8px;width:96px}
 }
 .lia-dock[data-sites=true][data-full=false][data-keyboard=true]:has(.lia-dock-tools:not([hidden])) .lia-dock-tools{max-height:55%}
+
+.lia-browse .sites-hint{display:flex;gap:12px;align-items:flex-start;margin:clamp(14px,5dvh,68px) auto 0;max-width:395px;padding:16px}
+.lia-browse .sites-hint strong{font:700 20px/1.25 system-ui}
+.lia-browse .sites-hint [aria-hidden]{font:32px/1 system-ui;color:var(--accent)}
+.lia-browse .sites-hint p{margin:6px 0;font-size:14px;line-height:1.45}
+@media(max-height:540px){.lia-browse .sites-hint{display:none}}

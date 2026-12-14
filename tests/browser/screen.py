@@ -28,6 +28,20 @@ with sync_playwright() as p:
     companion = page.locator(".lia-screen-tools > .lia-companion-button").first
     companion.click(timeout=45000)
     page.wait_for_function("document.querySelector('.lia-screen-tools > button')?.dataset.active==='true'", timeout=45000)
+    # The native desktop window remains an actual HTML composer.
+    if page.evaluate("Boolean(window.documentPictureInPicture)"):
+        if companion.inner_text().startswith("Concluir"):
+            companion.click()
+        page.wait_for_function("!!window.documentPictureInPicture.window?.document.querySelector('.lia-float-form input')",timeout=12000)
+        source.bring_to_front()
+        assert page.evaluate("""() => {
+            const d=window.documentPictureInPicture.window?.document
+            const field=d?.querySelector('.lia-float-form input')
+            return !!(field && !field.disabled && d.querySelector('.lia-float-form button') && d.querySelector('.lia-float-answer-text'))
+        }""")
+        print("Desktop Document PiP retained its input, send button and answer in another tab",flush=True)
+        page.bring_to_front()
+    assert not page.locator(".lia-browse").is_visible()
     print("Chrome", browser.version, "autorizou uma aba real", flush=True)
     # Exercise a local preview independently of the chat question. It must
     # neither transmit this first frame nor reuse it for the new question.

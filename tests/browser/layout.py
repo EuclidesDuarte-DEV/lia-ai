@@ -45,6 +45,25 @@ with sync_playwright() as playwright:
             assert not any('/screen/ask' in u or '/live/token' in u for u in posts)
             panel.locator('[data-action="min"]').click()
             page.locator('.lia-dock-reopen').click()
+            # Several real, sandboxed sites share exactly one chat and one draft.
+            panel.locator('[data-action="sites"]').click()
+            sites=page.locator('.lia-browse')
+            for url in ("example.org","example.com"):
+                sites.locator('input').fill(url)
+                sites.locator('button[type=submit]').click()
+                assert panel.is_visible()
+                if url=="example.org":panel.locator("textarea").fill("Meu rascunho")
+            assert sites.locator('iframe').count()==2
+            assert sites.locator('iframe:visible').count()==1
+            sites.get_by_role('button',name='example.org',exact=True).click()
+            assert sites.locator('iframe:visible').get_attribute('src')=="https://example.org/"
+            assert sites.locator('iframe:visible').get_attribute('sandbox')=="allow-scripts"
+            assert panel.locator("textarea").input_value()=="Meu rascunho"
+            page.screenshot(path="companion-evidence/"+engine.name+"-sites.png")
+            sites.locator('.sites-end').click()
+            assert sites.locator('iframe').count()==0 and sites.is_hidden()
+            assert not any('/screen/ask' in u or '/live/token' in u for u in posts)
+            print(engine.name, "kept the active chat and draft over two isolated sites")
             panel.locator('[data-action="close"]').click()
             assert panel.is_hidden()
             assert page.locator('#liaAvatarPanel #portrait').count()==1
