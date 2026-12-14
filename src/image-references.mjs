@@ -33,7 +33,7 @@ export function wantsWebResearch(prompt){
 }
 export function researchSubject(prompt){
  if(!referenceQuery(prompt))return '';
- const t=clean(prompt).replace(/\s+(?:e|depois|em seguida)\s+(?:crie|gere|faca|faça|produza)\s+(?:uma?\s+)?(?:imagem|foto|retrato|ilustracao|ilustração)\b.*$/i,'').replace(/[,;.!?]\s*(?:e\s+)?(?:pesquis\w*|busque|procure|consulte|verifique)\b.*$/i,'')
+ const t=clean(prompt).replace(/(?:[.!?;,\n]\s*|\s+(?:e|depois|em seguida|para)\s+)(?:(?:e|depois|ent[aã]o|agora|em seguida)\s+)*(?:crie|criar|gere|gerar|faca|faça|fazer|produza|produzir|monte)\s+(?:um[a]?\s+)?(?:imagem|foto|retrato|ilustracao|ilustração|video|vídeo|clipe|animação|animacao)\b[\s\S]*$/i,'').replace(/[,;.!?]\s*(?:e\s+)?(?:pesquis\w*|busque|procure|consulte|verifique)\b.*$/i,'')
  .replace(/\s+(?:e\s+)?(?:pesquise|pesquisar|busque|procure|consulte|verifique)\s+(?:sobre|na|antes|primeiro|referencias|referências|imagens|fotos)\b.*$/i,'')
  .replace(/^(?:(?:ola|olá|oi|por favor|pesquise|pesquisar|busque|procure|consulte|verifique|na internet|na web|sobre|e|crie|gere|gera|gerar|faca|faça|quero|uma?|imagem|foto|fotografia|video|vídeo|retrato|de|do|da|realista)[, ]+)+/i,'')
  .replace(/\s+(?:e\s+)?(?:antes de (?:criar|gerar|fazer)|primeiro)[.!?]*$/i,'').trim();
