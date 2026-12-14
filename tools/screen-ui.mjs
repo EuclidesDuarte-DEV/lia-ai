@@ -170,15 +170,15 @@ if(!floatingLia){
   if(!live&&['TAB_ONLY','WINDOW_ONLY'].includes(screenStatus.code))modeStatus.textContent+=' Selecione Tela inteira no seletor do sistema; se não aparecer, a captura completa não está disponível neste navegador.';
   if(phase==='finish')modeStatus.textContent+=' Toque em Concluir acompanhamento para abrir o avatar flutuante.';
   if(live&&mini?.active())modeStatus.textContent+=' Avatar flutuante ativo. A voz fora da aba depende do navegador e do sistema.';
-  if(panelToggle){panelToggle.textContent=phase==='authorizing'?'Autorizando…':phase==='finish'?'Concluir acompanhamento':live?'Parar compartilhamento':'Compartilhar tela inteira';panelToggle.disabled=starting||finishPending;panelToggle.setAttribute('aria-pressed',String(live));panelStatus.textContent=modeStatus.textContent;}
+  if(panelToggle){panelToggle.textContent=phase==='authorizing'?'Autorizando…':phase==='finish'?'Concluir acompanhamento':live?'Parar compartilhamento':cap.ok?'Compartilhar tela inteira':'Captura indisponível neste navegador';panelToggle.disabled=starting||finishPending||(!cap.ok&&!live);panelToggle.setAttribute('aria-pressed',String(live));panelStatus.textContent=modeStatus.textContent;}
   if(stopButton)stopButton.hidden=!live;
   if(basicButton)basicButton.hidden=!cap.ok||live||starting;
  }
  mobileSyncMode=syncMode;
  async function stopMobileCapture(){screenShare.stop();disableMicrophone();abortCurrent();mediaControl?.stop();clearMobileScreenshot();if(composed?.active())await stopComposedMode();await away?.stop();syncMode();}
- async function requestMobileCapture(simple=true){
+ async function requestMobileCapture(simple=true,explicit=false){
   if(starting||finishPending)return;
-  if(dock?.active() && !screenShare.active() && !mini?.active() && !composedPiP?.active()){
+  if(!explicit && dock?.active() && !screenShare.active() && !mini?.active() && !composedPiP?.active()){
    dock.show();return;
   }
   if(composedPiP?.active()){await stopMobileCapture();return;}
@@ -246,8 +246,8 @@ if(!floatingLia){
  window.addEventListener('pagehide',clearShortcut);
  shortcuts.append(shortcutSummary,shortcutInfo,shortcutCreate,shortcutToken,shortcutCopy,shortcutRevoke,shortcutStatus,shortcutGuide,shortcutsLink);
  nativeActions.prepend(shortcuts);
- const permissionRow=make('div','lia-mobile-permission-row');panelToggle=make('button','','Compartilhar tela inteira');panelToggle.type='button';panelToggle.onclick=()=>requestMobileCapture(true);
- basicButton=make('button','','Tentar preferência de tela inteira');basicButton.type='button';basicButton.onclick=()=>requestMobileCapture(false);tools.append(basicButton);
+ const permissionRow=make('div','lia-mobile-permission-row');panelToggle=make('button','','Compartilhar tela inteira');panelToggle.type='button';panelToggle.onclick=()=>requestMobileCapture(true,true);
+ basicButton=make('button','','Tentar preferência de tela inteira');basicButton.type='button';basicButton.onclick=()=>requestMobileCapture(false,true);tools.append(basicButton);
  panelStatus=make('p','lia-mobile-mode-status');panelStatus.setAttribute('role','status');stopButton=make('button','lia-mobile-stop','Parar tela');stopButton.type='button';stopButton.hidden=true;stopButton.onclick=()=>void stopMobileCapture();permissionRow.append(panelToggle,stopButton,panelStatus);
  if(!floatingLia){
   const avatarVideo=make('video','lia-mobile-pip-preview');miniVideo=avatarVideo;avatarVideo.src='/static/videos/lia-parada.mp4';avatarVideo.poster='/static/img/lia-lovable-poster.jpg';avatarVideo.muted=true;avatarVideo.loop=true;avatarVideo.playsInline=true;avatarVideo.preload='auto';avatarVideo.setAttribute('playsinline','');avatarVideo.setAttribute('muted','');
@@ -423,6 +423,6 @@ if(dom.readout&&typeof MutationObserver==='function')new MutationObserver(cleanT
 cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
-html=html.replace('focus50-avatar2','focus50-avatar2-mobile25c').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile25c');
+html=html.replace('focus50-avatar2','focus50-avatar2-mobile25d').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile25d');
 html=html.replace('</head>','<link rel="stylesheet" href="/static/css/lia-companion.css?v=25b"><link rel="stylesheet" href="/static/css/lia-live.css?v=24"><link rel="manifest" href="/lia.webmanifest"><link rel="apple-touch-icon" href="/static/lia-home-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LIA AI"></head>');
 writeFileSync(app,js);writeFileSync(page,html);
