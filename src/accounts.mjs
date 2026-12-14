@@ -31,6 +31,34 @@ export async function companionAccount(r,e){
  if(!await throttle(e,'companion:'+row.id,12,60))return {limited:true};
  return {account:{id:row.id,name:row.name,imageQuotaExempt:await bootstrapImageGrant(row,e)},thread:row.thread_id};
 }
+// Short-lived text access for the native notification panel. One grant per
+// device session, independent from Shortcuts, with no browser cookie in the extension.
+export async function issuePanel(r,e){
+ const key=await sha(cookie(r)),id=e.account.id;
+ const session=await db(e,'SELECT expires FROM lia3_sessions WHERE hash=? AND user_id=? AND expires>?',key,id,now()).first();
+ if(!session)return fail(403,'Entre de novo na LIA.');
+ if(!await throttle(e,'panel-link:'+id,6,60))return fail(429,'Aguarde um minuto e tente novamente.');
+ const token=hex(crypto.getRandomValues(new Uint8Array(32))),expires=Math.min(session.expires,now()+1800);
+ await db(e,'DELETE FROM lia7_text_panel WHERE expires<=?',now()).run();
+ await db(e,'INSERT INTO lia7_text_panel(session_hash,hash,thread_id,expires) VALUES(?,?,?,?) ON CONFLICT(session_hash) DO UPDATE SET hash=excluded.hash,thread_id=excluded.thread_id,expires=excluded.expires',key,await sha(token),e.thread,expires).run();
+ return json({token,expires_at:expires});
+}
+export async function panelAccess(r,e){
+ const token=r.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+ if(!token)return null;
+ const key=await sha(token);
+ if(r.method==='DELETE'){
+  await db(e,'DELETE FROM lia7_text_panel WHERE hash=?',key).run();
+  return json({ok:true});
+ }
+ const row=await db(e,'SELECT u.id,u.name,u.email,u.created_at,p.thread_id FROM lia7_text_panel p JOIN lia3_sessions s ON s.hash=p.session_hash JOIN lia3_users u ON u.id=s.user_id WHERE p.hash=? AND p.expires>? AND s.expires>?',key,now(),now()).first();
+ if(!row)return null;
+ const guest=isGuestId(row.id);
+ if(guest&&!guestEnabled(e))return null;
+ if(!await throttle(e,'companion:'+row.id,12,60))return {limited:true};
+ const account=guest?{id:row.id,guest:true,name:'Visitante',imageQuotaExempt:false}:{id:row.id,name:row.name,imageQuotaExempt:await bootstrapImageGrant(row,e)};
+ return {account,thread:row.thread_id};
+}
 export const isOwner=e=>e.account?.id==='legacy-owner';
 async function throttle(e,key,max,seconds){const bucket=Math.floor(now()/seconds);const r=await db(e,'INSERT INTO lia3_auth_limits(key,hits,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits',key+':'+bucket,(bucket+1)*seconds).first();return r.hits<=max;}
 export const accountQuota=(e,kind,max)=>throttle(e,kind+':'+e.account.id,max,86400);

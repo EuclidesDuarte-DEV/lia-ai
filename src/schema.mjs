@@ -25,7 +25,7 @@ const statements=[
 ];
 export async function ensureSchema(env){
  if(!env.DB)throw Error('D1 binding missing');
- try{const row=await env.DB.prepare("SELECT value FROM lia3_meta WHERE key='schema_version'").bind().first();if(row?.value==='6')return;}catch{}
+ try{const row=await env.DB.prepare("SELECT value FROM lia3_meta WHERE key='schema_version'").bind().first();if(Number(row?.value)>=7)return;}catch{}
  await env.DB.batch(statements.map(q=>env.DB.prepare(q)));
  const columns=()=>env.DB.prepare('PRAGMA table_info(lia3_turns)').bind().all();
  if(!(await columns()).results.some(c=>c.name==='thread_id')){
@@ -38,7 +38,9 @@ export async function ensureSchema(env){
   'CREATE INDEX IF NOT EXISTS lia5_turns_thread ON lia3_turns(user_id,thread_id,id)',
   'CREATE TABLE IF NOT EXISTS lia3_meta (key TEXT PRIMARY KEY,value TEXT NOT NULL)',
   "CREATE TABLE IF NOT EXISTS lia6_companion (user_id TEXT PRIMARY KEY,hash TEXT NOT NULL UNIQUE,session_hash TEXT NOT NULL,thread_id TEXT NOT NULL,expires INTEGER NOT NULL)",
-  "INSERT OR REPLACE INTO lia3_meta VALUES('schema_version','6')"
+  "CREATE TABLE IF NOT EXISTS lia7_text_panel (session_hash TEXT PRIMARY KEY REFERENCES lia3_sessions(hash) ON DELETE CASCADE,hash TEXT NOT NULL UNIQUE,thread_id TEXT NOT NULL,expires INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS lia7_text_expiry ON lia7_text_panel(expires)",
+  "INSERT OR REPLACE INTO lia3_meta VALUES('schema_version','7')"
  ];
  await env.DB.batch(sql.map(q=>env.DB.prepare(q)));
 }

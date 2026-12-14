@@ -7,7 +7,7 @@ import {isImageRequest,referenceEditRequest} from '../public/static/js/lia-image
 import {preferences,setPreferences,recallHistory,learningStats,graph,openAIReply,openAIConfigured} from './learning.mjs';
 import {publicTools,publicUpload,cloudCapabilities} from './public-tools.mjs';
 import {chatBudget,streamChat} from './chat-stream.mjs';
-import {access,accountSession,isOwner,accountQuota,guestEnabled,startGuest,reservePlan,planTier,issueCompanion,companionAccount} from './accounts.mjs';
+import {access,accountSession,isOwner,accountQuota,guestEnabled,startGuest,reservePlan,planTier,issueCompanion,companionAccount,issuePanel,panelAccess} from './accounts.mjs';
 import {ensureSchema} from './schema.mjs';
 import {referenceQuery} from './image-references.mjs';
 import {rankNotes,syncNeural,clean} from './neural.mjs';
@@ -77,12 +77,16 @@ async function handle(r,e,allowGuestBootstrap=true,shortcut=null){const u=new UR
  if(m==='GET'&&p.startsWith('/api/lia-free-model/'))return freeVoiceModel(p.slice('/api/lia-free-model/'.length));
  if(m==='GET'&&p.startsWith('/api/lia-model/'))return voiceModel(p.slice('/api/lia-model/'.length));
  await ensureSchema(e);
- if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-interface28',production_commit:e.LIA_PRODUCTION_COMMIT||null,avatar_revision:'clips-r2-continuity',screen_revision:'screen-r2-fresh',pip_revision:'companion-r3-reading',reading_revision:'mobile-r4',mobile_visual_revision:'manual-screenshot-r2-native-handoff',mobile_pip_revision:'video-only-r1',mobile_companion_revision:'universal-r25',live_vision_revision:'preview-r1',google_live_configured:googleLiveConfigured(e),interactive_chat_revision:'web-dock-r3-sites',outside_tab_revision:'system-pip-r1',browser_compatibility_revision:'runtime-features-r1',pip_conversation_revision:'canvas-experimental-r1',screen_watch_revision:'full-display-r1',media_companion_revision:'experimental-r1',shortcut_companion_revision:'scoped-r1',safari_companion_revision:'page-guide-r1',native_companion_revision:'native-home-r7',conversation_revision:'threads-r2',layout_revision:'viewport-r2',video_revision:'49-motion',image_revision:'49-flux2-photo',creative_release:'creative-free-r1',visual_reference_revision:'r3',video_consent_revision:'inline-r2',research_revision:'web-grounding-r1',guest_access:guestEnabled(e),guest_revision:'guest-auto-r2',plan_revision:e.LIA_PLAN_LIMITS==='true'?'daily-plan-r1':null,transport_revision:'https-r1',general_web_configured:e.LIA_TAVILY_FREE_ENABLED==='true'&&!!e.LIA_TAVILY_API_KEY,paid_video_enabled:e.LIA_PAID_VIDEO_ENABLED==='true',max_video_project_seconds:MAX_PROJECT_SECONDS,database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),brain_version:BRAIN_VERSION,inference_verified:false});
- if(p==='/api/companion/ask'&&m==='POST'){
-  const grant=await companionAccount(r,e);
+ if(p==='/api/health'&&m==='GET')return j({version:'2.0-cloud-interface28',production_commit:e.LIA_PRODUCTION_COMMIT||null,avatar_revision:'clips-r2-continuity',screen_revision:'screen-r2-fresh',pip_revision:'companion-r3-reading',reading_revision:'mobile-r4',mobile_visual_revision:'manual-screenshot-r2-native-handoff',mobile_pip_revision:'video-only-r1',mobile_companion_revision:'universal-r25',live_vision_revision:'preview-r1',google_live_configured:googleLiveConfigured(e),interactive_chat_revision:'web-dock-r3-sites',outside_tab_revision:'system-pip-r1',browser_compatibility_revision:'runtime-features-r1',pip_conversation_revision:'canvas-experimental-r1',screen_watch_revision:'full-display-r1',media_companion_revision:'experimental-r1',shortcut_companion_revision:'scoped-r1',safari_companion_revision:'page-guide-r1',native_companion_revision:'native-home-r7',notification_panel_revision:'text-r1',conversation_revision:'threads-r2',layout_revision:'viewport-r2',video_revision:'49-motion',image_revision:'49-flux2-photo',creative_release:'creative-free-r1',visual_reference_revision:'r3',video_consent_revision:'inline-r2',research_revision:'web-grounding-r1',guest_access:guestEnabled(e),guest_revision:'guest-auto-r2',plan_revision:e.LIA_PLAN_LIMITS==='true'?'daily-plan-r1':null,transport_revision:'https-r1',general_web_configured:e.LIA_TAVILY_FREE_ENABLED==='true'&&!!e.LIA_TAVILY_API_KEY,paid_video_enabled:e.LIA_PAID_VIDEO_ENABLED==='true',max_video_project_seconds:MAX_PROJECT_SECONDS,database:true,registration_open:true,ai_configured:cloudReady(e),motor_configured:motorReady(e),brain_version:BRAIN_VERSION,inference_verified:false});
+ const textPanel=p==='/api/companion/panel';
+ if(textPanel&&m==='DELETE')return await panelAccess(r,e)||err(403,'Autorização do painel inválida.');
+ if((p==='/api/companion/ask'||textPanel)&&m==='POST'){
+  const grant=textPanel?await panelAccess(r,e):await companionAccount(r,e);
   if(grant?.limited)return err(429,'Muitas perguntas. Tente novamente em um minuto.');
+  if(!grant&&textPanel)return err(403,'Reabra o painel na LIA.');
   if(!grant)return err(403,'Autorização do Atalho inválida ou expirada. Gere outra na LIA.');
-  const data=await body(r,400000);
+  const data=await body(r,textPanel?13000:400000);
+  if(textPanel&&(!data||Object.keys(data).some(k=>k!=='question')))return err(422,'O painel aceita somente texto.');
   if(typeof data.question!=='string'||!data.question.trim()||data.question.length>2000)return err(422,'Pergunta inválida.');
   const visual=data.frame!==undefined;
   if(visual&&(data.confirm_screen!==true||typeof data.frame!=='string'||data.frame.length>380000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(data.frame)))return err(422,'Envie somente um JPEG escolhido e autorizado.');
@@ -118,6 +122,7 @@ async function handle(r,e,allowGuestBootstrap=true,shortcut=null){const u=new UR
  e.thread=r.headers.get('x-lia-conversation')||'';
  if(e.thread&&(!/^[a-f0-9-]{36}$/.test(e.thread)||!await db(e,'SELECT 1 FROM lia5_threads WHERE user_id=? AND id=?',account.id,e.thread).first()))return err(404,'Conversa não encontrada nesta conta.');
  if(p==='/api/live/status'||p==='/api/live/token')return liveRoute(r,e,{premium:unlimitedInternalAI(e),shortcut:!!shortcut});
+ if(p==='/api/companion/panel/link'&&m==='POST')return issuePanel(r,e);
  if(p==='/api/companion/link'&&m==='POST')return issueCompanion(r,e,e.thread);
  if(p==='/api/companion/link'&&m==='DELETE'){await db(e,'DELETE FROM lia6_companion WHERE user_id=?',account.id).run();return j({ok:true});}
  if(p==='/api/conversations'){

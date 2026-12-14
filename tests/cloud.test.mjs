@@ -1305,3 +1305,38 @@ test('shortcut capability is scoped to a conversation, revocable and tied to the
  await req(e,'/api/access/logout','POST',{},cookie);
  assert.equal((await req(e,'/api/companion/ask','POST',{question:'oi'},'',{authorization:'Bearer '+second})).status,403);
 });
+
+test('native panel is text-only, thread-bound, short lived and independent from Shortcuts',async()=>{
+ const {e,sql}=fixture(),cookie=await login(e);
+ const thread=(await (await req(e,'/api/conversations','POST',{},cookie)).json()).id;
+ const endpoint='/api/companion/panel';
+ const link=async()=>await (await req(e,endpoint+'/link','POST',{},cookie,{'x-lia-conversation':thread})).json();
+ const shortcut=await (await req(e,'/api/companion/link','POST',{},cookie)).json();
+ const auth=token=>({authorization:'Bearer '+token});
+ const ask=(token,extras={})=>req(e,endpoint,'POST',{question:'Quanto é 7 + 1?',...extras},'',{...auth(token),'x-lia-conversation':'fake'});
+ const grant=await link();
+ assert.match(grant.token,/^[0-9a-f]{64}$/);
+ assert.ok(grant.expires_at<=Date.now()/1000+1800);
+ assert.notEqual(sql.prepare('SELECT hash FROM lia7_text_panel').get().hash,grant.token);
+ assert.equal((await ask(shortcut.token)).status,403);
+ assert.equal((await ask(grant.token,{frame:'data:image/jpeg;base64,AAAA',confirm_screen:true})).status,422);
+ assert.equal((await req(e,'/api/companion/ask','POST',{question:'Oi'},'',auth(grant.token))).status,403);
+ assert.equal((await req(e,'/api/history','GET',undefined,'',auth(grant.token))).status,403);
+ assert.equal((await ask(grant.token,{question:'Lembre que minha cor é azul'})).status,403);
+ const reply=await ask(grant.token);assert.equal(reply.status,200);assert.ok((await reply.json()).response);
+ assert.equal((await (await req(e,'/api/history','GET',undefined,cookie,{'x-lia-conversation':thread})).json()).turns.length,1);
+ const second=await link();assert.equal((await ask(grant.token)).status,403);
+ await req(e,endpoint,'DELETE',undefined,'',auth(second.token));assert.equal((await ask(second.token)).status,403);
+ const third=await link();sql.exec('UPDATE lia7_text_panel SET expires=0');assert.equal((await ask(third.token)).status,403);
+ assert.equal((await req(e,'/api/companion/ask','POST',{question:'Olá'},'',auth(shortcut.token))).status,200);
+ const fourth=await link();await req(e,'/api/access/logout','POST',{},cookie);assert.equal((await ask(fourth.token)).status,403);
+});
+test('panel enables no guest access by itself and loses it when visitors are disabled',async()=>{
+ const {e}=fixture();e.LIA_GUEST_ENABLED='true';
+ const root='/api/companion/panel';
+ assert.equal((await req(e,root+'/link','POST',{})).status,403);
+ const guest=(await req(e,'/api/access/guest','POST',{})).headers.get('set-cookie').split(';')[0];
+ const {token}=await (await req(e,root+'/link','POST',{},guest)).json();
+ const send=()=>req(e,root,'POST',{question:'Olá'},'',{authorization:'Bearer '+token});
+ assert.equal((await send()).status,200);e.LIA_GUEST_ENABLED='false';assert.equal((await send()).status,403);
+});
