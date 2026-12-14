@@ -80,3 +80,16 @@ export function needsOpeningFrame(prompt){
 export function canContinueWithOriginalFrame(code){
  return ['FRAME_PROVIDER_CAPACITY','FRAME_PROVIDER_ERROR','FRAME_PROVIDER_INPUT','FRAME_INVALID','FRAME_TOO_LARGE','FRAME_REFERENCE_DIMENSIONS','FRAME_COMPOSITION','FRAME_QUOTA'].includes(code);
 }
+
+
+// Resolve explicit plural references from the current conversation, not another chat.
+// Only user-declared names are carried into the external video prompt, never full history.
+export function resolveVideoSubjects(prompt,history=[]){
+ const original=String(prompt);
+ if(!/\b(?:deles|delas|eles|elas)\b/i.test(original))return {prompt:original,resolved:true};
+ const group=history.slice(-24).reverse().filter(t=>t?.role==='user').map(t=>String(t.content||'').split(/\r?\n/)[0].trim()).map(t=>t.match(/^(?:esses|estes|aqueles|essas|estas|aquelas|eles|elas)\s+s[aã]o\s+(?:os|as|uns|umas)\s+([\p{L}\p{N}][\p{L}\p{N} .'-]{0,79})[.!]?$/iu)).find(Boolean);
+ if(!group)return {prompt:original,resolved:false};
+ const name=group[1].replace(/[. ]+$/,'');
+ const expanded=original.replace(/\b(deles|delas|eles|elas)\b/gi,(_,pronoun)=>({deles:'dos ',delas:'das ',eles:'os ',elas:'as '}[pronoun.toLowerCase()]+name));
+ return {prompt:expanded,resolved:true};
+}
