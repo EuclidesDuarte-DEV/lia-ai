@@ -263,7 +263,8 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
    }
   }catch{}
  }
- const useOwned=status.owned_video===true&&!referenceId&&!personalToken&&!contextConsent;
+ const prepareScene=!referenceId&&(overrides.semanticRetry===true||/\b(?:pesquis\w*|busque|procure|consulte|verifique)\b/i.test(prompt));
+ const useOwned=status.owned_video===true&&!referenceId&&!personalToken&&!contextConsent&&!prepareScene;
  const continuity=!useOwned&&(plan.continuity||Boolean(referenceId)&&!plan.separateScenes);
  const notes=[];
  if(attachedReference&&!referenceId)notes.push('Criação apenas pelo texto; a foto não será enviada ao motor de vídeo.');
@@ -307,7 +308,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
    smartText(node,sceneLabel+'Preparando o pedido…');
    try{
     const signal=typeof AbortSignal.any==='function'?AbortSignal.any([controller.signal,AbortSignal.timeout(325000)]):controller.signal;
-    const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson',...tokenHeader()},body:JSON.stringify({prompt:scenePrompt(overrides.semanticRetry?prompt.slice(0,1000)+'\nPriorize todos os personagens nomeados, suas roupas e a ação solicitada. Não inclua pessoas, cenários ou ações sem relação com o pedido.':prompt,index,scenes.length,style),confirm_external:!useOwned,confirm_context_reference:contextConsent,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:scenes[index],quality:activeQuality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
+    const response=await fetch('/api/workspace/video/free',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson','x-lia-conversation':new URLSearchParams(location.search).get('chat')||'',...tokenHeader()},body:JSON.stringify({prompt:scenePrompt(overrides.semanticRetry?prompt.slice(0,1000)+'\nPriorize todos os personagens nomeados, suas roupas e a ação solicitada. Não inclua pessoas, cenários ou ações sem relação com o pedido.':prompt,index,scenes.length,style),confirm_external:!useOwned,prepare_scene:prepareScene,confirm_context_reference:contextConsent,allow_text_only:overrides.allowTextOnly===true||!!(attachedReference&&!referenceId),duration_seconds:scenes[index],quality:activeQuality,aspect,...(referenceId?{reference_id:referenceId,confirm_reference:true,reference_mode:index===0?(preparedFrame?'prepared':'auto'):'continuity'}:{})}),signal});
     const result=await videoResult(response,stage=>smartText(node,sceneLabel+stage));
     let data=result.data;
     if(!result.ok){lastFailureCode=data.code||'';lastFailureData=data;throw Error(data.detail||'Motor gratuito indisponível.');}
@@ -351,6 +352,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
      if(scenes.length===1&&!overrides.semanticRetry&&status.unlimited_internal===true&&!personalToken&&!controller.signal.aborted){
       smartText(node,'O vídeo não corresponde ao pedido. Corrigindo a cena e tentando mais uma vez dentro da cota disponível…');
       personalToken='';
+      progress.remove();
       return await createRequestedVideo(prompt,node,attachedReference,referencePermission,{...overrides,semanticRetry:true,contextConsent,duration,quality,...(preparedFrame?{preparedFrame}:{})});
      }
      throw Error('O vídeo não corresponde ao pedido. '+(review.reason||'A cena foi rejeitada pela análise visual.'));
@@ -377,10 +379,10 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
     for(const [value,title] of choices){const btn=document.createElement('button');btn.type='button';btn.textContent=title;btn.onclick=()=>{if(busy)return;busy=true;wrap.remove();const next=makeMessage('assistant','Preparando nova tentativa…');void createRequestedVideo(prompt,next,value==='text'?null:attachedReference,$('liaVideoPhotoConsent')?.checked===true,{quality:value==='stable'?'fast':quality,duration,allowTextOnly:value==='text',...(value!=='text'&&preparedFrame?{preparedFrame}:{})}).catch(err=>smartText(next,'Não consegui concluir: '+err.message));};wrap.append(btn);}
     node.parentElement.append(wrap);
    }
-   if(!controller.signal.aborted&&['VIDEO_INSUFFICIENT_MOTION','VIDEO_MOTION_UNVERIFIED','VIDEO_SEMANTIC_MISMATCH'].includes(lastFailureCode)){
-    const note=document.createElement('p');note.className='chat-result';note.textContent='A foto permanece na conversa. Para uma ação ampla, use uma referência que já mostre o corpo inteiro e os objetos da cena. Uma nova geração consome a cota disponível.';
+   if(!controller.signal.aborted&&['VIDEO_INSUFFICIENT_MOTION','VIDEO_MOTION_UNVERIFIED','VIDEO_SEMANTIC_MISMATCH','CREATIVE_FRAME_MISMATCH','CREATIVE_FRAME_UNVERIFIED'].includes(lastFailureCode)){
+    const note=document.createElement('p');note.className='chat-result';note.textContent=lastFailureCode.startsWith('CREATIVE_FRAME')?'A cena inicial não foi validada. Nenhuma GPU de vídeo foi acionada. Você pode tentar uma nova composição.':'A LIA rejeitou o resultado incompatível. Uma nova tentativa pode consumir a cota disponível.';
     const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar nova animação';
-    retry.onclick=()=>{retry.disabled=true;const next=makeMessage('assistant','Preparando nova animação…');void createRequestedVideo(prompt,next,attachedReference,referencePermission,{duration,quality,originalFrame:overrides.originalFrame===true,...(preparedFrame?{preparedFrame}:{})}).catch(err=>smartText(next,err.message));};
+    retry.onclick=()=>{retry.disabled=true;const next=makeMessage('assistant','Preparando nova animação…');void createRequestedVideo(prompt,next,attachedReference,referencePermission,{duration,quality,semanticRetry:true,contextConsent,originalFrame:overrides.originalFrame===true,...(preparedFrame?{preparedFrame}:{})}).catch(err=>smartText(next,err.message));};
     node.parentElement.append(note,retry);
    }
    if(!controller.signal.aborted&&/^(?:FREE_VIDEO_QUOTA|FREE_VIDEO_TOKEN_(?:INVALID|PLAN|CHECK))$/.test(lastFailureCode)){
