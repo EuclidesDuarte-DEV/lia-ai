@@ -31,6 +31,15 @@ export function wantsWebResearch(prompt){
  const s=normalize(prompt).toLowerCase();
  return /\b(?:pesquis[ae]r?|pesquise|busque|procure|consulte|verifique)\b/.test(s)&&!/\b(?:nao|sem)\s+(?:precisa\s+)?(?:de\s+)?(?:pesquis\w*|busc\w*|procur\w*|consult\w*)\b/.test(s);
 }
+// Explicit research clauses can be extracted from long creative instructions.
+ // Only the public subject, never the complete creative request, goes to a search engine.
+export function explicitResearchSubject(prompt){
+ const raw=String(prompt||'').trim();
+ if(/\b(?:nao|sem)\s+(?:precisa\s+)?(?:de\s+)?(?:pesquis\w*|busc\w*|internet|web|consult\w*)\b/i.test(normalize(raw)))return '';
+ const match=raw.match(/^(?:(?:oi|ol[aá]|lia|por favor|agora)[,!: ]+)*(?:pesquise|pesquisar|busque|procure|consulte|verifique)\s+(?:(?:na internet|na web|sobre|por)\s+)*([^\n;!?]+?)(?=\.\s|[.!?;\n]|(?:\s+(?:e depois|depois|em seguida|e)\s+(?:crie|gere|fa[cç]a|produza|monte|use|utilize|anime)\b)|$)/i);
+ const subject=match?.[1]?.trim()||'';
+ return referenceQuery(subject)?subject.slice(0,180):'';
+}
 export function researchSubject(prompt){
  if(!referenceQuery(prompt))return '';
  const t=clean(prompt).replace(/(?:[.!?;,\n]\s*|\s+(?:e|depois|em seguida|para)\s+)(?:(?:e|depois|ent[aã]o|agora|em seguida)\s+)*(?:crie|criar|gere|gerar|faca|faça|fazer|produza|produzir|monte)\s+(?:um[a]?\s+)?(?:imagem|foto|retrato|ilustracao|ilustração|video|vídeo|clipe|animação|animacao)\b[\s\S]*$/i,'').replace(/[,;.!?]\s*(?:e\s+)?(?:pesquis\w*|busque|procure|consulte|verifique)\b.*$/i,'')
