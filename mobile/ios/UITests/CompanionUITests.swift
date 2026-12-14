@@ -98,5 +98,61 @@ final class CompanionUITests: XCTestCase {
   }
   app.activate()
   XCTAssertTrue(app.buttons["Abrir avatar flutuante"].waitForExistence(timeout: 15))
+  #if targetEnvironment(simulator)
+  // Only the disposable simulator may be rearranged. Never automate a user's Home.
+  XCUIDevice.shared.press(.home)
+  Thread.sleep(forTimeInterval: 2)
+  let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  let icon = board.icons.matching(NSPredicate(format:"label ==[c] %@ OR label ==[c] %@", "LIA AI", "LIA AI Mobile")).firstMatch
+  guard icon.waitForExistence(timeout: 8), icon.isHittable else {
+   print("Widget test: LIA icon not on the current SpringBoard page")
+   recordNative("widgetHome")
+   app.activate()
+   return
+  }
+  icon.press(forDuration: 1.1)
+  Thread.sleep(forTimeInterval: 2)
+  recordNative("widgetHomeMenu")
+  let entries = board.descendants(matching: .any)
+  func sizeItem(_ size: String) -> XCUIElement {
+   entries.matching(NSPredicate(format: "(label CONTAINS[c] %@ AND label CONTAINS[c] 'widget') OR label ==[c] %@ OR (identifier CONTAINS[c] %@ AND identifier CONTAINS[c] 'widget')",size,size,size)).firstMatch
+  }
+  let medium = sizeItem("Medium"), small = sizeItem("Small")
+  if medium.exists && medium.isHittable {
+   medium.tap()
+  } else if small.exists && small.isHittable {
+   small.tap()
+  } else {
+   // Some iOS versions expose this control as the second segment in an
+   // unlabeled size chooser. Only touch it inside an identified size picker.
+   let chooser = board.segmentedControls.firstMatch
+   if chooser.exists && chooser.buttons.count >= 3 && chooser.buttons.count <= 4 {
+    chooser.buttons.element(boundBy:1).tap()
+   } else {
+    print("Widget test: size selector unavailable", board.debugDescription.suffix(4500))
+    XCUIDevice.shared.press(.home)
+   }
+  }
+  Thread.sleep(forTimeInterval: 6)
+  if board.buttons["Done"].exists && board.buttons["Done"].isHittable {
+   board.buttons["Done"].tap()
+   Thread.sleep(forTimeInterval: 2)
+  }
+  recordNative("widgetHome")
+  let chat = entries.matching(NSPredicate(format:"label CONTAINS[c] 'Conversar'")).firstMatch
+  let avatarLink = entries.matching(NSPredicate(format:"label CONTAINS[c] 'Abrir avatar'")).firstMatch
+  print("Widget controls on Home:",chat.exists,avatarLink.exists)
+  if avatarLink.exists && avatarLink.isHittable {
+   avatarLink.tap()
+   XCTAssertTrue(app.buttons["Encerrar avatar"].waitForExistence(timeout: 18))
+   XCTAssertFalse(app.buttons["Encerrar acompanhamento"].exists)
+   app.buttons["Encerrar avatar"].tap()
+  } else if chat.exists && chat.isHittable {
+   chat.tap()
+   XCTAssertTrue(app.buttons["Abrir avatar flutuante"].waitForExistence(timeout: 18))
+   XCTAssertFalse(app.buttons["Encerrar acompanhamento"].exists)
+  }
+  app.activate()
+  #endif
  }
 }
