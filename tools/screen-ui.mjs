@@ -423,6 +423,6 @@ if(dom.readout&&typeof MutationObserver==='function')new MutationObserver(cleanT
 cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
-html=html.replace('focus50-avatar2','focus50-avatar2-mobile25d').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile25d');
+html=html.replace('focus50-avatar2','focus50-avatar2-mobile25d-creative51').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile25d');
 html=html.replace('</head>','<link rel="stylesheet" href="/static/css/lia-companion.css?v=25b"><link rel="stylesheet" href="/static/css/lia-live.css?v=24"><link rel="manifest" href="/lia.webmanifest"><link rel="apple-touch-icon" href="/static/lia-home-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LIA AI"></head>');
 writeFileSync(app,js);writeFileSync(page,html);
