@@ -42,7 +42,7 @@ test('unsupported browser leaves the existing conversation untouched',async()=>{
 
 test('video requests use actual video endpoint rather than automatic still-image fallback',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/await createRequestedVideo\(message,result,imageIdAtSend,referencePermission\)/);
+ assert.match(js,/await createRequestedVideo\(subjectPlan\.prompt,result,imageIdAtSend,referencePermission\)/);
  assert.match(js,/fetch\('\/api\/workspace\/video\/free'/);
  assert.match(js,/if\(!status\.generative\)/);
  assert.match(js,/confirm_external:!useOwned/);assert.match(js,/a\.download='LIA_video.mp4'/);assert.doesNotMatch(js,/Experimentar Wan 2\.2/);
@@ -99,7 +99,7 @@ test('sent image is detached locally without deleting the server file before gen
  const start=js.indexOf('function detachSentImage(id)'),end=js.indexOf('function allSelectedIds()',start);
  assert.ok(start>=0&&end>start);const block=js.slice(start,end);
  assert.match(block,/selectedImageId=null/);assert.match(block,/URL\.revokeObjectURL/);assert.match(block,/refreshChips\(\)/);assert.doesNotMatch(block,/DELETE|fetch/);
- assert.match(js,/detachSentImage\(imageIdAtSend\)/);assert.match(js,/createRequestedVideo\(message,result,imageIdAtSend,referencePermission\)/);
+ assert.match(js,/detachSentImage\(imageIdAtSend\)/);assert.match(js,/createRequestedVideo\(subjectPlan\.prompt,result,imageIdAtSend,referencePermission\)/);
 });
 
 test('video 32 retries only a confirmed failure, shows reduced settings and offers manual recovery',()=>{
@@ -172,14 +172,22 @@ test('video45 checks decoded motion before showing or joining a generated video'
  const accept=js.indexOf("if(scenes.length===1){",gate);
  assert.ok(gate>=0&&accept>gate);
  assert.match(js.slice(gate,accept),/if\(!assessment.accepted\)/);
- assert.match(js,/Prévia com movimento não verificado/);
+ assert.match(js,/Prévia sem fidelidade confirmada/);
  assert.match(js,/if\(!assessment.verified\).*VIDEO_MOTION_UNVERIFIED/);
  assert.match(js,/Tentar nova animação/);
 });
 
 test('video47 treats unnecessary image preparation as a direct animation without retrying a moderation refusal',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/lia-video-project\.mjs\?v=47-direct/);
+ assert.match(js,/lia-video-project\.mjs\?v=50-context/);
  assert.match(js,/if\(err.code==='FRAME_NOT_REQUIRED'\)\{preparedFrame=null;referenceId=attachedReference/);
  assert.match(js,/if\(!canContinueWithOriginalFrame\(err.code\)\)/);
+});
+
+test('creative video verifies decoded frames before displaying a successful result',()=>{
+ const app=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ assert.match(app,/await verifyCreativeClip\(url,scenePrompt/);
+ assert.match(app,/review\.verdict==='mismatch'/);
+ assert.match(app,/!overrides\.semanticRetry/);
+ assert.match(app,/confirm_context_reference:contextConsent/);
 });
