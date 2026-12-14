@@ -34,3 +34,13 @@ test('iOS notification reply is opt-in, authenticated, text-only and reuses the 
  const n=read('mobile/ios/App/CompanionNotifications.swift'),i=read('mobile/ios/App/ScreenIntent.swift'),a=read('mobile/ios/App/LIAApp.swift');
  assert.match(n,/UNTextInputNotificationAction/);assert.match(n,/\.authenticationRequired/);assert.match(n,/requestAuthorization/);assert.match(n,/ScreenQuestion\.run\(question,visual:false,notification:true\)/);assert.match(n,/removeDeliveredNotifications/);assert.match(i,/notification && !visual/);assert.match(a,/CompanionNotifications\.disable\(\)/);assert.match(a,/lia-background-chat/);
 });
+
+test('mobile explicit capture buttons request system permission even when the dock is open',()=>{
+ const ui=read('tools/screen-ui.mjs');
+ assert.match(ui,/async function requestMobileCapture\(simple=true,explicit=false\)/);
+ assert.match(ui,/if\(!explicit && dock\?\.active\(\)/);
+ assert.match(ui,/panelToggle\.onclick=\(\)=>requestMobileCapture\(true,true\)/);
+ assert.match(ui,/basicButton\.onclick=\(\)=>requestMobileCapture\(false,true\)/);
+ assert.match(ui,/panelToggle\.disabled=starting\|\|finishPending\|\|\(!cap\.ok&&!live\)/);
+ assert.match(ui,/const capturePromise=screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true,simple\}\);dock\.show\(\)/);
+});
