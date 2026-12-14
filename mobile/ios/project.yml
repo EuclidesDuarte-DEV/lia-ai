@@ -17,11 +17,15 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleVersion: "1"
-        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "25"
+        CFBundleShortVersionString: "0.24.1"
         CFBundleDisplayName: LIA AI
         UIBackgroundModes: [audio]
         UILaunchScreen: {}
+        NSCameraUsageDescription: "A Visão da LIA usa a câmera quando você toca em Abrir câmera. Revise a foto antes de enviar."
+        NSMicrophoneUsageDescription: "A LIA usa o microfone para ouvir suas perguntas quando você inicia uma conversa por voz."
+        NSSpeechRecognitionUsageDescription: "Converta a sua fala em perguntas para a LIA quando você ativar o ditado."
+        NSPhotoLibraryUsageDescription: "Escolha uma foto ou um print para revisar e enviar à LIA."
         CFBundleURLTypes:
           - CFBundleURLName: dev.liaai.mobile.companion
             CFBundleURLSchemes: [liaai]
@@ -45,8 +49,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: LIA AI
-        CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.24.1"
+        CFBundleVersion: "25"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

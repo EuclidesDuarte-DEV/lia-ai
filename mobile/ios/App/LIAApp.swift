@@ -96,7 +96,12 @@ final class CompanionWeb:NSObject,ObservableObject,WKNavigationDelegate {
    self.phase=value
   }
  }
- let web=WKWebView()
+ // Keep the local camera preview inline. WKWebView and iOS prompt on demand.
+ let web:WKWebView = {
+  let configuration=WKWebViewConfiguration()
+  configuration.allowsInlineMediaPlayback=true
+  return WKWebView(frame:.zero,configuration:configuration)
+ }()
  private var threadObservation:NSKeyValueObservation?
  override init(){super.init();UserDefaults.standard.removeObject(forKey:"liaActiveThread");web.navigationDelegate=self;threadObservation=web.observe(\.url,options:[.new]){[weak self] view,_ in self?.updateThread(view.url)};web.load(URLRequest(url:URL(string:"https://"+host+"/conversar")!))}
  func resumeChat(){

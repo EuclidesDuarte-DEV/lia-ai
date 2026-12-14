@@ -34,6 +34,8 @@ jobs:
           test -s lia-parada.mp4
           test -s PlugIns/LIAHome.appex/portrait.jpg
           test -s Assets.car
+          plutil -extract NSCameraUsageDescription raw Info.plist | grep -q 'câmera'
+          plutil -extract NSMicrophoneUsageDescription raw Info.plist | grep -q 'microfone'
       - uses: actions/upload-artifact@v4
         with:
           name: lia-ios-simulator-only
