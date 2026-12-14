@@ -29,6 +29,19 @@ with sync_playwright() as p:
     companion.click(timeout=45000)
     page.wait_for_function("document.querySelector('.lia-screen-tools > button')?.dataset.active==='true'", timeout=45000)
     print("Chrome", browser.version, "autorizou uma aba real", flush=True)
+    # Exercise a local preview independently of the chat question. It must
+    # neither transmit this first frame nor reuse it for the new question.
+    sent=[]
+    page.on("request",lambda r:sent.append(r.url) if r.method=="POST" else None)
+    page.get_by_role("button",name="Visão da LIA",exact=True).click()
+    dialog=page.locator('#lia-vision')
+    dialog.locator('[data-do=screen]').click()
+    dialog.locator('img').wait_for(state="visible")
+    preview=dialog.locator('img').get_attribute("src")
+    assert preview.startswith("data:image/jpeg;base64,")
+    dialog.locator('[data-do=end]').click()
+    assert not dialog.locator('img').get_attribute('src')
+    assert not any('/screen/ask' in url or '/live/token' in url for url in sent)
     source.bring_to_front()
     source.locator("strong").evaluate("e=>{e.textContent='LARANJA 57';document.body.style.background='#ff9728'}")
     source.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
@@ -47,6 +60,10 @@ with sync_playwright() as p:
         from io import BytesIO
         from PIL import Image
         frame = response.request.post_data_json["frame"]
+        assert frame!=preview
+        with Image.open(BytesIO(b64decode(preview.partition(",")[2]))) as first:
+            r,g,b=first.convert("RGB").resize((1,1)).getpixel((0,0))
+            assert b>r>g, "O primeiro quadro deveria ser violeta"
         with Image.open(BytesIO(b64decode(frame.partition(",")[2]))) as image:
             red, green, blue = image.convert("RGB").resize((1, 1)).getpixel((0, 0))
         assert red > green > blue and red - blue > 100, "O quadro enviado não contém o novo painel laranja"
