@@ -256,12 +256,13 @@ export async function publicTools(r,e,p,m){
    try{const match=photo.body.match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!match)throw Error();const bytes=decode(match[2]),type=imageType(bytes);if(type!==match[1]||bytes.length>1200000)throw Error();reference={bytes,mime:'image/'+type};referenceData=photo.body;}catch{return err(422,'Foto de referência inválida.');}
   }
   // Historical images stay inside this account; their use in external generation requires consent.
-  let contextScene='',contextReferenceCount=0;
+  let contextScene='',contextReferenceCount=0,sceneInputs=[];
   if(d.confirm_context_reference===true&&d.confirm_external===true&&!reference){
    const refs=await creativeReferences(e,prompt);
    if(refs.length&&await quota(e,'creative-context',4,16)){
     contextScene=await describeCreativeReferences(e.AI,prompt,refs);
-    contextReferenceCount=contextScene?refs.length:0;
+    sceneInputs=refs.flatMap(x=>{try{const match=x.photo.match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!match)return [];const bytes=decode(match[2]);return imageType(bytes)===match[1]?[{bytes,mime:'image/'+match[1],label:x.label}]:[];}catch{return [];}});
+    contextReferenceCount=sceneInputs.length;
    }
   }
   const sportsText=mediaIntent(prompt,'video').soccer;
@@ -269,7 +270,7 @@ export async function publicTools(r,e,p,m){
   const duration=d.duration_seconds===undefined?(reference?SPORTS_VIDEO_SECONDS:shortLimit):d.duration_seconds;
   const quality=['fast','quality','hd'].includes(d.quality)?d.quality:'quality',aspect=['landscape','portrait','square'].includes(d.aspect)?d.aspect:'landscape';
   if(!validVideoDuration(duration))return err(422,'A duração deve estar entre 0,3 e 8,5 segundos, em décimos de segundo.');
-  if(hasOwnVideo(e)&&!reference&&!personalToken&&d.confirm_context_reference!==true){
+  if(hasOwnVideo(e)&&!reference&&!personalToken&&d.confirm_context_reference!==true&&d.prepare_scene!==true&&!wantsWebResearch(prompt)){
    const key=id();
    try{
     const research=await automaticCreativeResearch(e,prompt,fetch,{authorize:async()=>!await reservePlan(r,e,'research')});
@@ -313,16 +314,24 @@ export async function publicTools(r,e,p,m){
     const groundedPlan=[contextScene,planned,web?.hints].filter(Boolean).join('\n').slice(0,1250);
     signal.throwIfAborted();
     let syntheticOpening=false;
-    if(!reference&&contextReferenceCount>=2){
+    if(!reference&&(contextReferenceCount>0||d.prepare_scene===true||wantsWebResearch(prompt))){
      onStage('planning');
-     const frame=await renderOpeningFrame(e.AI,prompt,null,aspect,groundedPlan,{purpose:'text-image',signal});
-     if(!frame.model)return frameError(frame);
-     const frameData='data:image/'+frame.format+';base64,'+frame.payload;
-     const checked=await reviewCreative(e.AI,prompt,[frameData],'opening image');
-     if(checked.verdict==='mismatch')return json({ok:false,code:'CREATIVE_FRAME_MISMATCH',detail:'O quadro inicial não contém os personagens solicitados. '+checked.reason},422);
+     let frame,checked;
+     for(let attempt=0;attempt<2;attempt++){
+      if(!await quota(e,'video-opening-frame',4,12))return json({ok:false,code:'FRAME_QUOTA',detail:'Cota de preparação visual indisponível.'},429);
+      const refinement=attempt?'\nCorrection: '+checked.reason+' Include all requested subjects in one color cinematic scene, preserving requested style and distinct appearance.':'';
+      frame=await renderOpeningFrame(e.AI,prompt,sceneInputs.length?sceneInputs:null,aspect,groundedPlan+refinement,{purpose:'text-image',signal});
+      if(!frame.model)return frameError(frame);
+      const frameData='data:image/'+frame.format+';base64,'+frame.payload;
+      if(!await quota(e,'creative-review',8,40))return json({ok:false,code:'CREATIVE_FRAME_UNVERIFIED',detail:'Cota de análise visual indisponível. Nenhuma GPU de vídeo foi acionada.'},429);
+      checked=await reviewCreative(e.AI,prompt,[frameData],'opening image');
+      if(checked.verdict==='match')break;
+      if(checked.verdict!=='mismatch'||!unlimitedImages(e)||attempt===1)break;
+     }
+     if(checked.verdict!=='match')return json({ok:false,code:checked.verdict==='mismatch'?'CREATIVE_FRAME_MISMATCH':'CREATIVE_FRAME_UNVERIFIED',detail:'Não consegui validar a cena inicial. Nenhuma GPU de vídeo foi acionada. '+checked.reason},422);
      reference={bytes:decode(frame.payload),mime:'image/'+frame.format};syntheticOpening=true;
     }
-    const {url,provider,profile,retried}=await generateFreeVideo(prompt,fetch,signal,{token,duration,quality,aspect,planned:groundedPlan,reference,onStage,modern,allowAlternate,compact:!sportsText&&!syntheticOpening,detailedQueue:e.LIA_VIDEO_DETAILED_QUEUE!=='false'}),key=id();
+    const {url,provider,profile,retried}=await generateFreeVideo(prompt,fetch,signal,{token,duration,quality,aspect,planned:groundedPlan,reference,onStage,modern:syntheticOpening?e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&duration>=1&&duration<=SPORTS_VIDEO_SECONDS:modern,allowAlternate,compact:!sportsText&&!syntheticOpening,detailedQueue:e.LIA_VIDEO_DETAILED_QUEUE!=='false'}),key=id();
     onStage('saving');
     try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
     return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,context_reference_count:contextReferenceCount,synthetic_opening:syntheticOpening,research_sources:web?.sources||[],duration_seconds:duration,...profile,retried,temporary:true});
