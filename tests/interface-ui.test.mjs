@@ -39,3 +39,5 @@ test('responsive focus50 supports landscape tablets, visual viewport resizing an
  assert.match(js,/removeProperty\('--lia-view-height'\)/);
  assert.match(html,/28-focus2/);
 });
+
+test('Premium R1 uses local vector icons, real conversation navigation and server-derived plan',()=>{const js=load('public/static/js/lia-interface.mjs'),css=load('public/static/css/lia-interface.css'),h=load('public/assistente.html');assert.match(h,/premium-r1/);assert.match(js,/createElementNS/);assert.match(js,/s\.plan\?\.tier==='premium'/);assert.match(js,/s\.authenticated===true&&!s\.guest/);assert.match(js,/b\.onclick=\(\)=>navigate\(item\.id\)/);assert.match(css,/lia-premium-profile/);assert.match(css,/prefers-reduced-motion/);});

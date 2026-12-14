@@ -1,7 +1,56 @@
 // Layout only: preserve the original chat/voice controls and private server history.
+
+const premiumIcons={"menu":"<path d=\"M4 6h16M4 12h16M4 18h16\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","home":"<path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/>","brain":"<path d=\"M12 5a3 3 0 0 0-5-2 4 4 0 0 0-4 6 4 4 0 0 0 0 7 4 4 0 0 0 5 5 4 4 0 0 0 4-3V5Zm0 0a3 3 0 0 1 5-2 4 4 0 0 1 4 6 4 4 0 0 1 0 7 4 4 0 0 1-5 5 4 4 0 0 1-4-3M7 8l2 2m-4 6 4-2m8-6-2 2m4 6-4-2\"/>","grid":"<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/>","settings":"<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3\"/>","video":"<rect x=\"3\" y=\"5\" width=\"13\" height=\"14\" rx=\"3\"/><path d=\"m16 10 5-3v10l-5-3\"/>","minus":"<path d=\"M5 12h14\"/>","image":"<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"3\"/><circle cx=\"8.5\" cy=\"8\" r=\"1.5\"/><path d=\"m3 17 5-5 4 4 4-5 5 6\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z\"/>","file":"<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h6\"/>","clip":"<path d=\"m21 11-9 9a6 6 0 0 1-8-8l10-10a4 4 0 0 1 6 6L10 18a2 2 0 0 1-3-3l9-9\"/>","arrow":"<path d=\"M12 19V5m-7 7 7-7 7 7\"/>","chat":"<path d=\"M21 11a9 9 0 0 1-9 9 10 10 0 0 1-4-1l-5 2 2-5a9 9 0 1 1 16-5Z\"/>","sparkle":"<path d=\"M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z\"/>","trash":"<path d=\"M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7\"/>"};
+function premiumIcon(doc,name){
+ const ns='http://www.w3.org/2000/svg',svg=doc.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.classList.add('lia-premium-icon');
+ // The markup comes exclusively from the static icon dictionary above.
+ svg.innerHTML=premiumIcons[name]||premiumIcons.sparkle;return svg;
+}
+function iconize(doc,element,name,label){
+ if(!element)return;
+ if(label)element.setAttribute('aria-label',label);
+ const children=label?[]:Array.from(element.children).filter(x=>x.tagName==='SPAN');
+ element.replaceChildren(premiumIcon(doc,name),...children);
+ if(label&&element.matches('.lia-nav-main,.lia-sidebar-footer button,.chat-suggestions button')){const span=doc.createElement('span');span.textContent=label;element.append(span);}
+}
+function premiumChrome(doc,win){
+ const by=id=>doc.getElementById(id);
+ iconize(doc,by('liaSidebarToggle'),'menu','Alternar menu lateral');
+ iconize(doc,by('liaGoChat'),'plus','Nova conversa');
+ iconize(doc,doc.querySelector('.lia-nav a[href="/"]'),'home');
+ iconize(doc,doc.querySelector('.lia-nav a[href="/neural"]'),'brain');
+ iconize(doc,by('liaOpenTools'),'grid');
+ iconize(doc,by('liaOpenSettings'),'settings');
+ iconize(doc,by('liaAvatarToggle'),'video');
+ iconize(doc,by('liaAvatarClose'),'minus','Recolher avatar');
+ iconize(doc,by('liaClearHistory'),'trash','Limpar histórico');
+ iconize(doc,by('attachButton'),'clip','Anexar arquivo');
+ iconize(doc,by('sendButton'),'arrow','Enviar mensagem');
+ iconize(doc,by('settingsButton'),'settings','Configurações');
+ iconize(doc,doc.querySelector('.studio .lia-voice-options summary'),'settings','Ajustes de voz e avatar');
+ const brand=doc.querySelector('.lia-brand span');if(brand){brand.replaceChildren(premiumIcon(doc,'sparkle'));}
+ const mic=by('micButton');if(mic)mic.setAttribute('aria-label','Iniciar ou parar conversa por voz');
+ for(const button of doc.querySelectorAll('.chat-suggestions button')){
+  const label=button.textContent.trim(),key=/imagem|foto/i.test(label)?'image':/vídeo/i.test(label)?'video':/pesquis/i.test(label)?'globe':/anexo/i.test(label)?'clip':'file';
+  iconize(doc,button,key,label);
+ }
+ const footer=doc.querySelector('.lia-sidebar-footer');
+ const profile=doc.createElement('button');profile.type='button';profile.className='lia-premium-profile';profile.setAttribute('aria-label','Gerenciar conta');
+ const avatar=doc.createElement('span');avatar.className='lia-profile-initial';avatar.textContent='L';
+ const details=doc.createElement('span');details.className='lia-profile-details';
+ const accountName=doc.createElement('strong'),planName=doc.createElement('small');accountName.textContent='Sua conta';planName.textContent='Entrar na LIA';
+ details.append(accountName,planName);profile.append(avatar,details);profile.onclick=()=>doc.querySelector('.lia-account-indicator')?.click();footer?.append(profile);
+ const badge=doc.createElement('span');badge.className='lia-premium-plan';badge.textContent='PREMIUM';badge.hidden=true;doc.querySelector('.lia-brand')?.append(badge);
+ const refresh=async()=>{try{const response=await win.fetch('/api/access/status',{cache:'no-store'});if(!response.ok)return;const s=await response.json();const isPremium=s.authenticated===true&&!s.guest&&s.plan?.tier==='premium';badge.hidden=!isPremium;doc.body.dataset.liaPlan=isPremium?'premium':s.guest?'visitor':'free';accountName.textContent=s.name||'Sua conta';avatar.textContent=(s.name||'L').slice(0,1).toUpperCase();planName.textContent=isPremium?'Premium · sem cotas internas':s.guest?'Visitante · entrar':s.authenticated?'Plano gratuito':'Entrar na LIA';profile.title=isPremium?'Sem limites diários internos. Cotas externas e disponibilidade dos provedores continuam aplicáveis.':'Gerenciar acesso à LIA';}catch{}};
+ win.addEventListener('lia-account-ready',refresh);void refresh();
+ return {refresh};
+}
+
 export function setupInterface(doc=document,win=window){
  const by=id=>doc.getElementById(id),body=doc.body,chat=by('chat');
  if(!body?.classList.contains('lia-interface')||!chat)return;
+ premiumChrome(doc,win);
  const media=win.matchMedia('(max-width: 1024px), (max-width: 1366px) and (pointer: coarse)');
  const storage=(k,v)=>{try{if(v===undefined)return win.localStorage.getItem(k);win.localStorage.setItem(k,v);}catch{}};
  const toggle=(key,value,button)=>{body.dataset[key]=value?'open':'closed';by(button)?.setAttribute('aria-expanded',String(value));};
@@ -21,12 +70,16 @@ export function setupInterface(doc=document,win=window){
  resize();viewport?.addEventListener('resize',resize);media.addEventListener('change',resize);win.addEventListener('orientationchange',resize);
  const selector=by('liaThreadPicker'),start=by('liaGoChat'),notice=by('liaThreadNotice');
  const active=new URL(win.location.href).searchParams.get('chat')||'';
+ const threadList=doc.createElement('div');threadList.className='lia-thread-list';threadList.setAttribute('aria-label','Conversas recentes');selector.after(threadList);
  const navigate=id=>{const url=new URL(win.location.href);if(id)url.searchParams.set('chat',id);else url.searchParams.delete('chat');win.location.assign(url);};
  const loadThreads=async()=>{
   try{
    const response=await fetch('/api/conversations',{cache:'no-store'});if(!response.ok)return;
    const {conversations}=await response.json();
    selector.replaceChildren(...conversations.map(item=>new Option(item.title,item.id,item.id===active,item.id===active)));
+   threadList.replaceChildren();
+   for(const item of conversations){const b=doc.createElement('button');b.type='button';b.append(premiumIcon(doc,'chat'));const t=doc.createElement('span');t.textContent=item.title;b.append(t);b.title=item.title;const selected=item.id===selector.value;if(selected)b.setAttribute('aria-current','page');b.onclick=()=>navigate(item.id);threadList.append(b);}
+   selector.classList.toggle('lia-thread-fallback',conversations.length>0);
   }catch{notice.textContent='Não consegui carregar as conversas.';}
  };
  void loadThreads();win.addEventListener('lia-account-ready',loadThreads);
@@ -45,7 +98,7 @@ export function setupInterface(doc=document,win=window){
  // Reuse the original welcome DOM (including original text and real suggestion handlers).
  const template=chat.querySelector('.welcome')?.cloneNode(true);
  let name='';
- const greeting=()=>{const h=by('liaGreeting');if(h)h.textContent=name?'Oi, '+name+'. Tudo pronto para começar?':'Olá! Tudo pronto para começar?';};
+ const greeting=()=>{const h=by('liaGreeting');if(h)h.textContent=name?'Olá, '+name+'.':'Olá!';};
  const account=()=>{const text=doc.querySelector('.lia-account-indicator')?.textContent||'';name=text.startsWith('✓ ')?text.slice(2).trim().split(/\s+/)[0].slice(0,45):'';greeting();};
  win.addEventListener('lia-account-ready',account);account();
  doc.addEventListener('lia-conversation-cleared',()=>{if(template&&!chat.childElementCount){chat.append(template.cloneNode(true));greeting();}by('userInput').focus();});
