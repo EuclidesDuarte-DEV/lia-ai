@@ -25,7 +25,7 @@ test('iOS screen questions verify a fresh ReplayKit heartbeat rather than stale 
 test('mobile companion exposes explicit voice, native handoff and active iOS thread tracking',()=>{
  const ui=read('tools/screen-ui.mjs'),ios=read('mobile/ios/App/LIAApp.swift'),intents=read('mobile/ios/App/ScreenIntent.swift');
  assert.match(ui,/talk\.onclick=\(\)=>\{void unlockAudio\(\);toggleMicrophone\(\);\}/);
- assert.match(ui,/nativeLink\.href=nativeAddress\(\)/);assert.match(ui,/panel\.insertBefore\(nativeActions,tools\)/);
+ assert.match(ui,/nativeLink\.href=nativeAddress\(\)/);assert.match(ui,/tools\.append\(nativeActions\)/);assert.match(ui,/panel\.insertBefore\(permissionRow,tools\)/);assert.match(ui,/nativeActions\.hidden=screenShare\.active\(\)/);
  assert.match(ios,/threadObservation=web\.observe/);assert.match(ios,/updateThread\(view\.url\)/);
  assert.match(intents,/Falar com/);assert.match(intents,/Ver a tela com/);
 });
