@@ -1052,7 +1052,7 @@ test('edited images send the authorized original as multipart, keep its account 
  assert.equal((await (await req(e,'/api/history','GET',undefined,b)).json()).reference_id,null);
  let calls=0;
  e.AI.run=async(model,args)=>{
-  if(model==='@cf/google/gemma-4-26b-a4b-it'){const system=args.messages[0].content;if(system.includes('subjects'))return {response:'{"subjects":[]}'};if(system.includes('verdict'))return {response:'{"verdict":"match","reason":"Fundo compatível no teste simulado."}'};return {response:'{"scene":"Preserve the original image."}'};}
+  if(model==='@cf/google/gemma-4-26b-a4b-it'){const system=args.messages[0].content;if(system.includes('verdict'))return {response:'{"verdict":"match","reason":"Fundo compatível no teste simulado."}'};if(system.includes('subjects'))return {response:'{"subjects":[]}'};return {response:'{"scene":"Preserve the original image."}'};}
   calls++;assert.match(model,/flux-2-klein-9b$/);
   const body=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();
   assert.deepEqual(Buffer.from(await body.get('input_image_0').arrayBuffer()),bytes);
