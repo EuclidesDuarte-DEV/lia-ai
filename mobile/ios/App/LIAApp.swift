@@ -163,7 +163,17 @@ final class CompanionWeb:NSObject,ObservableObject,WKNavigationDelegate {
  }
  func webView(_ webView:WKWebView,didCommit navigation:WKNavigation!){updateThread(webView.url)}
  func trusted(_ url:URL?)->Bool {url?.scheme=="https" && url?.host==host && (url?.port==nil || url?.port==443) && url?.user==nil}
- func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){decisionHandler(trusted(action.request.url) ? .allow : .cancel)}
+ func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
+  // External sites may load only in the web dock's sandbox. Never replace
+  // the main authenticated page or hand the URL to another application.
+  if action.targetFrame?.isMainFrame == false {
+   let url=action.request.url
+   let allowed=trusted(webView.url) && (url?.scheme=="https" || url?.absoluteString=="about:blank")
+   decisionHandler(allowed ? .allow : .cancel)
+   return
+  }
+  decisionHandler(trusted(action.request.url) ? .allow : .cancel)
+ }
  func send(_ data:Data)->Bool {
   guard trusted(web.url) else{return false}
   let frame="data:image/jpeg;base64,"+data.base64EncodedString()

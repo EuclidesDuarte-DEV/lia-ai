@@ -48,8 +48,10 @@ final class CompanionUITests: XCTestCase {
   if banner.waitForExistence(timeout:12) && banner.isHittable {
    recordNative("homeBanner")
    banner.press(forDuration:1)
+   recordNative("expandedNotice")
    let action=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label == 'Conversar'")).firstMatch
    if action.waitForExistence(timeout:4) && action.isHittable {action.tap()}
+   recordNative("replyNotice")
    let field=systemUI.textFields.firstMatch
    let editor=systemUI.textViews.firstMatch
    if field.waitForExistence(timeout:3) || editor.exists {
@@ -62,7 +64,7 @@ final class CompanionUITests: XCTestCase {
       let send=systemUI.buttons["Enviar"].firstMatch
       if send.exists && send.isHittable {
        send.tap()
-       let result=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Resultado' AND label CONTAINS '31'")).firstMatch
+       let result=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS '31' AND label CONTAINS[c] 'LIA'")).firstMatch
        let received=result.waitForExistence(timeout:22)
        print("Home notification answer received:",received)
        if received {recordNative("homeReply")}
@@ -135,6 +137,43 @@ final class CompanionUITests: XCTestCase {
    safari.activate()
    XCTAssertTrue(close.waitForExistence(timeout: 15))
    record("returned")
+   #if targetEnvironment(simulator)
+   let browse=control("Navegar com chat")
+   XCTAssertTrue(browse.waitForExistence(timeout:10))
+   if browse.exists {
+    browse.tap()
+    let field=control("Endereço do site")
+    if field.waitForExistence(timeout:6) && field.isHittable {
+     field.tap()
+     if safari.keyboards.firstMatch.waitForExistence(timeout:5) {
+      field.typeText("example.org")
+      let go=safari.webViews.buttons["Abrir"].firstMatch
+      if go.waitForExistence(timeout:5) && go.isHittable {go.tap()}
+      let tab=control("example.org")
+      let visible=tab.waitForExistence(timeout:7)
+      print("Safari site tab visible:",visible)
+      record("siteDock")
+      if visible {
+       let text=control("Mensagem para a LIA")
+       if text.exists && text.isHittable {
+        text.tap()
+        if safari.keyboards.firstMatch.waitForExistence(timeout:6) {
+         text.typeText("Quanto e 41 mais 12?")
+         record("siteTyping")
+         let send=safari.webViews.buttons["Enviar"].firstMatch
+         if send.exists && send.isHittable {
+          send.tap()
+          let reply=safari.webViews.staticTexts.matching(NSPredicate(format:"label CONTAINS '53'")).firstMatch
+          print("Safari site answer:",reply.waitForExistence(timeout:28))
+          record("siteReply")
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+   #endif
    close.tap()
    let closed = close.waitForNonExistence(timeout: 12)
    record("closed")

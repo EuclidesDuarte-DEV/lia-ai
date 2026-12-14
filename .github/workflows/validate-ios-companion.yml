@@ -82,7 +82,7 @@ jobs:
           root = Path(os.environ["RUNNER_TEMP"]) / "lia-ui"
           for case in json.loads((root / "manifest.json").read_text()):
               for item in case.get("attachments", []):
-                  match = re.match(r"LIAQA-(safari|homeBanner|homeTyping|homeReply|voiceConsent|home|returned|closed|nativeOpen|nativeHome|nativeBack|widgetHomeMenu|widgetHome)", item.get("suggestedHumanReadableName",""))
+                  match = re.match(r"LIAQA-(siteDock|siteTyping|siteReply|expandedNotice|replyNotice|safari|homeBanner|homeTyping|homeReply|voiceConsent|home|returned|closed|nativeOpen|nativeHome|nativeBack|widgetHomeMenu|widgetHome)", item.get("suggestedHumanReadableName",""))
                   if match:
                       file = root / Path(item["exportedFileName"]).name
                       if file.suffix.lower() in (".jpg",".jpeg",".png",".heic"):
