@@ -121,7 +121,8 @@ assert "mode=pinned" in tasks and "dev.liaai.mobile/.AvatarActivity" in tasks
 assert "dev.liaai.mobile" not in adb("dumpsys","media_projection")
 with open("lia-android-home-private.png","wb") as screenshot:
     subprocess.run(["adb","exec-out","screencap","-p"],stdout=screenshot,check=True)
-print("Android Home confirmed PiP without any display grant.")
+assert "android.permission.CAMERA: granted=true" not in adb("dumpsys","package","dev.liaai.mobile")
+print("Android Home confirmed PiP without any display grant. Camera not granted.")
 adb("am","force-stop","dev.liaai.mobile")
 
 def inspect_controls():

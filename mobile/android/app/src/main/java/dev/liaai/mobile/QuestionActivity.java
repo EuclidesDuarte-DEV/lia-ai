@@ -1,6 +1,7 @@
 package dev.liaai.mobile;
 import android.app.*;import android.os.*;import android.content.*;import android.widget.*;import android.view.*;import android.text.InputFilter;
 public class QuestionActivity extends Activity {
+ private VisionControls vision;
  private EditText input;
  private android.webkit.WebView chat;
  private void openChat(){
@@ -11,6 +12,7 @@ public class QuestionActivity extends Activity {
   chat.getSettings().setDomStorageEnabled(true);
   chat.getSettings().setAllowFileAccess(false);
   chat.getSettings().setAllowContentAccess(false);
+  vision=new VisionControls(this,chat);
   chat.setWebViewClient(new android.webkit.WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){
     return !MainActivity.trusted(request.getUrl().toString());
@@ -25,7 +27,7 @@ public class QuestionActivity extends Activity {
   String thread=getSharedPreferences("companion",MODE_PRIVATE).getString("thread","");
   chat.loadUrl("https://"+MainActivity.HOST+"/conversar?companhia=1"+(MainActivity.validThread(thread)?"&chat="+thread:""));
  }
- @Override protected void onDestroy(){
+ @Override protected void onDestroy(){if(vision!=null)vision.close();
   if(chat!=null){chat.stopLoading();((ViewGroup)chat.getParent()).removeView(chat);chat.destroy();chat=null;}
   super.onDestroy();
  }
@@ -48,8 +50,13 @@ public class QuestionActivity extends Activity {
   Button cancel=new Button(this);cancel.setText("Cancelar");cancel.setOnClickListener(v->finishAndRemoveTask());root.addView(cancel);setContentView(root);
   getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);input.requestFocus();
  }
+ @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+  super.onRequestPermissionsResult(request,permissions,results);
+  if(request==VisionControls.CAMERA&&vision!=null)vision.cameraResult(results);
+ }
  @Override protected void onActivityResult(int request,int code,Intent data){
   super.onActivityResult(request,code,data);
+  if(request==VisionControls.PICK&&vision!=null){vision.fileResult(code,data);return;}
   if(request!=12||code!=RESULT_OK||data==null)return;
   java.util.ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
   if(words!=null&&!words.isEmpty())input.setText(words.get(0));
