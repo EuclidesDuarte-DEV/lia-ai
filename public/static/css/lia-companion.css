@@ -91,3 +91,41 @@
 .lia-dock-reopen:active{cursor:grabbing}
 .lia-dock[data-full=false]:not([data-side=true]){width:min(370px,calc(var(--dock-w) - 22px))}
 .lia-browse .lia-new-tab{margin:0 0 8px;color:var(--accent);background:var(--soft)}
+
+/* At narrow widths the two destinations must remain reachable with PiP open. */
+.lia-dock .lia-away{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.lia-dock .lia-away button{min-width:0;max-width:100%;width:100%;padding:6px}
+.lia-dock .lia-away span{grid-column:1/-1;padding-inline:2px}
+.lia-dock .lia-away button[data-action=sites]{background:#6442cd;color:white}
+.lia-dock[data-sites=true] .lia-away,.lia-browse [hidden]{display:none!important}
+.lia-browse{padding:max(6px,env(safe-area-inset-top)) 6px max(0px,env(safe-area-inset-bottom));background:var(--page);overflow:hidden}
+.lia-browse form{flex-shrink:0}
+.lia-browse form input{font-size:16px;min-width:0;width:1px}
+.lia-browse form button{padding-inline:8px}
+.lia-browse .sites-row,.lia-browse .sites-tabs,.lia-browse .sites-tabs>div{display:flex;align-items:center;gap:4px}
+.lia-browse .sites-row{flex:none;margin-top:4px}
+.lia-browse .sites-tabs{flex:1;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+.lia-browse .sites-tabs>div{gap:0;background:var(--soft);border-radius:12px}
+.lia-browse .sites-tabs button{padding:4px 9px;background:transparent;color:var(--ink);font-size:17px}
+.lia-browse .sites-tabs button:first-child{font-size:12px;max-width:min(42vw,210px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lia-browse .sites-tabs button[aria-pressed=true]{background:#6442cd;color:white}
+.lia-browse .sites-row .lia-new-tab{margin:0;font-size:12px;flex-shrink:0}
+.lia-browse .sites-content{min-height:0;flex:1;display:flex;overflow:hidden;border-radius:12px 12px 0 0}
+.lia-browse iframe{height:100%;background:white}
+.lia-dock[data-sites=true][data-full=false]{width:min(316px,calc(var(--dock-w) - 20px));height:min(390px,calc(var(--dock-h)*.53),calc(var(--dock-h) - 72px));padding:8px;gap:5px;border-radius:19px}
+.lia-dock[data-sites=true][data-full=false] .lia-dock-face{flex-basis:26%;min-height:48px}
+.lia-dock[data-sites=true][data-full=false] .lia-dock-log{min-height:0}
+.lia-dock[data-sites=true][data-full=false] .lia-grip strong:before{content:'⠿';padding-right:6px;color:var(--muted)}
+.lia-dock[data-sites=true][data-full=false] .lia-dock-tools{max-height:43%}
+@media(max-height:590px),(orientation:landscape) and (max-height:760px){
+ .lia-dock[data-sites=true][data-full=false]{height:min(362px,calc(var(--dock-h) - 72px))}
+}
+.lia-dock[data-sites=true][data-full=false][data-short=true]{height:min(340px,calc(var(--dock-h) - 110px))}
+.lia-dock[data-sites=true][data-full=false][data-keyboard=true]{height:var(--dock-h);gap:2px;padding:3px}
+.lia-dock[data-sites=true][data-full=false]:has(.lia-dock-tools:not([hidden])) .lia-dock-log{display:none}
+
+@media(orientation:landscape) and (min-width:580px){
+ .lia-dock[data-sites=true][data-full=false][data-short=true]:not([data-keyboard=true]):not(:has(.lia-dock-tools:not([hidden]))){width:min(425px,calc(var(--dock-w) - 20px));padding-left:112px}
+ .lia-dock[data-sites=true][data-full=false][data-short=true]:not([data-keyboard=true]):not(:has(.lia-dock-tools:not([hidden]))) .lia-dock-face{display:block;position:absolute;inset:8px auto 8px 8px;width:96px}
+}
+.lia-dock[data-sites=true][data-full=false][data-keyboard=true]:has(.lia-dock-tools:not([hidden])) .lia-dock-tools{max-height:55%}

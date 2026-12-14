@@ -1,3 +1,4 @@
+import {createSites} from './lia-sites.mjs?v=25';
 import {clampPosition} from './lia-away.mjs?v=23';
 // PermissionStatus can be unavailable on WebKit. Keep the recognition error
 // callbacks in that case. Query without consuming the tap needed by start().
@@ -46,6 +47,7 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
    <button type="button" data-action="close" aria-label="Encerrar acompanhamento">×</button>
   </header>
   <div class="lia-away" hidden>
+   <button type="button" data-action="sites">Navegar com chat</button>
    <button type="button" data-action="away">Flutuar fora da aba</button>
    <span role="status"></span>
   </div>
@@ -84,44 +86,13 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
  const field=get('textarea'), preview=get('.lia-dock-print'), face=get('.lia-dock-face');
  const restore=document.createElement('button');
  restore.type='button';restore.className='lia-dock-reopen';restore.hidden=true;
- const browsing=document.createElement('section');
- browsing.className='lia-browse';browsing.hidden=true;
- browsing.innerHTML=`<form><input type="url" aria-label="Endereço do site" placeholder="https://…" required><button>Abrir</button><button type="button">Fechar site</button></form>
-  <p>Alguns sites bloqueiam esta visualização. O chat só recebe o que você enviar ou autorizar.</p>
-  <button class="lia-new-tab" type="button">Abrir em outra aba</button>
-  <iframe title="Página escolhida por você" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'"></iframe>`;
- const page=browsing.querySelector('iframe');
- const fieldURL=browsing.querySelector('input');
- const pageURL=()=>{
-  let url;
-  try{url=new URL(fieldURL.value);}catch{}
-  if(!url||url.protocol!=='https:'||url.username||url.password||url.origin===location.origin){
-   browsing.querySelector('p').textContent='Use o endereço HTTPS de outro site, sem usuário ou senha.';return;
-  }
-  return url;
- };
- browsing.querySelector('.lia-new-tab').onclick=()=>{
-  const url=pageURL();if(!url)return;
-  if(away&&!away.active()&&!browsing.dataset.warned){
-   show();notice.textContent='Para levar o vídeo, toque em Flutuar fora da aba. Depois, minimize e toque novamente em Abrir em outra aba.';
-   browsing.querySelector('.lia-new-tab').textContent='Abrir mesmo sem vídeo';
-   browsing.dataset.warned='true';
-   return;
-  }
-  window.open(url.href,'_blank','noopener,noreferrer');
- };
- browsing.querySelector('form').onsubmit=event=>{
-  event.preventDefault();
-  const url=pageURL();if(!url)return;
-  page.src=url.href;
-  browsing.querySelector('p').textContent='Se o site bloquear a visualização, abra em outra aba. A LIA precisa de autorização para analisar a tela.';
-  minimize();
- };
- function closeSite(){
-  browsing.hidden=true;delete browsing.dataset.warned;browsing.querySelector('.lia-new-tab').textContent='Abrir em outra aba';page.removeAttribute('src');browsing.querySelector('input').value='';
- }
- browsing.querySelector('[type=button]').onclick=()=>{closeSite();show();};
- document.body.append(browsing,panel,restore);
+ const sites=createSites({
+  onClose:()=>{delete panel.dataset.sites;position=null;show();},
+  onUse:()=>{expanded=false;show();},
+  external:url=>window.open(url,'_blank','noopener,noreferrer')
+ });
+ function closeSite(){sites.close();delete panel.dataset.sites;}
+ document.body.append(sites.host,panel,restore);
  get('a').href=companionAddress(location.href);
  if(standalone)get('a').hidden=true;
  let home=null, expanded=standalone, dragging=null, position=null, pending=false;
@@ -156,15 +127,16 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
   panel.style.setProperty('--dock-w',Math.floor(w)+'px');
   // Keep the original portrait beside the chat when the phone is horizontal.
   // visualViewport also shrinks for the on-screen keyboard.
-  const side=w>=540&&w>=h*1.15&&h>=275&&(expanded||h<445);
+  const side=(!sites.active()||expanded)&&w>=540&&w>=h*1.15&&h>=275&&(expanded||h<445);
   panel.dataset.side=String(side);
   panel.dataset.keyboard=String(h<285);
   panel.style.setProperty('--face-w',Math.round(Math.min(w*.31,(h-72)*.68,360))+'px');
   panel.dataset.short=String(h<445);
   panel.dataset.full=String(expanded);
+  const edge=sites.active()?(h>=292?106:0):0;
   const dx=Math.max(0,w-panel.offsetWidth),dy=Math.max(0,h-panel.offsetHeight);
   panel.style.left=left+(expanded?0:Math.min(dx,Math.max(0,position?.x??dx-10)))+'px';
-  panel.style.top=top+(expanded?0:Math.min(dy,Math.max(0,position?.y??dy-10)))+'px';
+  panel.style.top=top+(expanded?0:Math.min(dy,Math.max(edge,position?.y??dy-10)))+'px';
   button('size').setAttribute('aria-label',expanded?'Reduzir conversa':'Expandir conversa');
  }
  const grip=get('.lia-grip');
@@ -207,10 +179,10 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
    const control=button('away');
    control.disabled=phase==='opening';
    control.textContent=outside?'Recolher vídeo':phase==='opening'?'Abrindo…':phase==='manual'?'Voltar ao chat':phase==='retry'?'Tentar PiP de novo':away.available()?'Flutuar fora da aba':'Controles de vídeo';
-   get('.lia-away span').textContent=outside?'PiP ativo. Arraste o vídeo para um canto. O teclado fica aqui.':
+   get('.lia-away span').textContent=outside?'Fora do navegador, só vídeo. Para digitar sobre um site, use Navegar com chat.':
     phase==='opening'?'Aguardando o sistema…':phase==='manual'?'Use o ícone PiP do vídeo, se disponível.':
     phase==='retry'?'Janela não confirmada. Tente novamente ou use os controles em Opções.':
-    away.available()?'Leve o vídeo para outras abas. O chat fica aqui.':'Procure o ícone PiP nos controles do navegador.';
+    away.available()?'Abra sites aqui para manter o chat. Ao sair, o sistema leva apenas o vídeo.':'O chat acompanha sites que você abrir aqui.';
    const native=portrait.querySelector('.lia-mobile-pip-source');
    if(native)native.controls=phase==='manual';
   }
@@ -273,8 +245,12 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
  button('min').onclick=minimize;button('close').onclick=close;
  button('more').onclick=()=>setTools(tools.hidden);
  button('size').onclick=()=>{expanded=!expanded;layout();};
- button('browse').onclick=()=>{
-  setTools(false);browsing.hidden=false;expanded=false;minimize();browsing.querySelector('input').focus();
+ button('sites').onclick=button('browse').onclick=()=>{
+  setTools(false);expanded=false;position=null;
+  // The system window can cover our controls. Return its original video
+  // before browsing here. Never request capture or mic for this transition.
+  if(away && (away.active()||['opening','manual'].includes(away.phase())))void away.stop();
+  panel.dataset.sites='true';sites.open();layout();log.scrollTop=log.scrollHeight;
  };
  button('vision').onclick=()=>{setTools(false);openVision();};
  button('options').onclick=()=>{setTools(false);minimize();closeSite();openOptions();};
