@@ -29,7 +29,7 @@ export function companionAddress(address) {
  return url.href;
 }
 
-export function installCompanion({dom, state, away, screen, status, onStop, onSubmit, blocked, openOptions, pick, clearPrint}) {
+export function installCompanion({dom, state, away, screen, status, onStop, onSubmit, blocked, openOptions, pick, clearPrint, openVision}) {
  const standalone = new URL(location.href).searchParams.get('companhia') === '1';
  const portrait = document.getElementById('portrait');
  const voice = document.getElementById('cloudVoiceToggle');
@@ -57,6 +57,11 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
    <button type="button" data-action="more" aria-expanded="false">Opções</button>
   </div>
   <div class="lia-dock-tools" hidden>
+   <button type="button" data-action="vision">Visão da LIA · câmera e imagens</button>
+   <details><summary>LIA na Tela de Início</summary>
+    <p>No iPhone, abra a LIA no Safari e toque em Compartilhar → Adicionar à Tela de Início. No Android, use Instalar ou Adicionar à tela inicial no menu do navegador.</p>
+    <p>O ícone abre o chat compacto. Para levar o vídeo para fora, use a opção de flutuar e confirme se a janela abriu antes de sair. O sistema decide onde o vídeo pode ficar. Compartilhar a tela exige uma permissão separada.</p>
+   </details>
    <button type="button" data-action="capture">Compartilhar tela</button>
    <button type="button" data-action="pick">Escolher print</button>
    <button type="button" data-action="options">Vídeo, Atalhos e outros recursos</button>
@@ -271,6 +276,7 @@ export function installCompanion({dom, state, away, screen, status, onStop, onSu
  button('browse').onclick=()=>{
   setTools(false);browsing.hidden=false;expanded=false;minimize();browsing.querySelector('input').focus();
  };
+ button('vision').onclick=()=>{setTools(false);openVision();};
  button('options').onclick=()=>{setTools(false);minimize();closeSite();openOptions();};
  button('capture').onclick=async()=>{
   if(screen.active()||status().pending)screen.stop();

@@ -73,3 +73,24 @@ O vídeo do sistema não recebe teclado nem compartilha outras telas. Para usar 
 A extensão experimental está em /static/lia-companion-r23.zip. Mantenha a conversa da LIA aberta e, na outra página HTTPS, abra a extensão e escolha **Fixar chat nesta aba**. O atalho padrão em teclados compatíveis é Alt + Shift + L. O chat fica naquela página até fechar ou navegar para um novo documento. A extensão verifica a aba de destino e responde uma única vez ao pedido de conexão daquela janela. As mensagens ficam em um quadro da própria extensão. O painel não lê a tela nem transfere o histórico anterior. O usuário pode digitar, usar o ditado do teclado e ouvir a resposta se o navegador oferecer síntese de voz. Algumas páginas e navegadores recusam a inclusão do painel.
 
 O ZIP é para navegadores que aceitam extensões locais. No iPhone, a extensão do Safari requer o aplicativo assinado e a permissão do usuário. Instalar a extensão no computador não ativa a mesma função no Chrome do iPhone.
+
+## R24 — Tela de Início
+
+O endereço `/conversar?companhia=1&inicio=1` abre o chat compacto. O manifesto usa o rosto original como ícone e não ativa câmera, microfone ou gravação. No Safari, use Compartilhar → Adicionar à Tela de Início. O ícone abre o chat. Para o vídeo aparecer sobre outros aplicativos, a sessão precisa entrar em Picture in Picture (PiP) pelo sistema. O texto continua no chat, nos atalhos ou nos outros controles disponíveis na plataforma.
+
+- Android — no app, toque em **Abrir avatar flutuante**. O vídeo local funciona sem conceder acesso à tela. Toque no PiP para ver **Conversar**. Para analisar uma tela, use **Ativar acompanhamento** e confirme o diálogo do Android. O widget oferece entradas separadas para avatar e chat.
+- iPhone e iPad — no app assinado, abra o avatar, aguarde **Flutuar na Tela de Início** e confira se o sistema abriu o PiP. Um dispositivo sem PiP pode usar o widget da LIA e o chat por notificação mediante autorização. O widget é adicionado manualmente. O build de simulador não é instalável em aparelho físico.
+- A janela flutuante depende de permissões, do sistema, do modo de economia e da aplicação em primeiro plano. Teste a saída para Início e outro app. Verifique a imagem exibida e o encerramento da sessão.
+
+## Visão da LIA e integração opcional com Gemini Live
+
+Em **Visão da LIA**, escolha foto, câmera ou quadro novo de uma tela já compartilhada. Uma prévia local expira em 60 segundos. A câmera desliga ao tirar a foto, fechar ou ocultar a página. A imagem é enviada por escolha explícita. A rota padrão usa Workers AI e as cotas já existentes. Ela pode usar a conversa ativa e a última observação da sessão. A imagem e o novo turno visual ficam fora do histórico permanente. Ocultar a página interrompe a requisição local, sem desfazer um envio já iniciado.
+
+Project Astra é o projeto de pesquisa do Google DeepMind. O adaptador opcional usa a API pública Gemini Live com uma imagem por pergunta, sem prometer acesso a um modelo chamado Astra. Antes de habilitar, verifique a disponibilidade regional e gratuita de gemini-4-live em um projeto Google sem faturamento. Nunca habilite em um projeto pago. O Worker não consegue consultar a conta de faturamento do Google.
+
+1. Somente no Worker lia-ai, configure LIA_GEMINI_LIVE_KEY como segredo e LIA_GEMINI_FREE_TIER como true após a verificação independente. Com qualquer um ausente, o provedor fica desativado.
+2. Entre com a conta Premium, abra Visão da LIA, escolha Gemini Live e confirme o envio da imagem e da pergunta. O Google pode usar dados gratuitos para aprimorar seus produtos. Não envie informações confidenciais.
+3. O Worker envia uma autorização de uso único, válida por 60 segundos para abrir a sessão e até 5 minutos no total. A conexão envia a imagem e o texto diretamente ao Google, sem o histórico Neural. Ao concluir ou cancelar, o socket fecha. A LIA usa sua voz original para ler a transcrição. O indicador de configuração não comprova inferência.
+4. Desative removendo a opção LIA_GEMINI_FREE_TIER. Nunca coloque a chave no cliente, em commits, links ou logs.
+
+Referências [Astra](https://deepmind.google/models/project-astra/), [tokens efêmeros](https://aistudio.google.com/docs/live-api/ephemeral-tokens), [protocolo](https://aistudio.google.com/docs/live-api/get-started-websocket) e [preços](https://aistudio.google.com/docs/pricing).
