@@ -173,7 +173,7 @@ test('video45 checks decoded motion before showing or joining a generated video'
  assert.ok(gate>=0&&accept>gate);
  assert.match(js.slice(gate,accept),/if\(!assessment.accepted\)/);
  assert.match(js,/Prévia sem fidelidade confirmada/);
- assert.match(js,/if\(!assessment.verified\).*VIDEO_MOTION_UNVERIFIED/);
+ assert.match(js,/if\(!assessment\.verified\|\|review\.verdict!=='match'\).*VIDEO_MOTION_UNVERIFIED/);
  assert.match(js,/Tentar nova animação/);
 });
 
