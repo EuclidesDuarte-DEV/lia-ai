@@ -61,6 +61,6 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: lia-android-launcher
-          path: lia-android-home.png
+          path: lia-android-home*.png
           retention-days: 2
           if-no-files-found: warn

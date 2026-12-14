@@ -103,6 +103,27 @@ else:
     raise RuntimeError("Projection still active")
 print("Android 35: launched, granted display, switched to Home, ended projection.")
 
+# A second launch without a capture grant must also survive Home.
+adb("am","force-stop","dev.liaai.mobile")
+resume_from_home("dev.liaai.mobile","dev.liaai.mobile/.MainActivity")
+tap("^Abrir avatar flutuante$")
+for _ in range(24):
+    tasks=adb("dumpsys","activity","activities")
+    if "mode=pinned" in tasks and "dev.liaai.mobile/.AvatarActivity" in tasks:
+        break
+    time.sleep(.75)
+else:
+    raise RuntimeError("Avatar unavailable without projection")
+adb("input","keyevent","KEYCODE_HOME")
+time.sleep(3)
+tasks=adb("dumpsys","activity","activities")
+assert "mode=pinned" in tasks and "dev.liaai.mobile/.AvatarActivity" in tasks
+assert "dev.liaai.mobile" not in adb("dumpsys","media_projection")
+with open("lia-android-home-private.png","wb") as screenshot:
+    subprocess.run(["adb","exec-out","screencap","-p"],stdout=screenshot,check=True)
+print("Android Home confirmed PiP without any display grant.")
+adb("am","force-stop","dev.liaai.mobile")
+
 def inspect_controls():
     root = android_ui()
     for node in root.iter("node"):
@@ -228,7 +249,10 @@ if "package:" in adb("pm","path","com.android.chrome"):
                 submit.click()
             assert result.value.ok, result.value.status
             reply = panel.locator(".lia-dock-log .reply").last
-            expect(reply).to_contain_text("31",timeout=45000)
+            # Check the actual network turn as well as the dock after cold inference.
+            expect(reply).to_contain_text("31",timeout=105000)
+            assert result.value.finished() is None
+            assert "31" in result.value.text()
             print("Chrome Android: confirmed missing consent and a live reply of 31.")
             adb("input","keyevent","KEYCODE_HOME")
             time.sleep(2)
