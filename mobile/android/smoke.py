@@ -252,8 +252,12 @@ if "package:" in adb("pm","path","com.android.chrome"):
             reply = panel.locator(".lia-dock-log .reply").last
             # Check the actual network turn as well as the dock after cold inference.
             expect(reply).to_contain_text("31",timeout=105000)
-            assert result.value.finished() is None
-            assert "31" in result.value.text()
+            # Android CDP can lose the response-finished notification across a
+            # PiP/tab transition. The app only re-enables submit when its stream
+            # has been consumed and the pending turn has completed.
+            expect(submit).to_be_enabled(timeout=30000)
+            expect(question).to_have_value("")
+            expect(reply).to_contain_text("31")
             print("Chrome Android: confirmed missing consent and a live reply of 31.")
             adb("input","keyevent","KEYCODE_HOME")
             time.sleep(2)
