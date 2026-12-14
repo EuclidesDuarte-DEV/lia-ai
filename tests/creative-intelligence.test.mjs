@@ -45,3 +45,14 @@ test('scene composition sends both actual reference images to FLUX, not just the
  }};
  assert.equal(await composeOpeningFrame(ai,'Vingadores contra Doutor Destino',inputs,'landscape','',undefined,'text-image'),'YWJj');
 });
+
+test('original still brief preserves subjects, visual constraints and bounded context',async()=>{
+ const {originalScenePrompt}=await import('../src/media-quality.mjs');
+ const request='Crie uma cena com Homem de Ferro e Doutor Destino, em cores, sem sangue.\n\nPreserve as armaduras e a capa verde.\n\nAntes de entregar o vídeo, analise se está correto.';
+ const brief=originalScenePrompt(request,'Red armor and green cloak.');
+ assert.match(brief,/Homem de Ferro e Doutor Destino/);
+ assert.match(brief,/sem sangue/);assert.match(brief,/capa verde/);
+ assert.match(brief,/Red armor and green cloak/);
+ assert.doesNotMatch(brief,/Antes de entregar/);
+ assert.ok(originalScenePrompt('X'.repeat(1500),'Y'.repeat(1500)).length<=2048);
+});
