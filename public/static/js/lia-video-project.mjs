@@ -1,10 +1,24 @@
 import {MAX_VIDEO_SECONDS,MIN_VIDEO_SECONDS,SPORTS_VIDEO_SECONDS,SHORT_TEXT_VIDEO_SECONDS,videoDurationRequest} from './lia-video-duration.mjs';
 export const MAX_PROJECT_SECONDS=120;
 export const MAX_PROJECT_SCENES=Math.ceil(MAX_PROJECT_SECONDS/MAX_VIDEO_SECONDS);
+// Recognize a final video deliverable after intermediate research/image steps.
+export function stagedVideoRequest(message){
+ const s=String(message||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ if(!/^(?:(?:oi|ola|lia|por favor|agora)[,!: ]+)*(?:pesquise|pesquisar|busque|procure|consulte|verifique|use|utilize|considere|primeiro|crie|gere|faca|produza|monte|prepare)\b/.test(s))return false;
+ const clauses=s.split(/[.!?;\n]+|,\s+(?=(?:depois|entao|agora|em seguida|anime|transforme|gere|crie)\b)/);
+ return clauses.some(raw=>{
+  const clause=raw.trim().replace(/^(?:(?:e|depois|entao|agora|em seguida|por fim|finalmente|se estiver corret[ao]|se a cena estiver correta)\s*[,]?\s+)+/,'');
+  if(/^(?:nao|nunca|sem|evite|como|explique|analise|resuma|descreva|pesquise)\b/.test(clause))return false;
+  return /^(?:anime|animar|transforme|converta|movimente)\s+.{1,130}\bem\s+(?:um[a]?\s+)?(?:video|clipe|animacao)\b/.test(clause)||
+   /^(?:crie|criar|gere|gerar|faca|fazer|produza|produzir|monte)\s+(?:um[a]?\s+)?(?:video|clipe|animacao)\b/.test(clause)||
+   /^(?:primeiro\s+)?(?:crie|gere|faca|prepare|monte)\b.{1,500}\b(?:e depois|depois|em seguida|e entao)\s+(?:(?:anime|transforme|converta)\s+.{1,130}\bem\s+|(?:crie|gere|faca|produza)\s+)(?:um[a]?\s+)?(?:video|clipe|animacao)\b/.test(clause);
+ });
+}
 export function referenceVideoRequest(message,hasReference=true){
  const s=String(message).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/^(?:(?:oi|ola|lia|por favor|agora)[,!: ]+)+/,'');
  if(!s||/^(?:como|explique|analise|resuma|descreva|leia|qual|por que|o que|ensine|mostre como|nao)\b/.test(s))return false;
  if(/\b(?:codigo|script|algoritmo|python|javascript|pdf|docx|planilha|tutorial|roteiro)\b/.test(s)||/^(?:(?:voce|a lia)\s+)?(?:pode|consegue|sabe)\s+(?:me\s+)?(?:gerar|criar|fazer)\s+(?:um\s+)?(?:video|clipe|animacao)[?!. ]*$/.test(s)&&!hasReference)return false;
+ if(stagedVideoRequest(s))return true;
  if(/^(?:crie|cria|gere|gera|faca|faz|quero|preciso|produza|monte|me mande|me envie)\s+(?:(?:um|uma|o|a)\s+)?(?:resumo|analise|descricao|legenda|transcricao|critica|avaliacao|imagem|foto)\b/.test(s))return false;
  if(hasReference&&/^(?:(?:pode|consegue|quero que voce)\s+)?(?:anime|animar|movimente|movimentar|de vida a|dar vida a)\b.{0,80}\b(?:foto|imagem|anexo|pessoa|jogador|retrato)\b/.test(s))return true;
  if(hasReference&&/^(?:transforme|transformar|converta)\b.{0,110}\bem (?:um[a]? )?(?:video|clipe|animacao)\b/.test(s))return true;
