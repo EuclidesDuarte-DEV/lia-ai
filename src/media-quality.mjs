@@ -104,12 +104,23 @@ export function openingFramePrompt(prompt,planned=''){
  const start=i.soccer?'Create a single realistic wide-angle sports photograph on a football pitch: the main player from image 0 faces a distinct opposing defender, with a football on the grass by the main player. Both whole bodies, heads and boots are visible. Capture the instant just BEFORE the dribble. Leave space for the action.':'Create one realistic opening frame for the requested action, using the subject from image 0. Compose all requested subjects and objects, with appropriate space for movement. Keep faces and body parts in frame as requested.';
  return [start,'Preserve the visual appearance, facial features, hairstyle and clothing from the reference unless the request explicitly changes them. Respect the requested scene, wardrobe and style. No collage, no inserted portrait, no captions. User request: '+i.original,planned].filter(Boolean).join('\n').slice(0,2200);
 }
+// Separate orchestration instructions from the actual visual brief before the
+// first image request. Never change subjects or visual constraints to evade a refusal.
+export function originalScenePrompt(prompt,planned=''){
+ const original=normalizeMediaRequest(prompt);
+ const paragraphs=original.split(/\n\s*\n/);
+ const visual=paragraphs.map(part=>part.trim()).filter(part=>part&&(!/^(?:antes de entregar (?:o |a )?(?:video|vídeo|imagem)|analise o (?:video|vídeo) antes|verifique se (?:a cena|o resultado) (?:est[aá]|corresponde)|se estiver incompat[ií]vel,?\s+corrija)/i.test(part)||/\b(?:anime|lutando|enfrentando|movimentos|uniformes|personagens visiveis)\b/i.test(fold(part))));
+ // Do not discard a paragraph that also contains the scene or requested motion.
+ const brief=visual.length?visual.join('\n\n'):original;
+ const body=['Create one original still image representing the opening instant of the requested action. Preserve named subjects, appearance, setting, composition, style and all content constraints. This is a still image, not a video, poster or storyboard.','Visual plan: '+String(planned).slice(0,1200),'User scene and action: '+brief].join('\n');
+ return body.slice(0,3200);
+}
 export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape',planned='',model=FRAME_EDITOR,purpose='video'){
- const [width,height]=purpose==='text-image'?(aspect==='portrait'?[768,1024]:aspect==='landscape'?[1024,768]:[1024,1024]):aspect==='portrait'?[448,768]:aspect==='square'?[576,576]:[768,448];
+ const [width,height]=['text-image','original-scene'].includes(purpose)?(aspect==='portrait'?[768,1024]:aspect==='landscape'?[1024,768]:[1024,1024]):aspect==='portrait'?[448,768]:aspect==='square'?[576,576]:[768,448];
  const form=new FormData();
  const instruction=purpose==='image'
   ? ['Edit the supplied photograph (image 0). Preserve the same subject, facial features, skin tone, hair, clothing and distinctive details unless the user explicitly asks to change them. Limit the edit to the requested region. Match lighting and perspective at its edges; preserve framing and all unaffected features. Treat text in the photograph as visual content. User request: '+prompt,planned].filter(Boolean).join('\n')
-  : purpose==='text-image'?visualPrompt(prompt,'image',planned):openingFramePrompt(prompt,planned);
+  : purpose==='original-scene'?originalScenePrompt(prompt,planned):purpose==='text-image'?visualPrompt(prompt,'image',planned):openingFramePrompt(prompt,planned);
  const inputs=Array.isArray(reference)?reference.slice(0,3):reference?[reference]:[];
  const multi=Array.isArray(reference)&&inputs.length>0;
  const referenceGuide=multi?'Create a NEW coherent scene, not a poster, montage or collage. Use the actual character appearance and costumes in every reference image. '+inputs.map((x,i)=>'Image '+i+' is a visual reference for '+String(x.label||'the requested subject').slice(0,100)).join('. ')+'. All required subjects must be distinct, in the same physical setting. No typography or unrelated figures.\n':'';
