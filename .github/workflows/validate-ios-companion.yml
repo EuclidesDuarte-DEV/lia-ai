@@ -17,6 +17,19 @@ jobs:
             fi
           done
           xcodebuild -version
+      - name: Verify Portuguese wake command and local stop
+        run: |
+          cat mobile/ios/App/VoiceCommand.swift > "$RUNNER_TEMP/parse.swift"
+          cat >> "$RUNNER_TEMP/parse.swift" <<'SWIFT'
+          precondition(VoiceCommand.parse("LIA, o que é isso?") == .ask("o que é isso"))
+          precondition(VoiceCommand.parse("Lia, encerrar.") == .stop)
+          precondition(VoiceCommand.parse("Lia!") == .ignore)
+          precondition(VoiceCommand.parse("Minha família está aqui") == .ignore)
+          precondition(VoiceCommand.parse("Olá, Lia") == .ignore)
+          precondition(VoiceCommand.parse("Liana me ouviu?") == .ignore)
+          print("Portuguese voice command checks passed")
+          SWIFT
+          swift "$RUNNER_TEMP/parse.swift"
       - name: Start iPhone simulator while compiling the app
         run: |
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in runtime for d in ds if d["name"].startswith("iPhone")))')
@@ -69,7 +82,7 @@ jobs:
           root = Path(os.environ["RUNNER_TEMP"]) / "lia-ui"
           for case in json.loads((root / "manifest.json").read_text()):
               for item in case.get("attachments", []):
-                  match = re.match(r"LIAQA-(safari|home|returned|closed|nativeOpen|nativeHome|nativeBack|widgetHomeMenu|widgetHome)", item.get("suggestedHumanReadableName",""))
+                  match = re.match(r"LIAQA-(safari|homeBanner|homeTyping|homeReply|voiceConsent|home|returned|closed|nativeOpen|nativeHome|nativeBack|widgetHomeMenu|widgetHome)", item.get("suggestedHumanReadableName",""))
                   if match:
                       file = root / Path(item["exportedFileName"]).name
                       if file.suffix.lower() in (".jpg",".jpeg",".png",".heic"):

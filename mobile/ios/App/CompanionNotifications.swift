@@ -17,12 +17,13 @@ final class CompanionNotifications: NSObject, UIApplicationDelegate, UNUserNotif
   center.setNotificationCategories([UNNotificationCategory(identifier:Self.category,actions:[reply,stop],intentIdentifiers:[],options:[])])
   return true
  }
- @MainActor static func enable() async -> Bool {
+ @MainActor static func enable(after delay:TimeInterval=0) async -> Bool {
   let center=UNUserNotificationCenter.current()
   do {
    guard try await center.requestAuthorization(options:[.alert,.sound]) else{return false}
    UserDefaults.standard.set(true,forKey:consentKey)
-   try await publish("Mantenha pressionado e toque em Conversar para enviar uma pergunta.")
+   guard !Task.isCancelled else{disable();return false}
+   try await publish("Mantenha pressionado e toque em Conversar para enviar uma pergunta.",delay:delay)
    return true
   }catch{disable();return false}
  }
@@ -32,7 +33,7 @@ final class CompanionNotifications: NSObject, UIApplicationDelegate, UNUserNotif
   center.removePendingNotificationRequests(withIdentifiers:[identifier])
   center.removeDeliveredNotifications(withIdentifiers:[identifier])
  }
- @MainActor private static func publish(_ message:String) async throws {
+ @MainActor private static func publish(_ message:String,delay:TimeInterval=0) async throws {
   guard UserDefaults.standard.bool(forKey:consentKey) else{return}
   let content=UNMutableNotificationContent()
   content.title="LIA AI"
@@ -41,7 +42,9 @@ final class CompanionNotifications: NSObject, UIApplicationDelegate, UNUserNotif
   content.sound = .default
   let center=UNUserNotificationCenter.current()
   center.removeDeliveredNotifications(withIdentifiers:[identifier])
-  try await center.add(UNNotificationRequest(identifier:identifier,content:content,trigger:nil))
+  let trigger = delay > 0 ? UNTimeIntervalNotificationTrigger(timeInterval:delay,repeats:false) : nil
+  try await center.add(UNNotificationRequest(identifier:identifier,content:content,trigger:trigger))
+  if !UserDefaults.standard.bool(forKey:consentKey){disable()}
  }
  func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler completionHandler:@escaping(UNNotificationPresentationOptions)->Void){
   completionHandler(notification.request.content.categoryIdentifier==Self.category ? [.banner,.list,.sound] : [])

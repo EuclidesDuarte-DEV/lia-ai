@@ -17,8 +17,8 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleVersion: "25"
-        CFBundleShortVersionString: "0.24.1"
+        CFBundleVersion: "26"
+        CFBundleShortVersionString: "0.25.0"
         CFBundleDisplayName: LIA AI
         UIBackgroundModes: [audio]
         UILaunchScreen: {}
@@ -49,8 +49,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: LIA AI
-        CFBundleShortVersionString: "0.24.1"
-        CFBundleVersion: "25"
+        CFBundleShortVersionString: "0.25.0"
+        CFBundleVersion: "26"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

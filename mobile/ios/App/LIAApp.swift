@@ -9,6 +9,11 @@ private let host = "lia-ai.educamaisdigital.workers.dev"
 struct CompanionView: View {
  @StateObject private var bridge = CompanionWeb()
  @AppStorage("liaSiriScreenConsent") private var siriConsent = false
+ @StateObject private var voice=HandsFree()
+ @State private var askVoice=false
+ @State private var pendingBanner=false
+ @State private var bannerMessage=""
+ @State private var bannerTask:Task<Void,Never>?
  @StateObject private var avatar = HomeAvatar()
  @State private var showAvatar = false
  @AppStorage("liaNotificationChat") private var notificationChat = false
@@ -21,20 +26,44 @@ struct CompanionView: View {
    HStack { Text("LIA AI Mobile").bold(); Spacer(); Text("Ativar acompanhamento").font(.caption); BroadcastPicker().frame(width: 48,height: 44).accessibilityLabel("Autorizar captura do sistema") }
    Text(broadcastStatus).font(.caption).foregroundColor(liveCapture ? .green : .secondary)
    Button(showAvatar ? "Encerrar avatar" : "Abrir avatar flutuante") {
-    if showAvatar {avatar.finish()}
+    if showAvatar {stopCall()}
     showAvatar.toggle()
    }
    if showAvatar {
-    HStack {
+    HStack(alignment:.center) {
      NativeAvatar(model:avatar).frame(width:94,height:150)
      VStack(alignment:.leading,spacing:6) {
       Text(avatar.message).font(.caption)
+      Button(voice.running ? "Encerrar voz" : "Falar em outros apps"){
+       if voice.running {voice.end()} else {askVoice=true}
+      }.buttonStyle(.borderedProminent).tint(voice.running ? .red : .purple)
+      .alert("Conversar fora do app?",isPresented:$askVoice){
+       Button("Ligar microfone"){voice.start()}
+       Button("Cancelar",role:.cancel){}
+      } message:{
+       Text("O microfone continua ligado em segundo plano. A fala é reconhecida localmente. Comece com “LIA” para enviar o texto à conversa atual. A resposta será lida em voz alta. Diga “LIA, encerrar” enquanto ela ouve ou toque em Encerrar voz. A tela não é compartilhada.")
+      }
       if avatar.supported {
        Button(avatar.active ? "Recolher vídeo" : "Flutuar na Tela de Início") { avatar.toggle() }
         .disabled(!avatar.active && !avatar.ready).buttonStyle(.borderedProminent)
       }
      }
     }
+    Text(voice.status).font(.caption).foregroundColor(voice.running ? .red : .secondary)
+    if voice.phase=="speaking" || voice.phase=="thinking" {
+     Button("Interromper resposta"){voice.interrupt()}
+    }
+    if !voice.reply.isEmpty {Text(voice.reply).font(.caption).lineLimit(3)}
+    Button("Digitar por notificação") {
+     pendingBanner=true
+     bannerTask=Task { @MainActor in
+      let ok=await CompanionNotifications.enable(after:6)
+      guard !Task.isCancelled,showAvatar else{CompanionNotifications.disable();return}
+      notificationChat=ok;pendingBanner=false
+      bannerMessage=ok ? "Vá à Tela de Início. Pressione o aviso e toque em Conversar." : "Permita notificações nos Ajustes."
+     }
+    }.disabled(pendingBanner)
+    Text(bannerMessage.isEmpty ? "As respostas podem aparecer nas prévias do iPhone." : bannerMessage).font(.caption)
    }
    ScrollView {
    VStack(spacing:8) {
@@ -67,7 +96,7 @@ struct CompanionView: View {
    if liveCapture { Button("Encerrar acompanhamento") {
     let d=UserDefaults(suiteName:group)
     d?.set(true,forKey:"stopBroadcast");d?.removeObject(forKey:"intentCapture");d?.removeObject(forKey:"captureAt")
-    siriConsent=false;CompanionNotifications.disable();notificationChat=false;avatar.finish();showAvatar=false;status="Encerrando a transmissão do sistema…"
+    siriConsent=false;stopCall();showAvatar=false;status="Encerrando a transmissão do sistema…"
    }}
    Button("Cancelar captura pendente"){UserDefaults(suiteName:group)?.removeObject(forKey:"captureAt");if let folder=FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:group){try? FileManager.default.removeItem(at:folder.appendingPathComponent("screen.jpg"))};status="Para encerrar a transmissão, use a Central de Controle."}
    Text(status).font(.caption)
@@ -75,11 +104,21 @@ struct CompanionView: View {
    }
    }.frame(maxHeight:showAvatar ? 145 : 320)
    WebHost(bridge:bridge).frame(minHeight:90)
-  }.padding(8).onReceive(heartbeatTimer){_ in refreshCapture();if showAvatar{bridge.refreshAvatarPhase();avatar.update(bridge.phase)}}.onAppear{refreshCapture()}.onOpenURL { url in
+  }.padding(8).onReceive(heartbeatTimer){_ in refreshCapture();if showAvatar{if voice.running {avatar.update(voice.phase)} else {bridge.refreshAvatarPhase();avatar.update(bridge.phase)}}}.onAppear{refreshCapture()}
+  .onChange(of:avatar.active){active in
+   if !active && UIApplication.shared.applicationState != .active {voice.end()}
+  }
+  .onDisappear{if voice.running{voice.end()}}
+  .onOpenURL { url in
    if url.scheme=="liaai" && url.host=="avatar" {showAvatar=true}
    else if url.scheme=="liaai" && url.host=="retomar" {bridge.resumeChat()}
    else {bridge.openCompanion(url)}
   }
+ }
+ private func stopCall(){
+  voice.end();bannerTask?.cancel();bannerTask=nil;pendingBanner=false
+  if notificationChat || !bannerMessage.isEmpty {CompanionNotifications.disable();notificationChat=false}
+  bannerMessage="";avatar.finish()
  }
  private func refreshCapture(){guard let d=UserDefaults(suiteName:group),FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:group) != nil else{liveCapture=false;broadcastStatus="App Group indisponível. Verifique a assinatura.";return};let age=Date().timeIntervalSince1970-d.double(forKey:"broadcastHeartbeat");liveCapture=d.bool(forKey:"broadcastActive") && age>=0 && age<15;broadcastStatus=liveCapture ? "Tela autorizada · capture somente ao perguntar" : "Tela não autorizada ou transmissão pausada"}
 }
@@ -168,7 +207,7 @@ final class AvatarSurface:UIView {
   } catch {message="O sistema não liberou a sessão de vídeo."}
   update(wanted)
   guard supported, let controller=AVPictureInPictureController(playerLayer:view.videoLayer) else {
-   message="PiP indisponível aqui. Adicione o widget LIA AI à Tela de Início."
+   message="Vídeo externo indisponível neste sistema. Você pode usar voz ou notificação."
    return
   }
   pip=controller
@@ -178,7 +217,7 @@ final class AvatarSurface:UIView {
    Task { @MainActor [weak self] in
     guard let self,self.pip === controller,!self.closing,!self.active else{return}
     self.ready=controller.isPictureInPicturePossible
-    self.message=self.ready ? "Toque para levar o vídeo para fora da LIA." : "PiP ainda não liberado pelo sistema. O widget continua disponível."
+    self.message=self.ready ? "Toque para levar o vídeo para fora da LIA." : "Aguardando o sistema liberar o vídeo externo."
    }
   }
  }
@@ -215,7 +254,7 @@ final class AvatarSurface:UIView {
  func pictureInPictureController(_ controller:AVPictureInPictureController,failedToStartPictureInPictureWithError error:Error){
   guard !closing,controller === pip else{return}
   active=false;ready=controller.isPictureInPicturePossible
-  message="O iOS não abriu o PiP. Confira os ajustes de vídeo ou use o widget."
+  message="O iOS não abriu o vídeo. Use voz ou notificação."
  }
  func pictureInPictureController(_ controller:AVPictureInPictureController,restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler:@escaping (Bool)->Void){
   completionHandler(!closing && controller === pip)

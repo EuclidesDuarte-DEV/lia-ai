@@ -24,9 +24,55 @@ final class CompanionUITests: XCTestCase {
   }
   print("AVKit confirmed PiP:", app.buttons["Recolher vídeo"].waitForExistence(timeout: 4))
   recordNative("nativeOpen")
+  XCTAssertTrue(app.buttons["Falar em outros apps"].exists)
+  XCTAssertTrue(app.buttons["Digitar por notificação"].exists)
+  #if targetEnvironment(simulator)
+  // The disclosure can be inspected without permitting simulator audio input.
+  app.buttons["Falar em outros apps"].tap()
+  let cancel=app.buttons["Cancelar"].firstMatch
+  if cancel.waitForExistence(timeout: 5) {
+   recordNative("voiceConsent")
+   cancel.tap()
+   XCTAssertFalse(app.buttons["Encerrar voz"].exists)
+  }
+  let systemUI=XCUIApplication(bundleIdentifier:"com.apple.springboard")
+  app.buttons["Digitar por notificação"].tap()
+  let allowNotice=systemUI.alerts.buttons["Allow"].firstMatch
+  if allowNotice.waitForExistence(timeout:6) {allowNotice.tap()}
+  #endif
   XCUIDevice.shared.press(.home)
   Thread.sleep(forTimeInterval: 3)
   recordNative("nativeHome")
+  #if targetEnvironment(simulator)
+  let banner=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Mantenha pressionado'")).firstMatch
+  if banner.waitForExistence(timeout:12) && banner.isHittable {
+   recordNative("homeBanner")
+   banner.press(forDuration:1)
+   let action=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label == 'Conversar'")).firstMatch
+   if action.waitForExistence(timeout:4) && action.isHittable {action.tap()}
+   let field=systemUI.textFields.firstMatch
+   let editor=systemUI.textViews.firstMatch
+   if field.waitForExistence(timeout:3) || editor.exists {
+    let input=field.exists ? field : editor
+    if input.isHittable {
+     input.tap()
+     if systemUI.keyboards.firstMatch.waitForExistence(timeout:5) {
+      input.typeText("20+11")
+      recordNative("homeTyping")
+      let send=systemUI.buttons["Enviar"].firstMatch
+      if send.exists && send.isHittable {
+       send.tap()
+       let result=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Resultado' AND label CONTAINS '31'")).firstMatch
+       let received=result.waitForExistence(timeout:22)
+       print("Home notification answer received:",received)
+       if received {recordNative("homeReply")}
+      }
+     }
+    }
+   }
+   XCUIDevice.shared.press(.home)
+  } else {print("No visible notification banner on this simulator")}
+  #endif
   app.activate()
   let stop = app.buttons["Encerrar avatar"]
   XCTAssertTrue(stop.waitForExistence(timeout: 10))
