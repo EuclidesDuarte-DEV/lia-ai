@@ -10,6 +10,9 @@ export function referenceVideoRequest(message,hasReference=true){
  if(hasReference&&/^(?:transforme|transformar|converta)\b.{0,110}\bem (?:um[a]? )?(?:video|clipe|animacao)\b/.test(s))return true;
  if(hasReference&&/^(?:anime|movimente)(?:[- ](?:a|o|ela|ele|isso))?[.! ]*$/.test(s))return true;
  if(/^(?:um\s+|uma\s+)?(?:video|clipe|animacao)\b/.test(s))return true;
+ // Research is a preparation step, not the final action, when an explicit
+ // subsequent creation command is present. Keep the original subject text.
+ if(/^(?:pesquise|pesquisar|busque|procure|consulte|verifique)\b/.test(s)&&/(?:[.!?;,\n]\s*|\s+(?:e|depois|em seguida|para)\s+)(?:(?:e|depois|entao|agora|em seguida)\s+)*(?:crie|criar|gere|gerar|faca|fazer|produza|produzir|monte|quero)\s+(?:um[a]?\s+)?(?:video|videos|clipe|animacao)\b/.test(s))return true;
  // A reference instruction may precede the actual video request. Match the
  // later explicit creation clause, not questions or requests to analyze video.
  if(/^(?:use|utilize|pegue|considere|preserve|mantenha|com|a partir d[ae])\b/.test(s)&&/\b(?:foto|imagem|fotografia|referencia|anexo)\b/.test(s)&&/(?:[.!?;\n]\s*|,\s*|\s+e\s+|\s+para\s+)(?:(?:depois|entao|agora)\s+)?(?:crie|criar|gere|gerar|faca|fazer|produza|produzir|monte|quero)\s+(?:um[a]?\s+)?(?:video|clipe|animacao)\b/.test(s))return true;
@@ -87,6 +90,9 @@ export function canContinueWithOriginalFrame(code){
 export function resolveVideoSubjects(prompt,history=[]){
  const original=String(prompt);
  if(!/\b(?:deles|delas|eles|elas)\b/i.test(original))return {prompt:original,resolved:true};
+ // If the current request already names the researched subjects, its
+ // plural pronoun is self-contained and must not be overwritten by old history.
+ if(/^\s*(?:pesquise|pesquisar|busque|procure|consulte|verifique)\s+[^.!?;\n]{3,300}(?:[.!?;\n]|\s+(?:e|depois|em seguida)\s+)\s*(?:(?:e|depois|ent[aã]o|agora|em seguida)\s+)*(?:crie|gere|fa[cç]a|produza|monte)\s+(?:um[a]?\s+)?(?:v[ií]deo|clipe|anima[cç][aã]o)\b/i.test(original))return {prompt:original,resolved:true};
  const group=history.slice(-24).reverse().filter(t=>t?.role==='user').map(t=>String(t.content||'').split(/\r?\n/)[0].trim()).map(t=>t.match(/^(?:esses|estes|aqueles|essas|estas|aquelas|eles|elas)\s+s[aã]o\s+(?:os|as|uns|umas)\s+([\p{L}\p{N}][\p{L}\p{N} .'-]{0,79})[.!]?$/iu)).find(Boolean);
  if(!group)return {prompt:original,resolved:false};
  const name=group[1].replace(/[. ]+$/,'');
