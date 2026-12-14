@@ -179,7 +179,7 @@ test('video45 checks decoded motion before showing or joining a generated video'
 
 test('video47 treats unnecessary image preparation as a direct animation without retrying a moderation refusal',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/lia-video-project\.mjs\?v=54-stages/);
+ assert.match(js,/lia-video-project\.mjs\?v=56-semantic/);
  assert.match(js,/if\(err.code==='FRAME_NOT_REQUIRED'\)\{preparedFrame=null;referenceId=attachedReference/);
  assert.match(js,/if\(!canContinueWithOriginalFrame\(err.code\)\)/);
 });
