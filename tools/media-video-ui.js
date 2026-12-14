@@ -34,7 +34,9 @@ async function prepareVideoFrame(sourceId,prompt,aspect,signal){
 
 const SCENE_STATUS={
  checking_account:'Verificando a conta gratuita do Hugging Face…',
- planning:'Planejando o movimento…',
+ planning:'Pesquisando e planejando os personagens…',
+ composing_scene:'Criando uma cena original a partir das características visuais…',
+ reviewing_scene:'Conferindo os personagens no quadro inicial…',
  retry:'A primeira tentativa falhou. Ajustando a geração e tentando novamente…',
  upload:'Enviando a referência autorizada…',
  submit:'Enviando o pedido ao motor…',
@@ -255,7 +257,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
    if(info.count>0){
     if(referencePermission)contextConsent=true;
     else{
-     smartText(node,'Encontrei '+info.count+' referência(s) desta conversa. Autorize o uso da descrição visual e, quando houver várias referências, de uma nova cena sintética no provedor público de vídeo. As imagens originais não serão enviadas.');
+     smartText(node,'Encontrei '+info.count+' referência(s) desta conversa. Autorize o uso das características visuais e de uma nova cena sintética no provedor público de vídeo. As imagens originais serão analisadas na LIA, não editadas nem enviadas ao motor público de vídeo.');
      const choices=document.createElement('div');choices.className='chat-result';
      const choice=await new Promise(resolve=>{for(const [label,value] of [['Usar referências',true],['Somente texto',false],['Cancelar',null]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{choices.remove();resolve(value);};choices.append(b);}node.parentElement.append(choices);});
      if(choice===null){smartText(node,'Geração cancelada.');return 'Vídeo cancelado.';}contextConsent=choice;
@@ -358,7 +360,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
      throw Error('O vídeo não corresponde ao pedido. '+(review.reason||'A cena foi rejeitada pela análise visual.'));
     }
     if(data.research_sources?.length)showImageReferences(node,{status:'found',sources:data.research_sources});
-    if(data.context_reference_count){const info=document.createElement('p');info.className='chat-result';info.textContent=data.context_reference_count+' referências da conversa analisadas'+(data.synthetic_opening?' · quadro inicial sintético preparado.':'.');node.parentElement.append(info);}
+    if(data.context_reference_count){const info=document.createElement('p');info.className='chat-result';info.textContent=data.context_reference_count+' referências da conversa analisadas'+(data.synthetic_opening?' · quadro original criado a partir da descrição visual.':'.');node.parentElement.append(info);}
     if(scenes.length===1){
      const video=showClip(url,1,'mp4',false,data.reference_used===true,motionResult);
      const report=(seconds)=>smartText(node,(adapted?'Prévia adaptada · ':'')+(review.verdict==='match'&&assessment.verified?'Vídeo com compatibilidade visual estimada':'Prévia sem fidelidade confirmada')+(Number.isFinite(seconds)?' · '+seconds.toFixed(1).replace('.',',')+' s':'')+'. A verificação por IA é aproximada.');
