@@ -62,8 +62,23 @@ export function setupInterface(doc=document,win=window){
  by('liaThemeToggle').onclick=()=>{const next=body.dataset.theme==='dark'?'light':'dark';theme(next);storage('lia-interface-theme',next);};
  by('liaSidebarToggle').onclick=()=>sidebar(body.dataset.sidebar!=='open');
  by('liaSidebarBackdrop').onclick=()=>sidebar(false);
- by('liaAvatarToggle').onclick=()=>avatar(body.dataset.avatar!=='open');
- by('liaAvatarClose').onclick=()=>{avatar(false);by('liaAvatarToggle').focus();};
+ const mobilePreview=doc.createElement('button');
+ mobilePreview.type='button';mobilePreview.className='lia-mobile-preview';mobilePreview.setAttribute('aria-label','Abrir videochamada com a LIA');mobilePreview.setAttribute('aria-controls','liaAvatarPanel');
+ const previewImage=doc.createElement('img');previewImage.src='/static/img/lia-lovable-poster.jpg';previewImage.alt='';previewImage.decoding='async';
+ const previewCopy=doc.createElement('span');previewCopy.className='lia-mobile-preview-copy';
+ const previewTitle=doc.createElement('strong');previewTitle.textContent='LIA';
+ const previewSubtitle=doc.createElement('small');previewSubtitle.textContent='Abrir videochamada';
+ previewCopy.append(previewTitle,previewSubtitle);mobilePreview.append(previewImage,previewCopy,premiumIcon(doc,'video'));
+ chat.before(mobilePreview);
+ const openVideo=()=>{if(media.matches)body.dataset.premiumVideo='open';avatar(true);};
+ mobilePreview.onclick=openVideo;
+ by('liaAvatarToggle').onclick=()=>{if(body.dataset.avatar==='open'){delete body.dataset.premiumVideo;avatar(false);}else openVideo();};
+ by('liaAvatarClose').onclick=()=>{delete body.dataset.premiumVideo;avatar(false);by('liaAvatarToggle').focus();};
+ const returnChat=doc.createElement('button');returnChat.type='button';returnChat.className='lia-return-chat';
+ returnChat.append(premiumIcon(doc,'chat'),doc.createTextNode('Voltar ao chat'));returnChat.onclick=()=>by('liaAvatarClose').click();
+ by('liaAvatarPanel')?.querySelector('.lia-panel-title')?.append(returnChat);
+ const resetVideo=()=>{if(body.dataset.avatar!=='open'||!media.matches)delete body.dataset.premiumVideo;};
+ new MutationObserver(resetVideo).observe(body,{attributes:true,attributeFilter:['data-avatar']});media.addEventListener('change',resetVideo);
  const floating=by('liaAutoFloat');floating.checked=storage('lia-interface-tab-pip')!=='false';floating.onchange=()=>storage('lia-interface-tab-pip',String(floating.checked));
  const viewport=win.visualViewport;
  const resize=()=>{if(!media.matches||!viewport||viewport.scale!==1){body.style.removeProperty('--lia-view-height');delete body.dataset.keyboard;return;}body.style.setProperty('--lia-view-height',Math.round(viewport.height)+'px');body.dataset.keyboard=(Math.max(win.innerHeight,doc.documentElement.clientHeight)-viewport.height>120)?'open':'closed';};
@@ -94,7 +109,7 @@ export function setupInterface(doc=document,win=window){
  const tools=by('advancedTools');
  by('liaOpenTools').onclick=()=>{tools.hidden=false;tools.open=true;if(media.matches)sidebar(false);by('liaCloseTools').focus();};
  by('liaCloseTools').onclick=()=>{tools.open=false;by('liaOpenTools').focus();};
- doc.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(tools.open){tools.open=false;return;}if(media.matches&&body.dataset.sidebar==='open')sidebar(false);else if(media.matches&&body.dataset.avatar==='open')avatar(false);});
+ doc.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(tools.open){tools.open=false;return;}if(media.matches&&body.dataset.sidebar==='open')sidebar(false);else if(media.matches&&body.dataset.avatar==='open')by('liaAvatarClose').click();});
  // Reuse the original welcome DOM (including original text and real suggestion handlers).
  const template=chat.querySelector('.welcome')?.cloneNode(true);
  let name='';

@@ -103,11 +103,18 @@ async function askSharedScreen(question,manualFrame=null){
 }
 const screenBar=document.createElement('div');screenBar.className='lia-screen-tools';
 const universalInfo=document.createElement('details'),universalTitle=document.createElement('summary'),universalStatus=document.createElement('p');
-universalTitle.textContent='Compatibilidade neste dispositivo';universalStatus.setAttribute('role','status');universalInfo.append(universalTitle,universalStatus);screenBar.append(universalInfo);
-const refreshUniversal=()=>{universalStatus.textContent=universalSummary(universalCapabilities()).join(' ');};refreshUniversal();universalInfo.addEventListener('toggle',()=>{if(universalInfo.open)refreshUniversal();});
+universalInfo.className='lia-device-options';universalTitle.textContent='Opções';
+ universalTitle.setAttribute('aria-label','Opções de acompanhamento');
+ const technicalHeading=document.createElement('strong');technicalHeading.textContent='Acompanhamento da LIA';
+ const privacyHelp=document.createElement('p');privacyHelp.textContent='A captura exige sua autorização. A análise contínua de mudanças exige uma autorização separada.';
+ const technicalDetails=document.createElement('details'),technicalTitle=document.createElement('summary');
+ technicalTitle.textContent='Compatibilidade neste dispositivo';universalStatus.setAttribute('role','status');
+ technicalDetails.append(technicalTitle,universalStatus);universalInfo.append(universalTitle,technicalHeading,privacyHelp,technicalDetails);
+ screenBar.append(universalInfo);
+const refreshUniversal=()=>{universalStatus.textContent=universalSummary(universalCapabilities()).join(' ');};refreshUniversal();universalInfo.addEventListener('toggle',()=>{if(universalInfo.open)refreshUniversal();});technicalDetails.addEventListener('toggle',()=>{if(technicalDetails.open)refreshUniversal();});
 const companion=document.createElement('button');companion.type='button';companion.className='lia-companion-button';companion.onclick=()=>screenControls.toggle();
 const screenNotice=document.createElement('p');screenNotice.setAttribute('role','status');
-screenBar.append(companion,screenNotice);dom.composer.before(screenBar);screenControls.bind(companion,screenNotice);
+screenBar.append(companion,screenNotice);dom.composer.after(screenBar);screenControls.bind(companion,screenNotice);
 if(!floatingLia){
  companion.hidden=true;screenNotice.hidden=true;
 }
@@ -330,7 +337,7 @@ if(!floatingLia){
   for(const event of ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'])avatarVideo.addEventListener(event,syncMini);
   avatarVideo.addEventListener('loadedmetadata',()=>{refreshMini();dock?.sync();});refreshMini();
  }
- panel.append(response,tools,form);panel.insertBefore(permissionRow,tools);panel.insertBefore(nativeActions,tools);mobileTools.hidden=false;tools.open=false;syncMode();
+ panel.append(response,tools,form);panel.insertBefore(permissionRow,tools);tools.append(nativeActions);mobileTools.hidden=false;tools.open=false;syncMode();
  let source=null,last='';
  const sync=()=>{
   launcher.setAttribute('aria-expanded',String(!!dock?.active()||document.body.dataset.avatar==='open'));
@@ -388,8 +395,23 @@ dock=installCompanion({
 });
 if(floatingLia){
  const compact=document.createElement('button');compact.type='button';compact.textContent='Chat compacto';
- compact.className='lia-companion-button';compact.onclick=()=>dock.show();universalInfo.append(compact);
+ compact.className='lia-companion-button';compact.onclick=()=>dock.show();technicalDetails.before(compact);
 }
+// Keep actual controls, live state and stop actions visible; collapse only optional diagnostics.
+screenBar.classList.add('lia-premium-accompany');
+screenBar.setAttribute('aria-label','Acompanhamento da LIA');
+const visionTrigger=Array.from(screenBar.children).find(node=>node.tagName==='BUTTON'&&node.textContent==='Visão da LIA');
+visionTrigger?.classList.add('lia-vision-action');
+const stopOrStart=Array.from(screenBar.children).find(node=>node.tagName==='BUTTON'&&node.classList.contains('lia-companion-button')&&!node.hidden&&node!==visionTrigger);
+stopOrStart?.classList.add('lia-primary-accompany');
+const idleStatus=(node)=>/^(A LIA analisa a tela somente quando você pergunta\\.|Chat nesta página\\. Use um print para pedir ajuda com outra tela\\.|Tela não compartilhada\\. Toque para autorizar\\.|O avatar pode sair da aba em vídeo\\. O chat fica aqui\\. Sem captura de tela\\.)$/.test(node.textContent.trim());
+const refreshAccompany=()=>{
+ for(const node of screenBar.querySelectorAll(':scope > p')){const value=String(idleStatus(node)&&!screenShare.active());if(node.dataset.idle!==value)node.dataset.idle=value;}
+};
+const accompanyObserver=new MutationObserver(refreshAccompany);
+accompanyObserver.observe(screenBar,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-active','hidden','aria-pressed']});
+refreshAccompany();
+window.addEventListener('pagehide',()=>accompanyObserver.disconnect(),{once:true});
 window.addEventListener('pagehide',()=>clearMobileScreenshot(),{once:true});
 for(const id of ['liaFloatingButton','liaFloatingNotice'])if($(id))$(id).hidden=true;
 $('liaAutoFloat')?.closest('label')?.setAttribute('hidden','');

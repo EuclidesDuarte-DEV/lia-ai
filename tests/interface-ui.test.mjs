@@ -40,4 +40,9 @@ test('responsive focus50 supports landscape tablets, visual viewport resizing an
  assert.match(html,/28-focus2/);
 });
 
-test('Premium R1 uses local vector icons, real conversation navigation and server-derived plan',()=>{const js=load('public/static/js/lia-interface.mjs'),css=load('public/static/css/lia-interface.css'),h=load('public/assistente.html');assert.match(h,/premium-r1/);assert.match(js,/createElementNS/);assert.match(js,/s\.plan\?\.tier==='premium'/);assert.match(js,/s\.authenticated===true&&!s\.guest/);assert.match(js,/b\.onclick=\(\)=>navigate\(item\.id\)/);assert.match(css,/lia-premium-profile/);assert.match(css,/prefers-reduced-motion/);});
+test('Premium R1 uses local vector icons, real conversation navigation and server-derived plan',()=>{const js=load('public/static/js/lia-interface.mjs'),css=load('public/static/css/lia-interface.css'),h=load('public/assistente.html');assert.match(h,/premium-r2/);assert.match(js,/createElementNS/);assert.match(js,/s\.plan\?\.tier==='premium'/);assert.match(js,/s\.authenticated===true&&!s\.guest/);assert.match(js,/b\.onclick=\(\)=>navigate\(item\.id\)/);assert.match(css,/lia-premium-profile/);assert.match(css,/prefers-reduced-motion/);});
+
+test('Premium R2 integrates real screen controls with the composer and preserves explicit mobile video mode',()=>{
+ const h=load('public/assistente.html'),app=load('public/static/js/app.js'),js=load('public/static/js/lia-interface.mjs'),css=load('public/static/css/lia-interface.css');
+ assert.match(h,/premium-r2/);assert.ok(app.includes('dom.composer.after(screenBar)'));assert.ok(app.includes('technicalDetails.append(technicalTitle,universalStatus)'));assert.ok(app.includes('screenControls.bind(companion,screenNotice)'));assert.ok(app.includes('visionTrigger?.classList.add'));assert.ok(js.includes("previewImage.src='/static/img/lia-lovable-poster.jpg'"));assert.ok(js.includes("body.dataset.premiumVideo='open'"));assert.ok(js.includes("by('liaAvatarClose').click()"));assert.ok(css.includes('data-keyboard=open][data-premium-video=open]'));assert.ok(css.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
+});
