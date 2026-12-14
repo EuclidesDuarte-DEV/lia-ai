@@ -275,3 +275,52 @@ if "package:" in adb("pm","path","com.android.chrome"):
     print("Chrome Android: opened, minimized, restored and closed interactive chat.")
 else:
     print("Chrome Android is absent from this system image.")
+
+# Disposable emulator only. This pre-grant is test infrastructure and isn't in the APK.
+assert adb("getprop","ro.kernel.qemu").strip()=="1" or adb("getprop","ro.boot.qemu").strip()=="1"
+pkg="dev.liaai.mobile"
+adb("am","force-stop",pkg)
+adb("appops","set",pkg,"SYSTEM_ALERT_WINDOW","allow")
+try:
+    resume_from_home(pkg,pkg+"/.MainActivity")
+    for _ in range(12):
+        tree=android_ui()
+        if any(n.get("text") in ("Conversa com a LIA","Nova conversa","Ativar acompanhamento") and n.get("class")!="android.widget.Button" for n in tree.iter("node")):break
+        time.sleep(1)
+    tap("^Chat sobre outros apps$")
+    time.sleep(2)
+    adb("input","keyevent","KEYCODE_HOME")
+    time.sleep(2)
+    assert pkg not in adb("dumpsys","media_projection")
+    assert "LIA Floating Chat" in adb("dumpsys","window","windows"),"No floating window on Home"
+    print("Android 35: LIA overlay window is on Home without projection")
+    def control(predicate,click=True,tries=5):
+        for _ in range(tries):
+            tree=android_ui()
+            for e in tree.iter("node"):
+                if e.get("package")==pkg and predicate(e):
+                    a,b,c,d=map(int,re.findall(r"\d+",e.get("bounds")))
+                    if click:adb("input","tap",str((a+c)//2),str((b+d)//2))
+                    return True
+            time.sleep(.5)
+        return False
+    assert control(lambda e:e.get("class")=="android.widget.EditText"),"Missing editor on Home"
+    adb("input","text","15-4")
+    adb("input","keyevent","KEYCODE_ENTER")
+    if not control(lambda e:e.get("class")=="android.widget.TextView" and e.get("text")=="15-4",False,2):
+        assert control(lambda e:e.get("text")=="Enviar"),"Missing send button"
+    assert control(lambda e:re.search(r"\b11\b",e.get("text","")) is not None,False,21),"Did not receive 11 in the floating window"
+    print("Android 35: typed on Home and received 11 from production.")
+    # Verify the panel stays up above an unrelated activity.
+    adb("am","start","-W","-a","android.settings.SETTINGS")
+    time.sleep(2)
+    assert "LIA Floating Chat" in adb("dumpsys","window","windows")
+    assert control(lambda e:e.get("content-desc")=="Minimizar conversa")
+    assert control(lambda e:e.get("content-desc")=="Expandir conversa")
+    assert control(lambda e:e.get("content-desc")=="Fechar chat flutuante")
+    time.sleep(1)
+    assert "LIA Floating Chat" not in adb("dumpsys","window","windows")
+    print("Android 35: switched app, minimized, expanded and closed the panel.")
+finally:
+    adb("am","force-stop",pkg)
+    adb("appops","set",pkg,"SYSTEM_ALERT_WINDOW","default")
