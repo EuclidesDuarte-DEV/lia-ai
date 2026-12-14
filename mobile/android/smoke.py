@@ -70,6 +70,13 @@ else:
     print("PiP unverified on this emulator")
 adb("input","keyevent","KEYCODE_HOME")
 assert "dev.liaai.mobile" in adb("dumpsys","media_projection"), "Projection lost on Home"
+# Collect only the clean launcher of this disposable emulator, before web activity.
+time.sleep(2)
+home_stack = adb("dumpsys","activity","activities")
+assert "mode=pinned" in home_stack and "dev.liaai.mobile/.AvatarActivity" in home_stack, "Missing PiP on Home"
+print("Android Home confirmed a pinned activity with the LIA avatar.")
+with open("lia-android-home.png","wb") as screenshot:
+    subprocess.run(["adb","exec-out","screencap","-p"],stdout=screenshot,check=True)
 # Wait out the launcher transition. Starting an activity during the Home
 # animation can send it straight back to the background.
 def resume_from_home(package,component=None):

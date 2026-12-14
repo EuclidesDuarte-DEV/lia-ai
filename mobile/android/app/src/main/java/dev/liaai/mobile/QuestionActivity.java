@@ -2,7 +2,35 @@ package dev.liaai.mobile;
 import android.app.*;import android.os.*;import android.content.*;import android.widget.*;import android.view.*;import android.text.InputFilter;
 public class QuestionActivity extends Activity {
  private EditText input;
+ private android.webkit.WebView chat;
+ private void openChat(){
+  if(getSystemService(KeyguardManager.class).isDeviceLocked()){finishAndRemoveTask();return;}
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  chat=new android.webkit.WebView(this);
+  chat.getSettings().setJavaScriptEnabled(true);
+  chat.getSettings().setDomStorageEnabled(true);
+  chat.getSettings().setAllowFileAccess(false);
+  chat.getSettings().setAllowContentAccess(false);
+  chat.setWebViewClient(new android.webkit.WebViewClient(){
+   @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){
+    return !MainActivity.trusted(request.getUrl().toString());
+   }
+  });
+  LinearLayout root=new LinearLayout(this);
+  root.setOrientation(LinearLayout.VERTICAL);
+  Button close=new Button(this);close.setText("Fechar conversa");close.setOnClickListener(v->finishAndRemoveTask());
+  root.addView(close);root.addView(chat,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+  getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,(int)(getResources().getDisplayMetrics().heightPixels*0.78));
+  getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+  String thread=getSharedPreferences("companion",MODE_PRIVATE).getString("thread","");
+  chat.loadUrl("https://"+MainActivity.HOST+"/conversar?companhia=1"+(MainActivity.validThread(thread)?"&chat="+thread:""));
+ }
+ @Override protected void onDestroy(){
+  if(chat!=null){chat.stopLoading();((ViewGroup)chat.getParent()).removeView(chat);chat.destroy();chat=null;}
+  super.onDestroy();
+ }
  @Override public void onCreate(Bundle b){super.onCreate(b);
+  if(!CaptureService.isActive() && "talk".equals(getIntent().getAction())){openChat();return;}
   if(!CaptureService.isActive()){Toast.makeText(this,"Abra a LIA e autorize a tela primeiro.",Toast.LENGTH_LONG).show();finishAndRemoveTask();return;}
   final boolean visual="ask".equals(getIntent().getAction());
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(20,20,20,20);
