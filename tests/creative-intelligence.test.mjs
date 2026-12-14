@@ -30,3 +30,18 @@ test('research respects authorization before fetching',async()=>{
  const result=await automaticCreativeResearch(e,'Crie Vingadores',async()=>{calls++;throw Error('unexpected');},{authorize:async()=>false});
  assert.equal(result.status,'disabled');assert.equal(calls,0);
 });
+
+test('scene composition sends both actual reference images to FLUX, not just their labels',async()=>{
+ const {composeOpeningFrame}=await import('../src/media-quality.mjs');
+ const inputs=[{bytes:new Uint8Array([1,2,3]),mime:'image/png',label:'Vingadores'},{bytes:new Uint8Array([4,5,6]),mime:'image/jpeg',label:'Doutor Destino'}];
+ const ai={run:async(_,args)=>{
+  const form=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();
+  assert.match(form.get('prompt'),/Image 0 is a visual reference for Vingadores/);
+  assert.match(form.get('prompt'),/Image 1 is a visual reference for Doutor Destino/);
+  assert.deepEqual([...new Uint8Array(await form.get('input_image_0').arrayBuffer())],[1,2,3]);
+  assert.deepEqual([...new Uint8Array(await form.get('input_image_1').arrayBuffer())],[4,5,6]);
+  assert.equal(form.has('input_image_2'),false);
+  return {image:'YWJj'};
+ }};
+ assert.equal(await composeOpeningFrame(ai,'Vingadores contra Doutor Destino',inputs,'landscape','',undefined,'text-image'),'YWJj');
+});
