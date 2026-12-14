@@ -1341,3 +1341,25 @@ test('panel enables no guest access by itself and loses it when visitors are dis
  const send=()=>req(e,root,'POST',{question:'Olá'},'',{authorization:'Bearer '+token});
  assert.equal((await send()).status,200);e.LIA_GUEST_ENABLED='false';assert.equal((await send()).status,403);
 });
+
+test('frame-first video rejects incompatible or unverified opening image before contacting GPU',async()=>{
+ for(const verdict of ['mismatch','unknown']){
+  const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+  let composed=0,reviewed=0,external=0;
+  e.AI.run=async(model,args)=>{
+   if(model.includes('flux-2-klein')){composed++;return {image:png};}
+   const system=args.messages[0].content;
+   if(system.includes('verdict')){reviewed++;return {response:JSON.stringify({verdict,reason:'Personagens ausentes.'})};}
+   if(system.includes('subjects'))return {response:'{"subjects":[]}'};
+   return {response:'{"scene":"Two distinct characters in combat."}'};
+  };
+  const original=globalThis.fetch;globalThis.fetch=async()=>{external++;throw Error('GPU must not run');};
+  try{
+   const response=await req(e,'/api/workspace/video/free','POST',{prompt:'Crie um vídeo de dois heróis lutando.',confirm_external:true,prepare_scene:true},a);
+   assert.equal(response.status,422);
+   assert.equal((await response.json()).code,verdict==='mismatch'?'CREATIVE_FRAME_MISMATCH':'CREATIVE_FRAME_UNVERIFIED');
+   assert.ok(composed>=1);assert.ok(reviewed>=1);assert.equal(external,0);
+  }finally{globalThis.fetch=original;}
+ }
+});
