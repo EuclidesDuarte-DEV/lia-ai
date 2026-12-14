@@ -376,7 +376,7 @@ test('image generation calls semantic planner and preserves original user intent
  const calls=[];
  e.AI.run=async(model,args)=>{calls.push({model,args});if(model==='@cf/google/gemma-4-26b-a4b-it')return {response:JSON.stringify({scene:'A person running in a park, full body in frame.'})};return {image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))};};
  const r=await req(e,'/api/workspace/image','POST',{prompt:'Foto de uma pessoa coreendo no parque',quality:'fast'},a);
- assert.equal(r.status,200);assert.equal(calls.length,2);assert.match(calls[1].args.prompt,/correndo no parque/);assert.match(calls[1].args.prompt,/head and both feet visible/);assert.match(calls[1].args.prompt,/A person running in a park/);
+ assert.equal(r.status,200);const generation=calls.filter(x=>x.model==='@cf/black-forest-labs/flux-1-schnell');assert.equal(generation.length,1);assert.match(generation[0].args.prompt,/correndo no parque/);assert.match(generation[0].args.prompt,/head and both feet visible/);assert.match(generation[0].args.prompt,/A person running in a park/);assert.equal(calls.filter(x=>x.model==='@cf/google/gemma-4-26b-a4b-it').length,3);assert.equal((await r.json()).verification.verdict,'unknown');
 });
 
 test('image to video uses Gradio file upload and correct I2V endpoint, no external URL supplied by user',async()=>{
@@ -1052,6 +1052,7 @@ test('edited images send the authorized original as multipart, keep its account 
  assert.equal((await (await req(e,'/api/history','GET',undefined,b)).json()).reference_id,null);
  let calls=0;
  e.AI.run=async(model,args)=>{
+  if(model==='@cf/google/gemma-4-26b-a4b-it'){const system=args.messages[0].content;if(system.includes('subjects'))return {response:'{"subjects":[]}'};if(system.includes('verdict'))return {response:'{"verdict":"match","reason":"Fundo compatível no teste simulado."}'};return {response:'{"scene":"Preserve the original image."}'};}
   calls++;assert.match(model,/flux-2-klein-9b$/);
   const body=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();
   assert.deepEqual(Buffer.from(await body.get('input_image_0').arrayBuffer()),bytes);
@@ -1060,7 +1061,7 @@ test('edited images send the authorized original as multipart, keep its account 
  };
  assert.equal((await req(e,'/api/workspace/image','POST',request,b)).status,404);
  const result=await req(e,'/api/workspace/image','POST',request,a);assert.equal(result.status,200);
- const data=await result.json();assert.equal(data.reference_used,true);assert.equal(data.reference_id,id);
+ const data=await result.json();assert.equal(data.reference_used,true);assert.equal(data.reference_id,id);assert.equal(data.verification.verdict,'match');
  assert.equal((await req(e,data.image_url,'GET',undefined,b)).status,404);
  assert.equal((await req(e,'/api/workspace/image','POST',request,a)).status,429);
  assert.equal(calls,1);
