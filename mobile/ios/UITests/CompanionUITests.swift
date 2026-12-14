@@ -48,7 +48,9 @@ final class CompanionUITests: XCTestCase {
   if banner.waitForExistence(timeout:12) && banner.isHittable {
    recordNative("homeBanner")
    banner.press(forDuration:1)
+   Thread.sleep(forTimeInterval:1)
    recordNative("expandedNotice")
+   print("Expanded notification with LIA panel:",systemUI.staticTexts["lia-panel-title"].exists)
    let action=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label == 'Conversar'")).firstMatch
    if action.waitForExistence(timeout:4) && action.isHittable {action.tap()}
    recordNative("replyNotice")
@@ -64,7 +66,7 @@ final class CompanionUITests: XCTestCase {
       let send=systemUI.buttons["Enviar"].firstMatch
       if send.exists && send.isHittable {
        send.tap()
-       let result=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS '31' AND label CONTAINS[c] 'LIA'")).firstMatch
+       let result=systemUI.staticTexts.matching(NSPredicate(format:"label == '31' OR label CONTAINS '= 31'")).firstMatch
        let received=result.waitForExistence(timeout:22)
        print("Home notification answer received:",received)
        if received {recordNative("homeReply")}

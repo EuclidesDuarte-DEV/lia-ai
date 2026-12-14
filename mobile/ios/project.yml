@@ -11,6 +11,7 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Shared
       - path: ../../public/static/videos
         buildPhase: resources
         includes: ["*.mp4"]
@@ -41,6 +42,31 @@ targets:
       - target: Broadcast
       - target: SafariCompanion
       - target: LIAHome
+      - target: LIAPanel
+  LIAPanel:
+    type: app-extension
+    platform: iOS
+    sources: [Panel, Shared]
+    info:
+      path: Panel/Info.plist
+      properties:
+        CFBundleDisplayName: LIA AI
+        CFBundleShortVersionString: "0.25.0"
+        CFBundleVersion: "26"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.content-extension
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).PanelController"
+          NSExtensionAttributes:
+            UNNotificationExtensionCategory: lia.chat.category
+            UNNotificationExtensionInitialContentSizeRatio: 0.76
+            UNNotificationExtensionUserInteractionEnabled: true
+            UNNotificationExtensionDefaultContentHidden: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.panel
+        CODE_SIGN_ENTITLEMENTS: App/Group.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
   LIAHome:
     type: app-extension
     platform: iOS

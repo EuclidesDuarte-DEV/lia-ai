@@ -60,10 +60,10 @@ struct CompanionView: View {
       let ok=await CompanionNotifications.enable(after:6)
       guard !Task.isCancelled,showAvatar else{CompanionNotifications.disable();return}
       notificationChat=ok;pendingBanner=false
-      bannerMessage=ok ? "Vá à Tela de Início. Pressione o aviso e toque em Conversar." : "Permita notificações nos Ajustes."
+      bannerMessage=ok ? (CompanionNotifications.hasPanel ? "Painel ativo por até 30 min. Mantenha o aviso pressionado e toque em Conversar." : "Modo simples. Mantenha o aviso pressionado e toque em Conversar.") : "Permita notificações nos Ajustes."
      }
     }.disabled(pendingBanner)
-    Text(bannerMessage.isEmpty ? "As respostas podem aparecer nas prévias do iPhone." : bannerMessage).font(.caption)
+    Text(bannerMessage.isEmpty ? "O painel usa notificações. As respostas podem aparecer nas prévias do iPhone." : bannerMessage).font(.caption)
    }
    ScrollView {
    VStack(spacing:8) {
@@ -159,7 +159,11 @@ final class CompanionWeb:NSObject,ObservableObject,WKNavigationDelegate {
  }
  private func updateThread(_ url:URL?){
   let id=url.flatMap{URLComponents(url:$0,resolvingAgainstBaseURL:false)}?.queryItems?.first(where:{$0.name=="chat"})?.value
-  UserDefaults.standard.set(trusted(url) ? id.flatMap{UUID(uuidString:$0)?.uuidString.lowercased()} : nil,forKey:"liaActiveThread")
+  let next=trusted(url) ? id.flatMap{UUID(uuidString:$0)?.uuidString.lowercased()} : nil
+  if next != UserDefaults.standard.string(forKey:"liaActiveThread") || !trusted(url) {
+   Task { @MainActor in CompanionNotifications.disable() }
+  }
+  UserDefaults.standard.set(next,forKey:"liaActiveThread")
  }
  func webView(_ webView:WKWebView,didCommit navigation:WKNavigation!){updateThread(webView.url)}
  func trusted(_ url:URL?)->Bool {url?.scheme=="https" && url?.host==host && (url?.port==nil || url?.port==443) && url?.user==nil}

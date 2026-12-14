@@ -46,6 +46,9 @@ jobs:
           cd mobile/ios/build/simulator/Build/Products/Debug-iphonesimulator/LIAMobile.app
           test -s lia-parada.mp4
           test -s PlugIns/LIAHome.appex/portrait.jpg
+          test -s PlugIns/LIAPanel.appex/lia-panel.jpg
+          test -s PlugIns/LIAPanel.appex/LIAPanel
+          plutil -extract NSExtension.NSExtensionAttributes.UNNotificationExtensionCategory raw PlugIns/LIAPanel.appex/Info.plist | grep -Fx 'lia.chat.category'
           test -s Assets.car
           plutil -extract NSCameraUsageDescription raw Info.plist | grep -q 'câmera'
           plutil -extract NSMicrophoneUsageDescription raw Info.plist | grep -q 'microfone'

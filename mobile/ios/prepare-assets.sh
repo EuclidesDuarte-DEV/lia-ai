@@ -11,3 +11,5 @@ sips --cropToHeightWidth 720 720 --cropOffset 0 0 -s format png Widget/portrait.
 sips --resampleHeightWidth 1024 1024 "$asset/AppIcon.appiconset/lia.png"
 echo '{"info":{"author":"xcode","version":1}}' > "$asset/Contents.json"
 echo '{"images":[{"filename":"lia.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$asset/AppIcon.appiconset/Contents.json"
+
+sips --resampleHeightWidthMax 200 -s format jpeg "$asset/AppIcon.appiconset/lia.png" --out Panel/lia-panel.jpg

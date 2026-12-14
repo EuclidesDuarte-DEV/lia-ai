@@ -9,6 +9,8 @@ final class CompanionNotifications: NSObject, UIApplicationDelegate, UNUserNotif
  static let identifier = "lia.chat.session"
  static let consentKey = "liaNotificationChat"
 
+ @MainActor private static var generation=UUID()
+ @MainActor static var hasPanel:Bool {PanelAccess.current() != nil}
  func application(_ application:UIApplication,didFinishLaunchingWithOptions launchOptions:[UIApplication.LaunchOptionsKey:Any]?=nil)->Bool {
   let center=UNUserNotificationCenter.current()
   center.delegate=self
@@ -19,23 +21,39 @@ final class CompanionNotifications: NSObject, UIApplicationDelegate, UNUserNotif
  }
  @MainActor static func enable(after delay:TimeInterval=0) async -> Bool {
   let center=UNUserNotificationCenter.current()
+  let ticket=UUID()
+  generation=ticket
+  let thread=UserDefaults.standard.string(forKey:"liaActiveThread")
   do {
    guard try await center.requestAuthorization(options:[.alert,.sound]) else{return false}
+   guard generation==ticket,!Task.isCancelled else{return false}
+   PanelAccess.clear()
+   let entry=await linkPanel(thread)
+   guard generation==ticket,!Task.isCancelled,thread==UserDefaults.standard.string(forKey:"liaActiveThread") else{
+    if let entry {try? await entry.revoke()}
+    return false
+   }
+   var panelID:String?
+   if let entry {
+    do {try entry.save();panelID=entry.id}
+    catch{Task{try? await entry.revoke()}}
+   }
    UserDefaults.standard.set(true,forKey:consentKey)
-   guard !Task.isCancelled else{disable();return false}
-   try await publish("Mantenha pressionado e toque em Conversar para enviar uma pergunta.",delay:delay)
-   return true
-  }catch{disable();return false}
+   try await publish("Mantenha pressionado e toque em Conversar para enviar uma pergunta.",delay:delay,panel:panelID)
+   return generation==ticket && !Task.isCancelled
+  }catch{if generation==ticket{disable()};return false}
  }
  @MainActor static func disable(){
+  generation=UUID();PanelAccess.clear()
   UserDefaults.standard.set(false,forKey:consentKey)
   let center=UNUserNotificationCenter.current()
   center.removePendingNotificationRequests(withIdentifiers:[identifier])
   center.removeDeliveredNotifications(withIdentifiers:[identifier])
  }
- @MainActor private static func publish(_ message:String,delay:TimeInterval=0) async throws {
+ @MainActor private static func publish(_ message:String,delay:TimeInterval=0,panel:String?=nil) async throws {
   guard UserDefaults.standard.bool(forKey:consentKey) else{return}
   let content=UNMutableNotificationContent()
+  if let panel {content.userInfo=["panel":panel]}
   content.title="LIA AI"
   content.body=String(message.prefix(1200))
   content.categoryIdentifier=category
@@ -57,6 +75,15 @@ final class CompanionNotifications: NSObject, UIApplicationDelegate, UNUserNotif
    defer{completionHandler()}
    if action==Self.stop {Self.disable();return}
    guard action==Self.reply,let question,UserDefaults.standard.bool(forKey:Self.consentKey) else{return}
+   if let id=response.notification.request.content.userInfo["panel"] as? String {
+    // The system may route the keyboard straight to the app. Still enforce
+    // the grant bound to this banner and never fall back to a different chat.
+    guard let access=PanelAccess.current(id) else{Self.disable();return}
+    let result=try? await access.ask(question)
+    guard PanelAccess.current(id) != nil else{return}
+    try? await Self.publish(result ?? "Não recebi resposta. Verifique a conexão.",panel:id)
+    return
+   }
    // The OS may suspend this task. Never claim a response unless the request completed.
    var work:Task<Void,Never>?
    var background=UIBackgroundTaskIdentifier.invalid
