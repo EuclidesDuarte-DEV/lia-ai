@@ -118,7 +118,7 @@ export async function publicUpload(e,f,name){
  await DB(e,'INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',key,e.account.id,name,kind,content,now()).run();
  return json({id:key,name,type:kind,size:f.size,note:'Arquivo recebido na sua conta.'});
 }
-function frameError(frame){
+function frameError(frame,{scene=false}={}){
    const code=frame.attempts.at(-1)?.reason||'FRAME_PROVIDER_ERROR';
    const errors={
     FRAME_PROVIDER_CAPACITY:[503,'O editor está com capacidade temporariamente esgotada. Tente novamente mais tarde.'],
@@ -133,7 +133,8 @@ function frameError(frame){
     FRAME_PROVIDER_ERROR:[503,'O editor de imagens está indisponível.']
    };
    const [status,detail]=errors[code];
-   return json({ok:false,code,detail:detail+' Sua foto continua no chat.',attempts:frame.attempts},status);
+   const explanation=scene&&code==='FRAME_CONTENT'?'O provedor recusou a criação da cena original por suas regras de conteúdo. Não houve geração de vídeo. Revise o pedido ou escolha outra cena.':scene?detail+' Nenhuma GPU de vídeo foi acionada.':detail;
+   return json({ok:false,code,detail:explanation+' Suas referências continuam no chat.',attempts:frame.attempts,...(scene?{stage:'opening_scene',reference_mode:'description',video_started:false}:{})},status);
 }
 export async function publicTools(r,e,p,m){
  if(p==='/api/workspace/creative/references'&&m==='POST'){
@@ -256,13 +257,16 @@ export async function publicTools(r,e,p,m){
    try{const match=photo.body.match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!match)throw Error();const bytes=decode(match[2]),type=imageType(bytes);if(type!==match[1]||bytes.length>1200000)throw Error();reference={bytes,mime:'image/'+type};referenceData=photo.body;}catch{return err(422,'Foto de referência inválida.');}
   }
   // Historical images stay inside this account; their use in external generation requires consent.
-  let contextScene='',contextReferenceCount=0,sceneInputs=[];
+  let contextScene='',contextReferenceCount=0;
   if(d.confirm_context_reference===true&&d.confirm_external===true&&!reference){
    const refs=await creativeReferences(e,prompt);
    if(refs.length&&await quota(e,'creative-context',4,16)){
     contextScene=await describeCreativeReferences(e.AI,prompt,refs);
-    sceneInputs=refs.flatMap(x=>{try{const match=x.photo.match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!match)return [];const bytes=decode(match[2]);return imageType(bytes)===match[1]?[{bytes,mime:'image/'+match[1],label:x.label}]:[];}catch{return [];}});
-    contextReferenceCount=sceneInputs.length;
+    // Historical images are observations, not editing inputs. Their pixels are
+    // inspected by the visual model; only the resulting description conditions
+    // the new scene. Direct image editing remains a distinct explicit workflow.
+    contextReferenceCount=contextScene?refs.length:0;
+    if(!contextScene)return json({ok:false,code:'CREATIVE_REFERENCE_UNVERIFIED',detail:'Não consegui extrair as características das referências. Nenhuma GPU de vídeo foi acionada. Reenvie as fotos ou escolha criar apenas pelo texto.'},422);
    }
   }
   const sportsText=mediaIntent(prompt,'video').soccer;
@@ -315,13 +319,15 @@ export async function publicTools(r,e,p,m){
     signal.throwIfAborted();
     let syntheticOpening=false;
     if(!reference&&(contextReferenceCount>0||d.prepare_scene===true||wantsWebResearch(prompt)||web?.sources?.length>0)){
-     onStage('planning');
+     onStage('composing_scene');
      let frame,checked;
      for(let attempt=0;attempt<2;attempt++){
       if(!await quota(e,'video-opening-frame',4,12))return json({ok:false,code:'FRAME_QUOTA',detail:'Cota de preparação visual indisponível.'},429);
       const refinement=attempt?'\nCorrection: '+checked.reason+' Include all requested subjects in one coherent scene, preserving the requested color, style and distinct appearance.':'';
-      frame=await renderOpeningFrame(e.AI,prompt,sceneInputs.length?sceneInputs:null,aspect,groundedPlan+refinement,{purpose:'text-image',signal});
-      if(!frame.model)return frameError(frame);
+      const sceneGuide='Create an original still frame for the requested scene. Keep every explicitly requested character, costume, prop, style and composition. Distinct subjects in one coherent physical setting; no poster layout, collage, typography or unrelated footage. Show a plausible initial action pose. '+groundedPlan+refinement;
+      frame=await renderOpeningFrame(e.AI,prompt,null,aspect,sceneGuide,{purpose:'text-image',signal});
+      if(!frame.model)return frameError(frame,{scene:true});
+      onStage('reviewing_scene');
       const frameData='data:image/'+frame.format+';base64,'+frame.payload;
       if(!await quota(e,'creative-review',8,40))return json({ok:false,code:'CREATIVE_FRAME_UNVERIFIED',detail:'Cota de análise visual indisponível. Nenhuma GPU de vídeo foi acionada.'},429);
       checked=await reviewCreative(e.AI,prompt,[frameData],'opening image');
@@ -334,7 +340,7 @@ export async function publicTools(r,e,p,m){
     const {url,provider,profile,retried}=await generateFreeVideo(prompt,fetch,signal,{token,duration,quality,aspect,planned:groundedPlan,reference,onStage,modern:syntheticOpening?e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&duration>=1&&duration<=SPORTS_VIDEO_SECONDS:modern,allowAlternate,compact:!sportsText&&!syntheticOpening,detailedQueue:e.LIA_VIDEO_DETAILED_QUEUE!=='false'}),key=id();
     onStage('saving');
     try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
-    return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,context_reference_count:contextReferenceCount,synthetic_opening:syntheticOpening,research_sources:web?.sources||[],duration_seconds:duration,...profile,retried,temporary:true});
+    return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,context_reference_count:contextReferenceCount,context_reference_mode:contextReferenceCount?'description':null,synthetic_opening:syntheticOpening,research_sources:web?.sources||[],duration_seconds:duration,...profile,retried,temporary:true});
    }catch(error){
     const code=error?.name==='TimeoutError'?'FREE_VIDEO_TIMEOUT':error?.message;
     const errors={...tokenErrors,FREE_VIDEO_QUOTA:[429,'A cota externa da GPU gratuita foi atingida. Aguarde a renovação do provedor.'],FREE_VIDEO_AUTH:[503,'O Hugging Face exige autenticação para esta GPU. Uma conta gratuita autorizada é necessária.'],FREE_VIDEO_INPUT:[502,'O motor recusou os parâmetros de geração.'],FREE_VIDEO_ENDPOINT:[503,'A API pública de vídeo não está disponível neste endereço.'],FREE_VIDEO_OFFLINE:[503,'A GPU externa está offline ou com fila cheia.'],FREE_VIDEO_TIMEOUT:[504,'O motor excedeu o tempo de geração.'],FREE_VIDEO_TIMEOUT_SUBMIT:[504,'O servidor Hugging Face não aceitou a solicitação a tempo.'],FREE_VIDEO_TIMEOUT_QUEUE:[504,'O servidor não abriu a fila de geração a tempo.'],FREE_VIDEO_TIMEOUT_RENDER:[504,'O motor não concluiu a geração a tempo.'],FREE_VIDEO_RESULT:[502,'O motor retornou um resultado de vídeo inválido.'],FREE_VIDEO_FAILED:[502,'O provedor não aceitou a solicitação.'],FREE_VIDEO_REJECTED:[502,'O provedor de vídeo encerrou este pedido sem informar o motivo.'],FREE_VIDEO_CONTENT:[422,'O provedor recusou o conteúdo deste pedido.'],FREE_VIDEO_RESOURCE:[502,'A GPU não teve memória suficiente para esta configuração.'],FREE_VIDEO_INTERRUPTED:[502,'O fluxo de resposta foi interrompido sem confirmar o término do trabalho. Não repetimos automaticamente para evitar duplicidade.'],FREE_VIDEO_REDIRECT:[502,'O servidor retornou um redirecionamento não autorizado.'],FREE_VIDEO_NETWORK_SUBMIT:[503,'Falha na conexão ao enviar o pedido de vídeo.'],FREE_VIDEO_NETWORK_QUEUE:[503,'Falha na conexão ao abrir a fila do vídeo.'],FREE_VIDEO_NETWORK_RENDER:[503,'A conexão caiu durante a geração.'],FREE_VIDEO_REFERENCE:[502,'O motor não aceitou a foto de referência.'],FREE_VIDEO_TIMEOUT_UPLOAD:[504,'O envio da foto excedeu o tempo permitido.'],FREE_VIDEO_NETWORK_UPLOAD:[503,'Falha no envio da foto ao motor.'],FREE_VIDEO_STORAGE:[500,'O motor retornou um vídeo, mas não foi possível registrar o arquivo na LIA.']};
