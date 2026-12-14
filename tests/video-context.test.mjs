@@ -24,3 +24,20 @@ test('search strips generation clause before calling public providers',async()=>
  const {researchSubject}=await import('../src/image-references.mjs');
  assert.equal(researchSubject('Pesquise os Vingadores e o Doutor Destino. Crie um vídeo deles lutando.'),'os Vingadores e o Doutor Destino');
 });
+
+test('full multi-paragraph scene-first request is a video, not a standalone search',async()=>{
+ const prompt='Pesquise na internet os Vingadores originais da Marvel e o Doutor Destino.\n\nUse as duas imagens que enviei anteriormente apenas como referências visuais para analisar a aparência, os uniformes, as armaduras, as capas, os acessórios e as características individuais dos personagens.\n\nNão edite diretamente essas imagens e não use os cartazes como cena final.\n\nPrimeiro, crie uma cena original e cinematográfica mostrando Homem de Ferro, Capitão América, Thor, Hulk, Viúva Negra e Gavião Arqueiro enfrentando o Doutor Destino.\n\nPreserve as características visuais de cada personagem:\n- Homem de Ferro com armadura vermelha e dourada\n- Capitão América com uniforme azul e escudo\n- Thor com capa vermelha e martelo\n- Hulk grande, musculoso e verde\n- Viúva Negra com traje preto tático\n- Gavião Arqueiro com arco e aparência de combate\n- Doutor Destino com armadura metálica, máscara e capa verde\n\nMonte uma composição coerente, com todos os personagens visíveis em uma mesma cena, sem texto, sem pôster, sem colagem e sem pessoas aleatórias.\n\nVerifique se a cena inicial está correta. Se estiver correta, anime essa cena em um vídeo cinematográfico realista de 8 segundos, com luta dinâmica, movimentos corporais naturais, poderes, impacto visual e ação real entre os personagens.\n\nAntes de entregar o vídeo, analise se os personagens, a cena e a ação correspondem ao pedido. Se estiver incompatível, corrija antes de finalizar.';
+ assert.ok(prompt.length>400);
+ assert.equal(referenceVideoRequest(prompt,false),true);
+ const {route}=await import('../src/worker.mjs');
+ assert.equal(route(prompt).action,'video');
+ const {explicitResearchSubject}=await import('../src/image-references.mjs');
+ assert.equal(explicitResearchSubject(prompt),'os Vingadores originais da Marvel e o Doutor Destino');
+});
+test('staged routing distinguishes image-only, negated or informational requests',()=>{
+ assert.equal(referenceVideoRequest('Crie uma imagem. Depois anime essa cena em um vídeo.',false),true);
+ assert.equal(referenceVideoRequest('Pesquise sobre arte. Crie uma imagem. Não anime essa cena em um vídeo.',false),false);
+ assert.equal(referenceVideoRequest('Pesquise como animar essa cena em um vídeo.',false),false);
+ assert.equal(referenceVideoRequest('Pesquise sobre arte. Explique como criar um vídeo.',false),false);
+ assert.equal(referenceVideoRequest('Pesquise sobre arte. Crie uma imagem.',false),false);
+});
