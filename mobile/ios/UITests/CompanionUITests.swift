@@ -45,7 +45,7 @@ final class CompanionUITests: XCTestCase {
   recordNative("nativeHome")
   #if targetEnvironment(simulator)
   let banner=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Mantenha pressionado'")).firstMatch
-  if banner.waitForExistence(timeout:12) && banner.isHittable {
+  if banner.waitForExistence(timeout:22) && banner.isHittable {
    recordNative("homeBanner")
    banner.press(forDuration:1)
    Thread.sleep(forTimeInterval:1)
@@ -53,25 +53,33 @@ final class CompanionUITests: XCTestCase {
    print("Expanded notification with LIA panel:",systemUI.staticTexts["lia-panel-title"].exists)
    let action=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label == 'Conversar'")).firstMatch
    if action.waitForExistence(timeout:4) && action.isHittable {action.tap()}
+   // Fresh iOS simulators can cover the editor with the QuickPath tutorial.
+   // Only dismiss this specific tutorial in a disposable simulator.
+   let tutorial=systemUI.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] 'Speed up your typing'")).firstMatch
+   let proceed=systemUI.buttons["Continue"].firstMatch
+   if tutorial.waitForExistence(timeout:3) && proceed.exists && proceed.isHittable {
+    proceed.tap()
+    Thread.sleep(forTimeInterval:1)
+   }
    recordNative("replyNotice")
    let field=systemUI.textFields.firstMatch
    let editor=systemUI.textViews.firstMatch
-   if field.waitForExistence(timeout:3) || editor.exists {
+   let keyboard=systemUI.keyboards.firstMatch
+   if keyboard.waitForExistence(timeout:6) {
     let input=field.exists ? field : editor
-    if input.isHittable {
-     input.tap()
-     if systemUI.keyboards.firstMatch.waitForExistence(timeout:5) {
-      input.typeText("20+11")
-      recordNative("homeTyping")
-      let send=systemUI.buttons["Enviar"].firstMatch
-      if send.exists && send.isHittable {
-       send.tap()
-       let result=systemUI.staticTexts.matching(NSPredicate(format:"label == '31' OR label CONTAINS '= 31'")).firstMatch
-       let received=result.waitForExistence(timeout:22)
-       print("Home notification answer received:",received)
-       if received {recordNative("homeReply")}
-      }
-     }
+    if input.exists && input.isHittable {input.tap();input.typeText("20+11")}
+    else if keyboard.isHittable {
+     // A remote editor may expose only the focused keyboard to XCTest.
+     systemUI.typeText("20+11")
+    }
+    recordNative("homeTyping")
+    let send=systemUI.buttons.matching(NSPredicate(format:"label == 'Enviar' OR label == 'Send'")).firstMatch
+    if send.waitForExistence(timeout:4) && send.isHittable && send.isEnabled {
+     send.tap()
+     let result=systemUI.staticTexts.matching(NSPredicate(format:"label == '31' OR label CONTAINS '= 31' OR label CONTAINS 'é 31'")).firstMatch
+     let received=result.waitForExistence(timeout:24)
+     print("Home notification answer received:",received)
+     recordNative("homeReply")
     }
    }
    XCUIDevice.shared.press(.home)

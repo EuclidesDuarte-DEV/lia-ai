@@ -28,7 +28,12 @@ final class CompanionNotifications: NSObject, UIApplicationDelegate, UNUserNotif
    guard try await center.requestAuthorization(options:[.alert,.sound]) else{return false}
    guard generation==ticket,!Task.isCancelled else{return false}
    PanelAccess.clear()
-   let entry=await linkPanel(thread)
+   // The user can go Home immediately after accepting the notification.
+   // Give only the one-shot grant request a bounded background transition.
+   let request=Task { @MainActor in await linkPanel(thread) }
+   let grace=UIApplication.shared.beginBackgroundTask(withName:"LIA panel setup"){request.cancel()}
+   defer{if grace != .invalid {UIApplication.shared.endBackgroundTask(grace)}}
+   let entry=await withTaskCancellationHandler(operation:{await request.value},onCancel:{request.cancel()})
    guard generation==ticket,!Task.isCancelled,thread==UserDefaults.standard.string(forKey:"liaActiveThread") else{
     if let entry {try? await entry.revoke()}
     return false
