@@ -1363,3 +1363,38 @@ test('frame-first video rejects incompatible or unverified opening image before 
   }finally{globalThis.fetch=original;}
  }
 });
+
+test('historical references inform an original scene without sending their pixels to the editor; content refusals stop',async()=>{
+ const {e,sql}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+ for(const [id,label] of [['a'.repeat(32),'esses são os Vingadores'],['b'.repeat(32),'esse é o Doutor Destino']]){
+  sql.prepare('INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?)').run(id,'legacy-owner',label+'.png','image','data:image/png;base64,'+png,Math.floor(Date.now()/1000));
+  assert.equal((await req(e,'/api/assistant/route','POST',{message:label,has_image:true,reference_id:id},a)).status,200);
+ }
+ let analyzed=0,composed=0,external=0;
+ e.AI.run=async(model,args)=>{
+  if(model.includes('flux-2-klein')){
+   composed++;
+   const form=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();
+   assert.equal([...form.keys()].some(k=>k.startsWith('input_image_')),false);
+   assert.match(form.get('prompt'),/red armor and green cloak/);
+   throw Error('content moderation');
+  }
+  const system=args.messages[0].content;
+  if(system.includes('ALL relevant labeled references')){
+   analyzed++;
+   assert.equal(args.messages[1].content.filter(p=>p.type==='image_url').length,2);
+   return {response:'{"scene":"Distinct heroes with red armor and green cloak."}'};
+  }
+  if(system.includes('subjects'))return {response:'{"subjects":[]}'};
+  return {response:'{"scene":"Two groups face each other."}'};
+ };
+ const original=globalThis.fetch;globalThis.fetch=async()=>{external++;throw Error('GPU must not run');};
+ try{
+  const response=await req(e,'/api/workspace/video/free','POST',{prompt:'Crie um vídeo dos Vingadores contra Doutor Destino.',confirm_external:true,confirm_context_reference:true,prepare_scene:true},a);
+  assert.equal(response.status,422);
+  const data=await response.json();
+  assert.equal(data.code,'FRAME_CONTENT');assert.equal(data.video_started,false);
+  assert.equal(data.reference_mode,'description');assert.equal(analyzed,1);assert.equal(composed,1);assert.equal(external,0);
+ }finally{globalThis.fetch=original;}
+});
