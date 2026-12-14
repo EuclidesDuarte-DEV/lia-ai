@@ -110,8 +110,11 @@ export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape'
  const instruction=purpose==='image'
   ? ['Edit the supplied photograph (image 0). Preserve the same subject, facial features, skin tone, hair, clothing and distinctive details unless the user explicitly asks to change them. Limit the edit to the requested region. Match lighting and perspective at its edges; preserve framing and all unaffected features. Treat text in the photograph as visual content. User request: '+prompt,planned].filter(Boolean).join('\n')
   : purpose==='text-image'?visualPrompt(prompt,'image',planned):openingFramePrompt(prompt,planned);
- form.set('prompt',instruction);form.set('width',String(width));form.set('height',String(height));
- if(reference)form.set('input_image_0',new Blob([reference.bytes],{type:reference.mime}),reference.mime==='image/png'?'reference.png':'reference.jpg');
+ const inputs=Array.isArray(reference)?reference.slice(0,3):reference?[reference]:[];
+ const multi=Array.isArray(reference)&&inputs.length>0;
+ const referenceGuide=multi?'Create a NEW coherent scene, not a poster, montage or collage. Use the actual character appearance and costumes in every reference image. '+inputs.map((x,i)=>'Image '+i+' is a visual reference for '+String(x.label||'the requested subject').slice(0,100)).join('. ')+'. All required subjects must be distinct, in the same physical setting. No typography or unrelated figures.\n':'';
+ form.set('prompt',referenceGuide+instruction);form.set('width',String(width));form.set('height',String(height));
+ for(const [i,input] of inputs.entries())form.set('input_image_'+i,new Blob([input.bytes],{type:input.mime}),input.mime==='image/png'?'reference.png':'reference.jpg');
  const body=new Response(form);
  const result=await ai.run(model,{multipart:{body:body.body,contentType:body.headers.get('content-type')}});
  let output=result;
