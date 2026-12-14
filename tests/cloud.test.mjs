@@ -1398,3 +1398,27 @@ test('historical references inform an original scene without sending their pixel
   assert.equal(data.reference_mode,'description');assert.equal(analyzed,1);assert.equal(composed,1);assert.equal(external,0);
  }finally{globalThis.fetch=original;}
 });
+
+test('validated opening scene is streamed and retained even when animation quota fails',async()=>{
+ const {e}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+ e.AI.run=async(model,args)=>{
+  if(model.includes('flux-2-klein'))return {image:png};
+  const system=args.messages[0].content;
+  if(system.includes('verdict'))return {response:'{"verdict":"match","reason":"Cena compatível no teste simulado."}'};
+  if(system.includes('subjects'))return {response:'{"subjects":[]}'};
+  return {response:'{"scene":"Two distinct fictional heroes."}'};
+ };
+ const old=globalThis.fetch;globalThis.fetch=async()=>new Response('GPU quota exhausted',{status:429});
+ try{
+  const response=await req(e,'/api/workspace/video/free','POST',{prompt:'Crie um vídeo de dois heróis em um parque.',confirm_external:true,prepare_scene:true},a,{accept:'application/x-ndjson'});
+  const events=(await response.text()).trim().split('\n').map(x=>JSON.parse(x));
+  const frame=events.find(x=>x.stage==='scene_ready')?.info?.opening_frame_id;
+  assert.match(frame,/^[a-f0-9]{32}$/);
+  assert.equal(events.at(-1).data.code,'FREE_VIDEO_QUOTA');
+  assert.equal((await req(e,'/api/workspace/attachment/'+frame+'/image','GET',undefined,a)).status,200);
+  const other=await req(e,'/api/access/register','POST',{name:'Outra pessoa',email:'scene-preview-other@example.test',password:crypto.randomUUID()});
+  const b=other.headers.get('set-cookie').split(';')[0];
+  assert.equal((await req(e,'/api/workspace/attachment/'+frame+'/image','GET',undefined,b)).status,404);
+ }finally{globalThis.fetch=old;}
+});
