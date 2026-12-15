@@ -8,7 +8,7 @@ const replace=(a,b)=>{
 };
 const suffixes='xlsx|pptx|csv|json|html?|py|js|ts|css|java|cpp|sql|xml|yaml|yml|log|c|go|rs|php|jsx|tsx';
 html=html.replaceAll('.pdf,.docx,.txt,.md,','.pdf,.docx,.txt,.md,.'+suffixes.replace('html?','html|htm').split('|').join(',.')+',')
- .replace('creative56','creative57').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
+ .replace('creative56','creative57b').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
 replace('pdf|docx|txt|md|jpe?g|png|webp','pdf|docx|txt|md|jpe?g|png|webp|'+suffixes);
 replace('let selectedImageId = null;','let selectedImageId = null;\nlet referencePhotos=[];');
 replace('return [...selectedFileIds, ...(selectedImageId','return [...selectedFileIds,...referencePhotos, ...(selectedImageId');
@@ -46,17 +46,9 @@ replace(/  \} catch \(_\) \{ if\(!referenceVideoRequest\(message[^\n]*\n  if\(re
   if(decision.action==='workflow'){
    await runWorkflow(decision,message,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos);return true;
   }
-  if(extraPhotos.length){
-   makeSentMessage(message,imageIdAtSend);
-   for(const id of extraPhotos)makeSentMessage('Referência adicional',id);
-   dom.input.value='';
-   const answer=makeMessage('assistant','Comparando as fotos…');
-   try{
-    const data=await (await fetchOk('/api/workspace/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:message,file_id:imageIdAtSend,reference_ids:extraPhotos})})).json();
-    renderRichAnswer(answer,data.response);
-   }catch(error){smartText(answer,error.message);}
-   return true;
-  }`);
+  if(extraPhotos.length)return false;`);
+replace('makeSentMessage((typed || message)',"for(const [index,id] of extraPhotos.entries())makeSentMessage('Referência '+(index+1),id);\n  makeSentMessage((typed || message)");
+replace('file_id:imageIdAtSend,\n          question:',"file_id:imageIdAtSend,reference_ids:extraPhotos,panel:await comparisonPanel([...extraPhotos,imageIdAtSend],controller.signal),\n          question:");
 replace('wrap.append(a); holder.append(wrap); dom.chat.scrollTop','wrap.append(a); holder.append(wrap); if(kind==="image")reuseGenerated(node,url); dom.chat.scrollTop');
 replace('async function editReferenceImage(sourceId,prompt){','async function editReferenceImage(sourceId,prompt,extra=[]){');
 replace("form.set('reference_id',sourceId);form.set('prompt',prompt);","for(const id of extra)form.append('reference_ids',id);\n form.set('reference_id',sourceId);form.set('prompt',prompt);");

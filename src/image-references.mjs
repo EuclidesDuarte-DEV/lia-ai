@@ -2,10 +2,10 @@
 // sent after user opt-in. Never forward attachments, private history or secrets.
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const clean=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/[\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim();
-export function referenceQuery(prompt){
+export function referenceQuery(prompt,minLength=8){
  const t=clean(prompt);
- if(t.length<8||t.length>500||/https?:|@|\b\d{5,}\b|\b(?:cpf|rg|senha|password|token|api[_ -]?key|endereco|telefone|whatsapp|meu|minha|meus|minhas|nosso|nossa|privado|particular|paciente|cliente)\b/i.test(normalize(t)))return '';
- return t.replace(/^(?:(?:por favor|pesquise|pesquisar|na internet|na web|e|crie|cria|gere|gera|gerar|faca|faça|quero|uma?|imagem|foto|fotografia|video|vídeo|de|do|da|realista)\s*[, ]*)+/i,'').trim().slice(0,180);
+ if(t.length<minLength||t.length>500||/https?:|@|\b\d{5,}\b|\b(?:cpf|rg|senha|password|token|api[_ -]?key|endereco|telefone|whatsapp|meu|minha|meus|minhas|nosso|nossa|privado|particular|paciente|cliente)\b/i.test(normalize(t)))return '';
+ return t.replace(/^(?:(?:por favor|pesquise|pesquisar|na internet|na web|e|crie|cria|gere|gera|gerar|faca|faça|quero|uma?|imagem|foto|fotografia|video|vídeo|de|do|da|realista)\b[\s,]+)+/i,'').trim().slice(0,180);
 }
 function safePage(s){try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}}
 export async function imageReferences(prompt,enabled,fetcher=fetch){
@@ -53,7 +53,7 @@ async function wikiPages(term,fetcher){
  const url=new URL('https://pt.wikipedia.org/w/api.php');
  url.search=new URLSearchParams({action:'query',generator:'search',gsrsearch:term,gsrlimit:'3',gsrnamespace:'0',prop:'extracts|pageimages|info',exintro:'1',explaintext:'1',exchars:'1000',piprop:'thumbnail',pithumbsize:'320',pilicense:'free',inprop:'url',format:'json',formatversion:'2'});
  const r=await fetcher(url,{headers:wikiHeaders,signal:AbortSignal.timeout(8000),redirect:'error'});
- if(!r.ok)throw Error('WIKI_UNAVAILABLE');
+ if(!r.ok)throw Error(r.status>=500?'WIKI_INDEX_UNAVAILABLE':'WIKI_UNAVAILABLE');
  return ((await r.json()).query?.pages||[]).filter(p=>Number.isInteger(p.pageid)&&typeof p.title==='string'&&typeof p.extract==='string'&&p.extract.trim()).sort((a,b)=>(a.index??999)-(b.index??999)).slice(0,3);
 }
 function safeWikiPhoto(raw){
@@ -74,7 +74,7 @@ async function describePublicPhoto(ai,raw,fetcher){
 }
 // General search is only active after a free account key is configured and a hard monthly allowance is reserved.
 export async function searchWeb(e,term,fetcher=fetch){
- if(!referenceQuery(term))return {sources:[],scope:'blocked_private'};
+ if(!referenceQuery(term,3))return {sources:[],scope:'blocked_private'};
  if(e.LIA_TAVILY_FREE_ENABLED==='true'&&typeof e.LIA_TAVILY_API_KEY==='string'&&e.LIA_TAVILY_API_KEY.length>12){
   try{
    const month=new Date().toISOString().slice(0,7),k='web:tavily:'+month;
@@ -85,7 +85,7 @@ export async function searchWeb(e,term,fetcher=fetch){
    }
   }catch{}
  }
- try{const pages=await wikiPages(term,fetcher);return {sources:pages.map(p=>({title:clean(p.title).slice(0,160),url:'https://pt.wikipedia.org/?curid='+p.pageid,extract:clean(p.extract).slice(0,1000),provider:'Wikipédia'})),scope:'encyclopedia',pages};}catch{return {sources:[],scope:'unavailable'};}
+ try{const pages=await wikiPages(term,fetcher).catch(e=>{if(e.message==='WIKI_INDEX_UNAVAILABLE')return null;throw e});if(!pages)return {sources:await articleSummary(term,fetcher),scope:"encyclopedia"};return {sources:pages.map(p=>({title:clean(p.title).slice(0,160),url:'https://pt.wikipedia.org/?curid='+p.pageid,extract:clean(p.extract).slice(0,1000),provider:'Wikipédia'})),scope:'encyclopedia',pages};}catch{return {sources:[],scope:'unavailable'};}
 }
 export async function researchMedia(e,prompt,fetcher=fetch){
  const subject=researchSubject(prompt);
@@ -105,7 +105,7 @@ export async function researchMedia(e,prompt,fetcher=fetch){
 // Fallback restricted to bibliographic metadata from Crossref. No API key,
 // personal data, attachments, private conversation history or external URL input.
 export async function academicSources(term,fetcher=fetch){
- if(!referenceQuery(term)||term.length>110||/\b(?:hoje|agora|ontem|noticias|previsao|placar|cotacao)\b/.test(normalize(term).toLowerCase()))return [];
+ if(!referenceQuery(term,3)||term.length>110||/\b(?:hoje|agora|ontem|noticias|previsao|placar|cotacao)\b/.test(normalize(term).toLowerCase()))return [];
  const url=new URL('https://api.crossref.org/works');
  url.search=new URLSearchParams({'query.title':term,rows:'4',select:'DOI,title,abstract,published,publisher'});
  try{
@@ -117,4 +117,46 @@ export async function academicSources(term,fetcher=fetch){
   return items.filter(x=>typeof x?.title?.[0]==='string'&&/^10\.\d{4,9}\/[-._;()a-z0-9/:]+$/i.test(x.DOI)&&words.some(w=>normalize(x.title[0]).toLowerCase().includes(w)))
    .map(x=>({title:clean(x.title[0]).slice(0,165),url:'https://doi.org/'+x.DOI,extract:clean([x.publisher,x.published?.['date-parts']?.[0]?.[0],x.abstract].filter(Boolean).join(' · ')).slice(0,850),provider:'Crossref'})).filter(x=>x.extract).slice(0,3);
  }catch{return []}
+}
+
+// Public article fallback. Titles are data, never URL paths supplied to fetch.
+async function articleSummary(term,fetcher){
+ if(!/^[\p{L}\d][\p{L}\d -]{2,95}$/u.test(term))return [];
+ const title=term[0].toUpperCase()+term.slice(1).replace(/ /g,'_');
+ const page=await fetcher('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title),{headers:wikiHeaders,signal:AbortSignal.timeout(3800),redirect:'error'});
+ if(!page.ok)return [];
+ const data=await page.json();
+ return Number.isSafeInteger(data.pageid)&&data.pageid>0&&data.type==='standard'&&clean(data.extract)&&clean(data.title)
+  ?[{title:clean(data.title).slice(0,160),url:'https://pt.wikipedia.org/?curid='+data.pageid,extract:clean(data.extract).slice(0,950),provider:'Wikipédia'}]:[];
+}
+
+// No query strings, user content, redirect following or stored answers.
+// A failed fetch can never be counted as a consulted source.
+export async function primarySources(term,fetcher=fetch){
+ if(!referenceQuery(term,3)||term.length>110)return [];
+ const q=normalize(term).toLowerCase();
+ if(/\b(?:hoje|agora|ontem|noticias|cotacao|preco|recentes|ultima|20\d{2})\b/.test(q))return [];
+ const topics=[[/\b(?:energia solar|paine[l] solar|fotovoltaic\w*|solar energy|solar power)\b/,/fotovoltaic/],
+ [/\beolic\w*\b/,/\beolic/],[/\bhidreletric\w*\b/,/hidreletric/],[/\bbiomassa\b/,/biomassa/]];
+ const found=topics.find(([matches])=>matches.test(q));
+ if(!found)return [];
+ const choices=[['Empresa de Pesquisa Energética · Fontes de energia','https://www.epe.gov.br/pt/abcdenergia/fontes-de-energia',found[1]]];
+ if(found===topics[0])choices.push(['Departamento de Energia dos EUA · Tecnologia fotovoltaica','https://www.energy.gov/cmei/systems/solar-photovoltaic-technology-basics',/photovoltaic/]);
+ const results=await Promise.allSettled(choices.map(async ([title,url,match])=>{
+  const r=await fetcher(url,{headers:{...wikiHeaders,Accept:'text/html'},redirect:'error',signal:AbortSignal.timeout(5500)});
+  if(!r.ok||!r.headers.get('content-type')?.includes('text/html')||!r.body)return;
+  const reader=r.body.getReader(),decoder=new TextDecoder();
+  let body='',length=0;
+  for(;;){
+   const {value,done}=await reader.read();if(done)break;
+   length+=value.byteLength;
+   if(length>700000){await reader.cancel();return;}
+   body+=decoder.decode(value,{stream:true});
+  }
+  body+=decoder.decode();
+  const lines=Array.from(body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi),m=>clean(m[1].replace(/&(?:nbsp|#160);/gi,' ').replace(/&amp;/g,'&')));
+  const extract=lines.filter(s=>s.length>=56&&match.test(normalize(s).toLowerCase())).slice(0,2).join(' ').slice(0,890);
+  if(extract)return {title,url,extract,provider:'institution'};
+ }));
+ return results.map(x=>x.value).filter(Boolean);
 }

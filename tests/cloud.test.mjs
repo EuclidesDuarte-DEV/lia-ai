@@ -1452,3 +1452,26 @@ test('V57 does not accept invalid machine output, mismatched reference ids or ex
  const missing=await req(e,'/api/workspace/image','POST',{prompt:'crie uma foto nova',reference_ids:['f'.repeat(32)]},a);
  assert.equal(missing.status,422);
 });
+test('V57 converts uploads without having a model rewrite user values',async()=>{
+ const {e,calls}=fixture(),cookie=await login(e);delete e.AI;e.CLOUD_AI_ENABLED='false';
+ for(const [name,body,request,format] of [
+  ['Consumo.csv','Mês;Energia\n"Janeiro";"80,5"\n"Fevereiro";90','Converta este CSV para Excel com fórmula de soma','xlsx'],
+  ['Energia.md','# Energia solar\n## Módulos\n- Geração elétrica\n## Rede\n- Inversor','Transforme este Markdown em uma apresentação PowerPoint','pptx'],
+  ['Notas.txt','Título\n## Consumo\nValor exato de 1,54 kWh.','Exporte o arquivo para Word e PDF','docx']
+ ]){
+  const form=new FormData();form.set('file',new File([body],name));
+  const up=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie},body:form}),e);
+  const {id}=await up.json();assert.ok(id);
+  const result=await (await req(e,'/api/assistant/route','POST',{message:request,has_documents:true,protocol:57},cookie)).json();
+  const targets=result.steps.at(-1).formats;assert.equal(targets[0],format);
+  const record=await (await req(e,'/api/workspace/document','POST',{format,request,also:targets.slice(1),source_ids:[id]},cookie)).json();
+  assert.equal(record.exact_conversion,true,JSON.stringify(record));
+  assert.equal(record.files.length,format==='docx'?2:1);
+  const file=await req(e,record.download_url,'GET',undefined,cookie);
+  assert.equal(file.status,200);
+  const text=await file.text();
+  if(format==='xlsx')assert.match(text,/<f>SUM\(B2:B3\)<\/f><v>170.5<\/v>/);
+  if(format==='docx')assert.match(text,/1,54 kWh/);
+ }
+ assert.equal(calls.length,0);
+});

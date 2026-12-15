@@ -17,7 +17,12 @@ export function mediaIntent(prompt,kind){
  const details=[];
  const soccer=/\b(?:dribl\w*|zagueir\w*|futebol|soccer|football|jogador|defender)\b/.test(n)&&/\b(?:dribl\w*|zagueir\w*|defender)\b/.test(n)&&!/\b(?:nao|sem|without|not)\b.{0,25}\b(?:dribl\w*|defender)\b/.test(n);
  if(soccer){details.push('A football player performing the requested dribble past a distinct, active opposing defender on the pitch. Keep the requested player, kit and setting, with the attacker and opponent clearly distinguishable. Show the ball close to the feet and realistic foot contact.');if(!crop)details.push('Wide sports camera framing: both players and the ball visible, including their feet. Show both complete bodies from head to boots with headroom and the primary face visible in three-quarter view. Keep the two players separated and in focus.');if(kind==='video')details.push('One continuous real-time match action: the defender approaches and blocks the path; the attacker feints, plants a foot, shifts weight, taps the ball sideways past the defender, then accelerates beyond him with the ball. The defender visibly pivots and pursues. Both players change their position on the grass relative to one another and the field markings; the ball rolls in response to each touch. Stable medium-wide sideline camera, lateral tracking only as needed.');}
- if(human&&running){
+ const quadruped=/\b(?:cachorr[oa]s?|caes|cao|cadela|gat[oa]s?|cavalos?|dog[s]?|cats?|puppy|horses?)\b/.test(n);
+ if(quadruped&&running){
+  if(!crop)details.push('Wide tracking shot. Keep each animal entirely inside the frame from nose to tail, with all paws in frame, visible ground, headroom and space ahead. Keep the subject under half the frame width.');
+  details.push(kind==='video'?'The animal runs forward. Four anatomically distinct legs flex, extend and push off in a natural stride. Paws contact and leave the ground. The body rises and falls, with the environment passing behind.':'Show a single natural running stride, four distinct articulated legs and realistic paw placement.');
+ }
+ if(human&&running&&!quadruped){
   details.push(subject+' running'+(/\b(?:parque|park)\b/.test(n)?' in a park':'')+'.');
   if(!crop)details.push('Wide full-body framing, head and both feet visible, enough space around the runner, natural athletic posture. Keep the requested clothing and appearance; if unspecified, ordinary appropriate running clothes. No isolated torso or unrelated fashion pose.');
   details.push(kind==='video'?'Show a sustained running gait, alternating arm and leg movement, natural foot contact, and forward movement through the requested environment. Track the runner continuously.':'Capture a clear mid-stride running pose, not a stationary portrait.');
@@ -27,7 +32,7 @@ export function mediaIntent(prompt,kind){
  if(kind==='video'&&/\b(?:conversando|dialogando|falando|talking|speaking)\b/.test(n))details.push('Keep gestures small, gaze directed at the listener. A speaking turn has changing lip shapes and brief pauses; the listener reacts without mirroring every mouth movement.');
  if(kind==='video'&&/\b(?:sorrindo|sorri|sorriso|smiling)\b/.test(n))details.push('Let the smile develop gradually through cheeks and eyes; preserve jaw shape and eye direction across frames.');
  if(human&&dance)details.push(kind==='video'?'Show continuous coordinated body movement matching the requested dance.':'Capture an expressive dance pose matching the request.');
- return {original,realistic,details,running,human,crop,soccer};
+ return {original,realistic,details,running,human,crop,soccer,quadruped};
 }
 export function visualPrompt(prompt,kind,planned=''){
  const i=mediaIntent(prompt,kind);
@@ -53,7 +58,7 @@ export function sportsVideoPrompt(prompt,planned=''){
 }
 export function videoNegativePrompt(prompt){
  const i=mediaIntent(prompt,'video');
- return 'worst quality, blurry, distorted anatomy, inconsistent motion, flicker, jitter, watermark, identity drift, duplicate limbs, rubber limbs'+(i.running&&i.human&&!i.crop?', cropped head, cropped feet, isolated torso, stationary fashion pose, frozen running motion':'')+(i.soccer?', missing defender, stationary background opponent, teleporting ball, fused players, ball clipping through feet'+(!i.crop?', cropped face, head out of frame, missing feet, isolated torso, studio portrait, talking head, headshot, static portrait, wrong team kit':''):'')+(/\b(?:zoom|ken burns|camera movement only)\b/i.test(i.original)&&!/\b(?:sem|no|without|evite|nao)\s+(?:o |um |a )?zoom\b/i.test(fold(i.original))?'':', still photograph with camera-only zoom, frozen subjects, slideshow');
+ return 'worst quality, blurry, distorted anatomy, inconsistent motion, flicker, jitter, watermark, identity drift, duplicate limbs, rubber limbs'+(i.running&&i.quadruped&&!i.crop?', cropped muzzle, missing feet, intersecting legs, skating paws, malformed animal anatomy':'')+(i.running&&i.human&&!i.crop?', cropped head, cropped feet, isolated torso, stationary fashion pose, frozen running motion':'')+(i.soccer?', missing defender, stationary background opponent, teleporting ball, fused players, ball clipping through feet'+(!i.crop?', cropped face, head out of frame, missing feet, isolated torso, studio portrait, talking head, headshot, static portrait, wrong team kit':''):'')+(/\b(?:zoom|ken burns|camera movement only)\b/i.test(i.original)&&!/\b(?:sem|no|without|evite|nao)\s+(?:o |um |a )?zoom\b/i.test(fold(i.original))?'':', still photograph with camera-only zoom, frozen subjects, slideshow');
 }
 export const PLANNER_MODEL='@cf/google/gemma-4-26b-a4b-it';
 export async function planMedia(ai,prompt,kind,photo=null){

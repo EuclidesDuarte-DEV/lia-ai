@@ -72,3 +72,33 @@ test('V57 validates editable PPTX, PDF, JSON and restricted spreadsheet formulas
  assert.throws(()=>renderFile('html','private','video-link'));
  assert.throws(()=>renderFile('py','private','docx'));
 });
+
+import {parseCsv} from '../src/conversions.mjs';
+import {referenceQuery,primarySources,searchWeb} from '../src/image-references.mjs';
+import {visualPrompt} from '../src/media-quality.mjs';
+test('V57 parsing protects text identifiers, rejects truncated imports and handles quoted values',()=>{
+ const a=parseCsv('Loja;ID;Preço\r\n"A;B";001;"12,30"\r\n"Loja ""Sul""";009;3');
+ assert.deepEqual(a.rows[1],['A;B','001',12.3]);
+ assert.equal(a.rows[2][0],'Loja "Sul"');
+ assert.throws(()=>parseCsv('A,B\n"Pendente,2'));
+ assert.throws(()=>parseCsv('A,B\nD,2,3'));
+});
+test('V57 public lookups use only validated pages and never remove the start of energia',async()=>{
+ assert.equal(referenceQuery('energia solar'),'energia solar');
+ const fetched=[];
+ const fetcher=async(u,o)=>{fetched.push(u);assert.equal(o.redirect,'error');
+  return new Response('<p>A eletricidade pode ser obtida com a luz que incide sobre os painéis fotovoltaicos.</p>',{headers:{'content-type':'text/html'}})};
+ assert.equal((await primarySources('minha senha energia solar',fetcher)).length,0);
+ assert.equal(fetched.length,0);
+ assert.equal((await primarySources('energia solar',fetcher)).length,1);
+ assert.ok(fetched.every(u=>!u.includes('?')));
+ assert.deepEqual(await primarySources('energia solar',async()=>new Response('Erro',{status:503})),[]);
+ const fallback=await searchWeb({},'energia solar',async u=>String(u).includes('/summary/')?Response.json({type:'standard',title:'Energia solar',pageid:23,extract:'Energia recebida do Sol'}):new Response('',{status:503}));
+ assert.match(fallback.sources[0].url,/curid=23$/);
+});
+test('V57 treats incomplete framing as a mismatch even for a moving animal',async()=>{
+ assert.match(visualPrompt('Cachorro correndo na rua','video'),/nose to tail/);
+ const ai={run:async()=>({response:JSON.stringify({verdict:'match',subjects:'match',action:'match',setting:'match',framing:'mismatch',reason:'O cão corre e sai da cena.'})})};
+ const review=await reviewCreative(ai,'Cachorro correndo na rua',Array.from(['AA','BB','CC'],s=>'data:image/jpeg;base64,'+s+'=='),'video',true);
+ assert.equal(review.verdict,'mismatch');assert.match(review.reason,/Enquadramento/);
+});

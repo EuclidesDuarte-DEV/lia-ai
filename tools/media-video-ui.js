@@ -206,20 +206,36 @@ async function sampleCreativeFrames(url,signal){
  try{
   const loaded=event('loadeddata');video.src=url;video.load();await loaded;
   if(!Number.isFinite(video.duration)||video.duration<=0||!video.videoWidth||!video.videoHeight)throw Error('Vídeo inválido');
-  const canvas=document.createElement('canvas'),scale=Math.min(1,448/Math.max(video.videoWidth,video.videoHeight));canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
-  const ctx=canvas.getContext('2d',{alpha:false}),frames=[];
-  for(const fraction of [.12,.5,.88]){
-   const at=video.duration*fraction;if(Math.abs(video.currentTime-at)>.015){const seek=event('seeked');video.currentTime=at;await seek;}
-   ctx.drawImage(video,0,0,canvas.width,canvas.height);
-   const jpeg=canvas.toDataURL('image/jpeg',.66);if(jpeg.length>135000)throw Error('Quadro muito grande');frames.push(jpeg);
+  // Adjacent pairs expose strides even when periodically spaced samples coincide.
+  const scale=Math.min(1,336/Math.max(video.videoWidth,video.videoHeight));
+  const w=Math.max(1,Math.round(video.videoWidth*scale)),h=Math.max(1,Math.round(video.videoHeight*scale));
+  const canvas=document.createElement('canvas');canvas.width=2*w+4;canvas.height=3*(h+4);
+  const ctx=canvas.getContext('2d',{alpha:false}),poses=new Set();
+  let row=0;
+  for(const fraction of [.06,.43,.82]){
+   for(let column=0;column<2;column++){
+    const at=video.duration*fraction+column*Math.min(.19,video.duration*.135);
+    if(Math.abs(video.currentTime-at)>.01){const seek=event('seeked');video.currentTime=at;await seek;}
+    ctx.drawImage(video,column*(w+4),row*(h+4),w,h);
+    const pixels=ctx.getImageData(column*(w+4),row*(h+4),w,h).data;
+    let hash=0;
+    for(let i=0;i<pixels.length;i+=124)hash=(Math.imul(hash,31)+pixels[i])|0;
+    poses.add(hash);
+   }
+   row++;
   }
-  return frames;
+  if(poses.size<3)throw Error('Quadros repetidos');
+  for(const quality of [.73,.52,.36]){
+   const strip=canvas.toDataURL('image/jpeg',quality);
+   if(strip.length<=380000)return [strip];
+  }
+  throw Error('Sequência muito grande');
  }finally{video.removeAttribute('src');video.load();}
 }
 async function verifyCreativeClip(url,prompt,signal){
  try{
   const frames=await sampleCreativeFrames(url,signal);
-  const response=await fetchOk('/api/workspace/creative/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,frames}),signal});
+  const response=await fetchOk('/api/workspace/creative/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,frames,layout:'sequence6'}),signal});
   const result=await response.json();
   return ['match','mismatch','unknown'].includes(result.verdict)?result:{verdict:'unknown'};
  }catch{return {verdict:'unknown'};}

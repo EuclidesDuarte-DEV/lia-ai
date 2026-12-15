@@ -103,7 +103,7 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
   if(subject&&!contains(value,subject))value+=' — Assunto: '+subject;
   if(!hasImage&&/\b(?:ele[s]?|ela[s]?|del[ae]s?|anterior|continue|continua|refaz|refaca|mesmo)\b/.test(fold(value))){
    const refer=kind==='video'&&prior?.video||antecedent?.user;
-   if(refer&&!subject)value=refer.slice(0,1600)+'\nPedido atual: '+value;
+   if(refer&&!subject&&!privateData.test(fold(refer)))value=refer.slice(0,1600)+'\nPedido atual: '+value;
   }
   return value.slice(0,6000);
  }
@@ -143,7 +143,7 @@ export async function planTools(e,d,legacy,allowModel){
  const history=await recentTurns(e,4);
  const info={hasImage,hasDocuments,prior,history,legacy};
  const fallback=assemble(request,info);
- if(!hasImage&&!hasDocuments&&prior?.video&&/^(?:continue|continua|estenda|prossiga|mais [0-9]+ segundos|continue o video|continue a cena)(?:[.!, ]|$)/.test(fold(request))&&!formatsIn(request).length&&!/\b(?:documento|texto|arquivo|relatorio|historia|resposta)\b/.test(fold(request))&&/video|cena|segundos/.test(fold(request))){
+ if(!hasImage&&!hasDocuments&&prior?.video&&!privateData.test(fold(prior.video))&&/^(?:continue|continua|estenda|prossiga|mais [0-9]+ segundos|continue o video|continue a cena)(?:[.!, ]|$)/.test(fold(request))&&!formatsIn(request).length&&!/\b(?:documento|texto|arquivo|relatorio|historia|resposta)\b/.test(fold(request))&&/video|cena|segundos/.test(fold(request))){
   return {action:'workflow',version:57,steps:[{kind:'video',continuation:true,prompt:(prior.video+'\nPedido atual: '+request).slice(0,6000)}]};
  }
  const ambiguous=(fallback.action==='chat'&&!/^(?:como |explique |how |o que |qual |quem |nao )/.test(fold(request)))||fallback.steps?.length>1||request.length>240||follows.test(fold(request));

@@ -80,7 +80,7 @@ async function runWorkflow(plan,message,docs,photo,names,consent,extra=[]){
      if(data.sources?.length)showSources(node,data.sources);
     }else if(step.kind==='analyze'){
      update('Lendo a referência visual…');
-     const d=await post('workspace/vision',{file_id:photo,reference_ids:extra,question:'Descreva apenas o que é visível e relevante para este pedido, sem prometer gerar arquivos. '+message.slice(0,2200)});
+     const d=await post('workspace/vision',{file_id:photo,reference_ids:extra,panel:await comparisonPanel([...extra,photo],controller.signal),question:'Descreva apenas o que é visível e relevante para este pedido, sem prometer gerar arquivos. '+message.slice(0,2200)});
      observation=d.response;update(observation);
     }else if(step.kind==='image'||step.kind==='edit'){
      const edit=step.kind==='edit';
@@ -164,4 +164,32 @@ function renderRichAnswer(node,text){
   if(i<lines.length-1)fragment.append('\n');
  }
  node.replaceChildren(fragment);
+}
+
+// Numbered panels keep upload order even on endpoints that attend to one
+// image per message. Original references remain separate for editing.
+async function comparisonPanel(ids,signal){
+ if(ids.length<2)return undefined;
+ if(ids.length>3||ids.some(id=>!/^[a-f0-9]{32}$/.test(id)))throw Error('Confira as fotos selecionadas.');
+ const canvas=document.createElement('canvas'),w=ids.length===2?520:380,h=480;
+ canvas.width=w*ids.length;canvas.height=h;
+ const ctx=canvas.getContext('2d',{alpha:false});
+ ctx.fillStyle='#191828';ctx.fillRect(0,0,canvas.width,h);
+ ctx.font='bold 21px sans-serif';ctx.fillStyle='white';
+ for(const [i,id] of ids.entries()){
+  const r=await fetchOk('/api/workspace/attachment/'+id+'/image',{signal});
+  const u=URL.createObjectURL(await r.blob());
+  try{
+   const img=new Image();img.src=u;await img.decode();
+   const s=Math.min((w-8)/img.naturalWidth,(h-44)/img.naturalHeight);
+   const width=img.naturalWidth*s,height=img.naturalHeight*s;
+   ctx.fillText(String(i+1),i*w+14,26);
+   ctx.drawImage(img,i*w+(w-width)/2,34+(h-34-height)/2,width,height);
+  }finally{URL.revokeObjectURL(u)}
+ }
+ for(const q of [.82,.58,.39]){
+  const panel=canvas.toDataURL('image/jpeg',q);
+  if(panel.length<=380000)return panel;
+ }
+ throw Error('As fotos não couberam no painel de comparação. Envie imagens menores.');
 }
