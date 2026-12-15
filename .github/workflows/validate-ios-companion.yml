@@ -1,0 +1,101 @@
+name: Validate iOS Companion prototype
+on:
+  push:
+    branches: [v2-cloud-rc1]
+    paths: ['mobile/ios/**', '.github/workflows/validate-ios-companion.yml']
+jobs:
+  simulator:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the installed iOS 26 toolchain when available
+        run: |
+          for version in 26.3 26.2 26.1 26.0; do
+            if test -d "/Applications/Xcode_$version.app"; then
+              sudo xcode-select -s "/Applications/Xcode_$version.app"
+              break
+            fi
+          done
+          xcodebuild -version
+      - name: Verify Portuguese wake command and local stop
+        run: |
+          cat mobile/ios/App/VoiceCommand.swift > "$RUNNER_TEMP/parse.swift"
+          cat >> "$RUNNER_TEMP/parse.swift" <<'SWIFT'
+          precondition(VoiceCommand.parse("LIA, o que é isso?") == .ask("o que é isso"))
+          precondition(VoiceCommand.parse("Lia, encerrar.") == .stop)
+          precondition(VoiceCommand.parse("Lia!") == .ignore)
+          precondition(VoiceCommand.parse("Minha família está aqui") == .ignore)
+          precondition(VoiceCommand.parse("Olá, Lia") == .ignore)
+          precondition(VoiceCommand.parse("Liana me ouviu?") == .ignore)
+          print("Portuguese voice command checks passed")
+          SWIFT
+          swift "$RUNNER_TEMP/parse.swift"
+      - name: Start iPhone simulator while compiling the app
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in runtime for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$DEVICE" || xcrun simctl list devices booted | grep -F "$DEVICE"
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+      - run: |
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          cd mobile/ios
+          bash prepare-assets.sh
+          xcodegen generate
+          xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build/simulator build
+      - name: Verify local clips and Home Screen widget
+        run: |
+          cd mobile/ios/build/simulator/Build/Products/Debug-iphonesimulator/LIAMobile.app
+          test -s lia-parada.mp4
+          test -s PlugIns/LIAHome.appex/portrait.jpg
+          test -s PlugIns/LIAPanel.appex/lia-panel.jpg
+          test -s PlugIns/LIAPanel.appex/LIAPanel
+          plutil -extract NSExtension.NSExtensionAttributes.UNNotificationExtensionCategory raw PlugIns/LIAPanel.appex/Info.plist | grep -Fx 'lia.chat.category'
+          test -s Assets.car
+          plutil -extract NSCameraUsageDescription raw Info.plist | grep -q 'câmera'
+          plutil -extract NSMicrophoneUsageDescription raw Info.plist | grep -q 'microfone'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lia-ios-simulator-only
+          path: mobile/ios/build/simulator/Build/Products/Debug-iphonesimulator/LIAMobile.app
+          retention-days: 3
+      - name: Install and launch the app on the booted iPhone
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" mobile/ios/build/simulator/Build/Products/Debug-iphonesimulator/LIAMobile.app
+          xcrun simctl launch "$DEVICE" dev.liaai.mobile
+          xcrun simctl get_app_container "$DEVICE" dev.liaai.mobile app
+          xcrun simctl launch "$DEVICE" com.apple.mobilesafari
+      - name: Exercise native controls and the production Safari page
+        run: |
+          cd mobile/ios
+          xcodebuild -project LIAMobile.xcodeproj -scheme LIAMobile -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO -derivedDataPath build/simulator -resultBundlePath "$RUNNER_TEMP/CompanionQA.xcresult" -only-testing:CompanionUITests test
+
+      - name: Open the native companion link after Safari has finished
+        run: xcrun simctl openurl "$DEVICE" 'liaai://acompanhar'
+
+      - name: Export only labeled screenshots from the disposable iPhone
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p ios-evidence
+          if test -d "$RUNNER_TEMP/CompanionQA.xcresult"; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/CompanionQA.xcresult" --output-path "$RUNNER_TEMP/lia-ui"
+            python3 - <<'PY'
+          from pathlib import Path
+          import json, shutil, os, re
+          root = Path(os.environ["RUNNER_TEMP"]) / "lia-ui"
+          for case in json.loads((root / "manifest.json").read_text()):
+              for item in case.get("attachments", []):
+                  match = re.match(r"LIAQA-(siteDock|siteTyping|siteReply|expandedNotice|replyNotice|safari|homeBanner|homeTyping|homeReply|voiceConsent|home|returned|closed|nativeOpen|nativeHome|nativeBack|widgetHomeMenu|widgetHome)", item.get("suggestedHumanReadableName",""))
+                  if match:
+                      file = root / Path(item["exportedFileName"]).name
+                      if file.suffix.lower() in (".jpg",".jpeg",".png",".heic"):
+                          shutil.copy(file, "ios-evidence/"+match.group(1)+file.suffix.lower())
+          PY
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: lia-ios-qa
+          path: ios-evidence
+          retention-days: 2
+          if-no-files-found: warn

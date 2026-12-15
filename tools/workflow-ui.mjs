@@ -1,0 +1,60 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const file='public/static/js/app.js',page='public/assistente.html';
+let js=readFileSync(file,'utf8'),html=readFileSync(page,'utf8');
+const replace=(a,b)=>{
+ const after=js.replace(a,()=>b);
+ if(js===after)throw Error('Missing V57 hook '+String(a).slice(0,60));
+ js=after;
+};
+const suffixes='xlsx|pptx|csv|json|html?|py|js|ts|css|java|cpp|sql|xml|yaml|yml|log|c|go|rs|php|jsx|tsx';
+html=html.replaceAll('.pdf,.docx,.txt,.md,','.pdf,.docx,.txt,.md,.'+suffixes.replace('html?','html|htm').split('|').join(',.')+',')
+ .replace('creative56','creative57c').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
+replace('pdf|docx|txt|md|jpe?g|png|webp','pdf|docx|txt|md|jpe?g|png|webp|'+suffixes);
+replace('let selectedImageId = null;','let selectedImageId = null;\nlet referencePhotos=[];');
+replace('return [...selectedFileIds, ...(selectedImageId','return [...selectedFileIds,...referencePhotos, ...(selectedImageId');
+replace('3 documentos e 1 foto por conversa','4 anexos, até 3 fotos ou 3 documentos');
+replace('if (allSelectedIds().length >= 4)',"if(referencePhotos.length>=2&&selectedImageId&&/\\.(?:jpe?g|webp|png)$/i.test(file.name))throw Error('Envie até três fotos de cada vez.');\n  if (allSelectedIds().length >= 4)");
+replace("file.type === 'image' && currentPhotoUrl","file.type === 'image'");
+replace("thumb.src = currentPhotoUrl;","thumb.src = id===selectedImageId&&currentPhotoUrl?currentPhotoUrl:'/api/workspace/attachment/'+id+'/image';");
+replace('fileRecords.delete(selectedImageId);','if(!referencePhotos.includes(selectedImageId))referencePhotos.push(selectedImageId);');
+replace("selectedImageId = res.id;","referencePhotos=referencePhotos.filter(id=>id!==res.id);selectedImageId = res.id;");
+replace('fileRecords.delete(id); refreshChips();',`referencePhotos=referencePhotos.filter(x=>x!==id);
+        if(!selectedImageId&&referencePhotos.length){
+         selectedImageId=referencePhotos.pop();currentPhotoUrl='/api/workspace/attachment/'+selectedImageId+'/image';
+        }
+        fileRecords.delete(id); refreshChips();`);
+replace('const docsAtSend = [...selectedFileIds];','const extraPhotos=imageIdAtSend?[...referencePhotos]:[];\n  const docsAtSend = [...selectedFileIds];');
+replace('if(!activePhoto&&requiresAttachedPhoto(typed))',"if(!activePhoto&&requiresAttachedPhoto(typed)&&!/(?:crie|gere|faça|cria|faz|create).*?(?:imagem|foto|image).*?(?:anim|v[ií]deo|transform)/is.test(typed))");
+replace('detachSentImage(imageIdAtSend);','if(extraPhotos.length)referencePhotos=[];\n  detachSentImage(imageIdAtSend);');
+replace(/    if \(\(imageIntent \|\| imageIdAtSend[^\n]*await tryChatTool[^\n]*/,`    if(!/^(?:oi|olá|ola|boa noite|bom dia|ok|obrigad[oa]|[0-9 .+*/()-]+)[.! ]*$/i.test(message)||imageIdAtSend||docsAtSend.length){
+     if(await tryChatTool(toolMessage,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos))return;
+    }`);
+replace('fileNames,referencePermission=false) {','fileNames,referencePermission=false,extraPhotos=[]) {\n  const routeTurn=state.activeTurn;');
+replace('message,has_image:Boolean(imageIdAtSend)','protocol:57,extra_photos:extraPhotos.length,message,has_image:Boolean(imageIdAtSend)');
+replace(/  \} catch \(_\) \{ if\(!referenceVideoRequest\(message[^\n]*\n  if\(referenceVideoRequest\(message[^\n]*\n  else if\(imageIdAtSend&&referenceEditRequest[^\n]*/,`  } catch (error) {
+    if(!referenceVideoRequest(message,!!imageIdAtSend)&&!imageIdAtSend&&!docsAtSend.length&&!/\\b(?:pdf|word|xlsx|planilha|pptx|arquivo|documento|video|vídeo|foto|imagem|relatório|pesquise|slides)\\b/i.test(message))return false;
+    if(imageIdAtSend&&!selectedImageId){
+     selectedImageId=imageIdAtSend;currentPhotoUrl='/api/workspace/attachment/'+imageIdAtSend+'/image';
+     fileRecords.set(imageIdAtSend,{id:imageIdAtSend,name:'Foto',type:'image'});referencePhotos=extraPhotos;refreshChips();
+    }
+    makeMessage('assistant','Não consegui verificar as ferramentas. Seu pedido continua no campo de envio. '+error.message);return true;
+  }
+  if(routeTurn!==state.activeTurn)return true;
+  if(decision.action==='clarify'){
+   makeSentMessage(message,imageIdAtSend);makeMessage('assistant',decision.question);dom.input.value='';return true;
+  }
+  if(decision.action==='workflow'){
+   await runWorkflow(decision,message,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos);return true;
+  }
+  if(extraPhotos.length)return false;`);
+replace('makeSentMessage((typed || message)',"for(const [index,id] of extraPhotos.entries())makeSentMessage('Referência '+(index+1),id);\n  makeSentMessage((typed || message)");
+replace('file_id:imageIdAtSend,\n          question:',"file_id:imageIdAtSend,reference_ids:extraPhotos,panel:await comparisonPanel([...extraPhotos,imageIdAtSend],controller.signal),\n          question:");
+replace('wrap.append(a); holder.append(wrap); dom.chat.scrollTop','wrap.append(a); holder.append(wrap); if(kind==="image")reuseGenerated(node,url); dom.chat.scrollTop');
+replace('async function editReferenceImage(sourceId,prompt){','async function editReferenceImage(sourceId,prompt,extra=[]){');
+replace("form.set('reference_id',sourceId);form.set('prompt',prompt);","for(const id of extra)form.append('reference_ids',id);\n form.set('reference_id',sourceId);form.set('prompt',prompt);");
+replace('updateMessage(answer, complete);publishTurn();','renderRichAnswer(answer,complete);publishTurn();');
+replace('updateMessage(answer, complete); // texto integral','renderRichAnswer(answer,complete); // texto integral');
+replace("makeMessage('assistant',t.assistant);state.history.push", "const previous=makeMessage('assistant',t.assistant);renderRichAnswer(previous,t.assistant);if(d.generated_image&&t.assistant.startsWith('Imagem gerada com IA.')&&t.id===d.turns.filter(x=>x.assistant.startsWith('Imagem gerada com IA.')).at(-1)?.id)appendResult(previous,'/api/workspace/image/'+d.generated_image+'/file','image','LIA.jpg');if(d.outputs?.length&&t.assistant.startsWith('Documento gerado em ')&&t.id===d.turns.filter(x=>x.assistant.startsWith('Documento gerado em ')).at(-1)?.id)offerDownloads(previous,d.outputs);state.history.push");
+js+='\n'+readFileSync('tools/workflow-client.js','utf8');
+writeFileSync(file,js);
+writeFileSync(page,html);

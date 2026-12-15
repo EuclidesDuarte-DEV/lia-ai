@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assemble,searchTopic,validateProposal,formatsIn} from '../src/orchestrator.mjs';
+import {renderFile} from '../src/artifacts.mjs';
+import {slideText} from '../src/office-reader.mjs';
+import {reviewCreative} from '../src/creative-intelligence.mjs';
+import {academicSources} from '../src/image-references.mjs';
+
+test('V57 orders research before a shared report with two representations',()=>{
+ const plan=assemble('Pesquise sobre energia solar, faça um relatório e coloque em Word e PDF');
+ assert.deepEqual(plan.steps.map(s=>s.kind),['research','document']);
+ assert.equal(plan.steps[0].query,'energia solar');assert.deepEqual(plan.steps[1].formats,['docx','pdf']);
+});
+test('V57 isolates the art brief, binds a video to its actual input and retains independent work',()=>{
+ const w=assemble('Pesquise sobre a Amazônia, crie uma imagem da floresta, transforme essa imagem em vídeo e faça um documento Word explicando a cena.');
+ assert.deepEqual(w.steps.map(x=>x.kind),['research','image','video','document']);
+ assert.equal(w.steps[2].fromImage,true);
+ assert.doesNotMatch(w.steps[1].prompt,/word|vídeo/i);
+ assert.equal(w.steps[0].query,'a Amazônia');
+});
+test('V57 routes typos, natural requests and other languages',()=>{
+ for(const [q,f] of [['faz um pfd pfv','pdf'],['fassa uma planilha exel','xlsx'],['Make a PowerPoint about clouds','pptx'],['Haz una presentación sobre el agua','pptx'],['me manda num arquivo Python','py'],['agora em JSON','json'],['cria um wrod','docx']]){
+  assert.deepEqual(assemble(q).steps?.at(-1)?.formats,[f],q);
+ }
+ assert.equal(assemble('faz um vidio de um cachorro no parque').action,'video');
+});
+test('V57 explicit edit, composition and analysis are different tasks',()=>{
+ assert.equal(assemble('Troque o fundo desta foto',{hasImage:true}).steps[0].kind,'edit');
+ assert.equal(assemble('Crie uma nova imagem usando essa foto como referência',{hasImage:true}).steps[0].kind,'image');
+ assert.equal(assemble('O que aparece nessa foto?',{hasImage:true}).action,'chat');
+ assert.equal(assemble('Como fazer um vídeo de um jogo?').action,'chat');
+ assert.equal(assemble('Não crie um vídeo').action,'chat');
+ assert.equal(assemble('Crie um roteiro para vídeo').action,'chat');
+ assert.equal(assemble('Resuma o PDF anexado',{hasDocuments:true}).action,'chat');
+ assert.equal(assemble('Converta este Word para PDF',{hasDocuments:true}).steps[0].formats.join(),'pdf');
+ assert.deepEqual(formatsIn('Faça um relatório em Word sem PDF'),['docx']);
+});
+test('V57 rejects unsupported actions, instructions in prior tool data and invented arguments',()=>{
+ for(const s of [[{kind:'delete',span:'foto'}],[{kind:'research',span:'outro tema'}],[{kind:'document',format:'exe',span:'foto'}]])assert.deepEqual(validateProposal({steps:s},'foto'),[]);
+ const h=[{user:'Crie um vídeo de uma bola vermelha'}];
+ assert.equal(assemble('Oi',{history:h,suggested:[{kind:'video',span:'Oi'}]}).action,'chat');
+ const x=validateProposal({steps:[{kind:'document',span:'arquivo',format:'pdf',url:'http://localhost',id:'evil'}]},'arquivo');
+ assert.deepEqual(x,[{kind:'document',span:'arquivo',format:'pdf'}]);
+});
+test('V57 limits external search to a public topic and never exports attachment contents',()=>{
+ for(const term of ['minha senha','cpf 123.456.789-90','a@b.com','meu anexo','token secreto','https://example.org','a'.repeat(400)])assert.equal(searchTopic('pesquise '+term),'');
+ assert.equal(assemble('Pesquise sobre energia solar e crie um PDF',{hasDocuments:true}).searchSkipped,true);
+});
+test('V57 only Crossref items with a matching title and valid DOI may appear as sources',async()=>{
+ const data=await academicSources('energia solar',async url=>{
+  assert.equal(url.hostname,'api.crossref.org');return Response.json({message:{items:[{DOI:'10.1234/x',title:['Energia solar'],publisher:'Editora'},{DOI:'javascript:bad',title:['Energia']},{DOI:'10.1234/y',title:['Outro tema']}]}});
+ });assert.equal(data.length,1);assert.equal(data[0].url,'https://doi.org/10.1234/x');
+});
+test('V57 refuses false-positive motion verification without independent action, scene and subject evidence',async()=>{
+ const frames=['QQ==','Qg==','Qw=='].map(x=>'data:image/jpeg;base64,'+x);
+ const review=async result=>reviewCreative({run:async()=>({response:JSON.stringify({verdict:'match',reason:'Três quadros analisados',...result})})},'um cão corre',frames,'video');
+ assert.equal((await review({})).verdict,'unknown');
+ assert.equal((await review({action:'mismatch'})).verdict,'mismatch');
+ assert.equal((await review({action:'match',setting:'match',subjects:'match'})).verdict,'match');
+});
+test('V57 validates editable PPTX, PDF, JSON and restricted spreadsheet formulas',async()=>{
+ const v=renderFile('pptx','# Energia\n## Inversor\n- Corrente contínua & alternada');
+ assert.match(await slideText(v.buffer),/Corrente contínua & alternada/);
+ await assert.rejects(slideText(v.slice(0,-10).buffer));
+ const read=b=>new TextDecoder().decode(b);
+ const doc=read(renderFile('docx','Título\n| A | B |\n| --- | --- |\n| 1 | 2 |'));
+ assert.match(doc,/<w:tbl>/);
+ assert.match(read(renderFile('pdf','Título')),/^%PDF/);
+ const sheet=read(renderFile('xlsx',JSON.stringify({rows:[['Produto','Preço'],['=HYPERLINK("x")',12],['B',8]],summary:'SUM'})));
+ assert.equal(sheet.match(/<f>/g).length,1);
+ assert.match(sheet,/<f>SUM\(B2:B3\)<\/f><v>20<\/v>/);
+ assert.throws(()=>renderFile('html','private','video-link'));
+ assert.throws(()=>renderFile('py','private','docx'));
+});
+
+import {parseCsv} from '../src/conversions.mjs';
+import {referenceQuery,primarySources,searchWeb} from '../src/image-references.mjs';
+import {visualPrompt} from '../src/media-quality.mjs';
+test('V57 parsing protects text identifiers, rejects truncated imports and handles quoted values',()=>{
+ const a=parseCsv('Loja;ID;Preço\r\n"A;B";001;"12,30"\r\n"Loja ""Sul""";009;3');
+ assert.deepEqual(a.rows[1],['A;B','001',12.3]);
+ assert.equal(a.rows[2][0],'Loja "Sul"');
+ assert.throws(()=>parseCsv('A,B\n"Pendente,2'));
+ assert.throws(()=>parseCsv('A,B\nD,2,3'));
+});
+test('V57 public lookups use only validated pages and never remove the start of energia',async()=>{
+ assert.equal(referenceQuery('energia solar'),'energia solar');
+ const fetched=[];
+ const fetcher=async(u,o)=>{fetched.push(u);assert.equal(o.redirect,'manual');
+  return new Response('<p>A eletricidade pode ser obtida com a luz que incide sobre os painéis fotovoltaicos.</p>',{headers:{'content-type':'text/html'}})};
+ assert.equal((await primarySources('minha senha energia solar',fetcher)).length,0);
+ assert.equal(fetched.length,0);
+ assert.equal((await primarySources('energia solar',fetcher)).length,1);
+ assert.ok(fetched.every(u=>!u.includes('?')));
+ assert.deepEqual(await primarySources('energia solar',async()=>new Response('Erro',{status:503})),[]);
+ const fallback=await searchWeb({},'energia solar',async u=>String(u).includes('/summary/')?Response.json({type:'standard',title:'Energia solar',pageid:23,extract:'Energia recebida do Sol'}):new Response('',{status:503}));
+ assert.match(fallback.sources[0].url,/curid=23$/);
+});
+test('V57 treats incomplete framing as a mismatch even for a moving animal',async()=>{
+ assert.match(visualPrompt('Cachorro correndo na rua','video'),/nose to tail/);
+ const ai={run:async()=>({response:JSON.stringify({verdict:'match',subjects:'match',action:'match',setting:'match',framing:'mismatch',reason:'O cão corre e sai da cena.'})})};
+ const review=await reviewCreative(ai,'Cachorro correndo na rua',Array.from(['AA','BB','CC'],s=>'data:image/jpeg;base64,'+s+'=='),'video',true);
+ assert.equal(review.verdict,'mismatch');assert.match(review.reason,/Enquadramento/);
+});
+
+test('V57 Workers-compatible research refuses redirects without sending secrets to another origin',async()=>{
+ const seen=[];
+ const fetcher=async(url,options)=>{
+  if(options.redirect!=='manual')throw Error('UNSUPPORTED_REDIRECT');
+  seen.push(new URL(url).hostname);
+  return new Response(null,{status:302,headers:{location:'https://untrusted.example/redirect'}});
+ };
+ const e={LIA_TAVILY_FREE_ENABLED:'true',LIA_TAVILY_API_KEY:crypto.randomUUID(),DB:{prepare:()=>({bind:()=>({first:async()=>({hits:1})})})}};
+ assert.deepEqual((await searchWeb(e,'energia solar',fetcher)).sources,[]);
+ assert.deepEqual(await academicSources('energia solar',fetcher),[]);
+ assert.deepEqual(await primarySources('energia solar',fetcher),[]);
+ assert.deepEqual(seen,['api.tavily.com','pt.wikipedia.org','api.crossref.org','www.epe.gov.br','www.energy.gov']);
+});
+
+test('V57 a negated command is never sent to a media engine, missing material prompts one question',()=>{
+ const r=assemble('Não gere vídeo, só uma imagem do parque');
+ assert.deepEqual(r.steps.map(x=>x.kind),['image']);assert.doesNotMatch(r.steps[0].prompt,/vídeo/);
+ assert.equal(assemble('troca a camisa pra azul',{hasImage:true}).steps[0].kind,'edit');
+ assert.equal(assemble('agora em PDF').action,'clarify');
+ assert.equal(assemble('agora em PDF',{prior:{format:'docx'}}).steps[0].previous,true);
+});
+test('V57 full body requires independent framing evidence even after a positive action review',async()=>{
+ const result={verdict:'match',reason:'O cão corre na grama.',framing:'match',anatomy:'match',action:'match',subjects:'match',setting:'match'};
+ const first='mostre o cachorro inteiro correndo no parque';
+ const frame=['data:image/jpeg;base64,AA=='];
+ for(const [inspection,expected] of [[{head:'cut'},'mismatch'],[null,'unknown'],[{head:'visible',feet:'visible',limbs:'natural'},'match']]){
+  let count=0;
+  const ai={run:async(m,{messages})=>{
+   if(count)assert.ok(!JSON.stringify(messages).includes(first));
+   return {response:JSON.stringify(count++?inspection:result)};}};
+  assert.equal((await reviewCreative(ai,first,frame,'video',true)).verdict,expected);
+  assert.equal(count,2);
+ }
+});
+
+test('V57 new media do not inherit a spreadsheet from an earlier turn',()=>{
+ const previous={prior:{format:'xlsx'}};
+ const task=assemble('Pesquise sobre a Lua, crie uma imagem dela, transforme essa imagem em vídeo e faça um documento Word explicando a cena.',previous);
+ assert.equal(task.steps.at(-1).previous,false);
+ const retry=assemble('Coloque essa pesquisa no Word e PDF',previous);
+ assert.equal(retry.steps.length,1);assert.equal(retry.steps[0].reuseResearch,true);
+ assert.equal(assemble('Agora em PDF',previous).steps[0].justFormat,true);
+});

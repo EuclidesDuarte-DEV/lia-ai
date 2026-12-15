@@ -1,0 +1,7 @@
+// Private learning controls. Only authenticated requests to this Worker.
+import {readFileSync,writeFileSync} from 'node:fs';
+const file=new URL('../public/neural.html',import.meta.url);
+let h=readFileSync(file,'utf8');
+if(!/<\/body>/i.test(h))throw Error('Neural panel body missing');
+h=h.replace(/<\/body>/i,'<section id="lia-learning-panel" style="max-width:1000px;margin:24px auto;padding:18px;border:1px solid #67708b;border-radius:16px"><h2>Neural — aprendizado privado e conexões</h2><p id="lia-learning-status" role="status">Carregando…</p><label style="display:block;margin:10px 0"><input type="checkbox" id="lia-recall" disabled> Permitir que a LIA recorde perguntas e respostas antigas da minha conta</label><p>Usa até 200 conversas anteriores recentes (90 dias), sem compartilhar seu histórico com outras contas. Desative quando quiser. Limpar conversa também elimina esse histórico de consulta.</p><label style="display:block;margin:10px 0"><input type="checkbox" id="lia-openai" disabled> Autorizar o motor OpenAI opcional a receber somente a pergunta atual quando eu escolher esse motor</label><p>Não envia automaticamente histórico, memórias ou anexos. Requer configuração e autorização de custos no projeto.</p><button type="button" id="lia-save-learning" disabled>Salvar preferências</button><h3>Conexões do conhecimento revisado</h3><div id="lia-graph-list"></div></section><script type="module" src="/static/js/lia-learning-panel.mjs?v=1"></script></body>');
+writeFileSync(file,h);

@@ -1,0 +1,66 @@
+name: Validate Android prototype
+on:
+  push:
+    branches: [v2-cloud-rc1]
+    paths: ['mobile/android/**', '.github/workflows/validate-mobile.yml']
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p mobile/android :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lia-mobile-android-debug
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Install and exercise the companion on Android 35
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sudo setfacl -m u:"$(id -un)":rw /dev/kvm
+          sdkmanager 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/lia-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --path "$ANDROID_AVD_HOME/lia-test.avd" -n lia-test -k 'system-images;android-35;google_apis;x86_64' --force
+          if [ ! -f "$ANDROID_AVD_HOME/lia-test.ini" ]; then
+            test -f "$ANDROID_AVD_HOME/lia-test.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/lia-test.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/lia-test.ini"
+          fi
+          emulator -list-avds | grep -Fx lia-test
+          adb start-server
+          emulator -avd lia-test -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader -no-metrics >/tmp/lia-emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          trap 'tail -60 /tmp/lia-emulator.log; kill "$EMULATOR_PID" || true' EXIT
+          for attempt in {1..60}; do
+            kill -0 "$EMULATOR_PID" || exit 1
+            if adb devices | grep -Eq '^emulator-.*[[:space:]]device$'; then break; fi
+            sleep 2
+          done
+          timeout 20 adb wait-for-device
+          for i in {1..100}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 3; done
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          adb shell pm grant dev.liaai.mobile android.permission.POST_NOTIFICATIONS
+          python3 -u mobile/android/smoke.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: lia-android-launcher
+          path: lia-android-home*.png
+          retention-days: 2
+          if-no-files-found: warn

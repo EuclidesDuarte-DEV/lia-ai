@@ -1,0 +1,15 @@
+{
+ "id": "/conversar",
+ "name": "LIA AI",
+ "short_name": "LIA AI",
+ "lang": "pt-BR",
+ "start_url": "/conversar?companhia=1&inicio=1",
+ "scope": "/conversar",
+ "display": "standalone",
+ "background_color": "#faf9fd",
+ "theme_color": "#6341ce",
+ "icons": [
+  {"src":"/static/lia-home-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"/static/lia-home-512.jpg","sizes":"512x512","type":"image/jpeg"}
+ ]
+}
