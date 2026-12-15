@@ -6,15 +6,15 @@ const aliases={
  csv:'csv',pptx:'pptx?|power ?point|powepoint|slides?|apresentacao|presentation|presentacion',txt:'txt|texto simples|plain text',
  md:'markdown|md',json:'json',html:'html?',py:'py|python',js:'js|javascript',ts:'typescript',css:'css',sql:'sql',java:'java',cpp:'c[+][+]|cpp'
 };
-const action=/\b(?:faz|faca|fassa|fas|cria|crie|criar|gera|gere|gerar|quero|queria|manda|mande|me da|preciso|gostaria|monta|monte|produz|produza|elabore|desenhe|prepare|escrev[ae]|transform[ae]|vira|export[ae]|converta|converte|passe|passa|coloc[ao]|coloque|salv[ea]|bota|entregue|refaz|refaca|edite|ajuste|corrija|troque|anime|animar|movimente|de vida|deixa|deixe|continue|continua|adicione|inclua|make|create|generate|write|save|turn|animate|convert|export|give|crea|haz|genera|convierte|quiero|hazme|dame|fais|cree|erstelle|gera[r]?)\b/;
+const action=/\b(?:faz|faca|fassa|fas|cria|crie|criar|gera|gere|gerar|quero|queria|manda|mande|me da|preciso|gostaria|monta|monte|produz|produza|elabore|desenhe|prepare|escrev[ae]|transform[ae]|vira|export[ae]|converta|converte|passe|passa|coloc[ao]|coloque|salv[ea]|bota|entregue|refaz|refaca|edite|ajuste|corrija|troque|troca|tira|remove|muda|mude|anime|animar|movimente|de vida|deixa|deixe|continue|continua|adicione|inclua|make|create|generate|write|save|turn|animate|convert|export|give|crea|haz|genera|convierte|quiero|hazme|dame|fais|cree|erstelle|gera[r]?)\b/;
 const video=/\b(?:videos?|vidios?|vidoes?|vids?|vdeo|vdos?|clipe|clip|animacao|animation|animacion|filme|movie|reels|anime|animar|movimente|de vida|animate)\b/;
 const image=/\b(?:imagem|imagen|images?|img|fotos?|photo|fotografia|retrato|portrait|picture|ilustracao|desenho|poster|arte|wallpaper|paisagem)\b/;
 const doc=/\b(?:relatorio|curriculo|documento|report|informe|carta|oficio|contrato|ata|resenha|proposta)\b/;
-const edit=/\b(?:edit[ae]|troqu?e?|mude|substitua|remov[ae]|recorte|corrija|alter[ae]|ajust[ae]|altere|mudar|change|replace|remove|cambia|fundo|recortar|melhore a foto)\b/;
+const edit=/\b(?:edit[ae]|troque|troca|tira|mud[ae]|substitua|remov[ae]|recorte|corrija|alter[ae]|ajust[ae]|altere|mudar|change|replace|remove|cambia|fundo|recortar|melhore a foto)\b/;
 const research=/\b(?:pesqui[sz](?:a|e|ar)|pesq|procure|busque|consulte|busca na|verifique na|search|research|look up|investiga|busca|recherche)\b/;
 const privateData=/@|https?:|[0-9]{5,}|(?:\d[.\s()-]*){8}|\b(?:senha|password|chave|token|secret|telefone|whatsapp|enderec[o]|cpf|rg|cliente|paciente|meu|minha|privad[oa]|anex\w*|[a-z0-9]{32,})\b/i;
 const follows=/\b(?:anterior|anteriores|ultimo|mesm[oa]|ess[ae]|iss[oa]|dest[ae]|ness[ae]|aquele|deles?|delas?|ele[s]?|ela[s]?|it|that|previous|above|eso|continua|continue|refaz|refaca|agora|tambem|melhore|corrija|converta|exporte|passe pra|em vez|troque|adicione)\b/;
-const declines=/\b(?:sem|nao|nunca|evite|nao quero|nao precisa|nao precisa de|do not|don't|without)\s+(?:usar |fazer |criar |gerar |uma? |de |a |o )?/;
+const declines=/\b(?:sem|nao|nunca|evite|do not|don't|without)\s+(?:(?:quero|precisa|precisa de|usar|use|fazer|faca|faz|criar|crie|cria|gerar|gere|gera|generate|make|create|uma?|nenhum[a]?|de|a|o|the|em)\s+){0,4}/;
 const start=/^(?:e |ai |blz |agora |depois |tambem |so |please |por favor |pfv |lia[,!]? )*/;
 const contains=(a,b)=>fold(a).includes(fold(b));
 export function formatsIn(text){
@@ -66,6 +66,17 @@ async function propose(ai,request,history,hasImage,hasDocuments){
 }
 export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,legacy={},suggested=[],history=[]}={}){
  const s=fold(request),core=s.replace(start,''),ext=formatsIn(request);
+ const alternative=request.match(/^(?:por favor[ ,]*)?(?:n[aã]o|sem|do not|don't)\b[^,;\n]*?(?:[,;]\s*|\s+(?:mas|e sim|but)\s+)(?:(?:mas|s[oó]|apenas|somente|e sim|only|just)\s+)*(.*)$/i);
+ if(alternative&&!research.test(s)&&alternative[1]&&alternative[1].length<request.length){
+  const positive=alternative[1].trim();
+  if(!/^(?:n[aã]o|sem|do not|don't)\b/i.test(positive)&&(action.test(fold(positive))||/^(?:uma? |an? )?(?:imagem|foto|video|image|pdf|documento|word|planilha|relatorio)\b/.test(fold(positive))))
+  {
+   const target=action.test(fold(positive))?positive:'Crie '+positive;
+   const result=assemble(target,{hasImage,hasDocuments,prior,history});
+   if(['image','video'].includes(result.action))return {action:'workflow',version:57,steps:[{kind:result.action,prompt:target}]};
+   return result;
+  }
+ }
  const canAct=action.test(s)||docFollow.test(core)||/^(?:video|clipe|animacao|pdf|pptx?|planilha|foto|imagem|relatorio|word|excel)\b/.test(core)||/\b(?:pra baixar|para baixar|pfv|por favor|download)\b/.test(s);
  const analysis=/^(?:resum[ae]|explique|analise|leia|descreva|avalie|o que|como|summarize|explain|describe|review|analiza|resume)\b/.test(core);
  const exportRequested=/\b(?:em|no|pro|in|as|pra|en|para|para o|como)\s+(?:um |uma )?(?:pdf|word|power ?point|docx|xlsx|excel|pptx|slides|txt|json|html|arquivo|csv)\b/.test(s);
@@ -117,6 +128,8 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
   else if(f&&!analysis&&!wantsImage&&!wantsVideo&&/\b(?:arquivo|baixar|download|file|document|relat\w+|slides?|diapositivas|p[dp]f|w[ou]rd|plan\w+|tabela|presentaci\w+)\b/.test(s))formats=[f];
  }
  if(formats.length){
+  if(!hasDocuments&&!hasImage&&!prior?.format&&!history.length&&/^(?:(?:agora|tambem|e|em|no|por favor|pra|para|pro|in) )*(?:word|pdf|docx|pptx|excel|xlsx|txt|csv)[.?! ]*$/.test(s))
+   return {action:'clarify',question:'Qual conteúdo você quer colocar no arquivo? Pode escrever o assunto ou anexar o original.'};
   if(/\b(?:convert\w*|transform\w*|passe|passa|export\w*)\b/.test(s)&&formats.length>1){
    const target=formatsIn(request.split(/\b(?:para|pra|pro|em|to|into|en)\b/i).at(-1));
    if(target.length)formats=target;

@@ -1,3 +1,5 @@
+// Worker compatibility date 2026-12-07 rejects redirect "error" before dispatch.
+// Always use manual. Each reader rejects non-2xx without following Location.
 // Optional public reference retrieval. Only a short current image description is
 // sent after user opt-in. Never forward attachments, private history or secrets.
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -12,7 +14,7 @@ export async function imageReferences(prompt,enabled,fetcher=fetch){
  const query=enabled===true?referenceQuery(prompt):'';
  if(!query)return {status:enabled?'skipped_private_or_empty':'disabled',sources:[],hints:''};
  const headers={'User-Agent':'LIA-AI/2.0 (https://lia-ai.educamaisdigital.workers.dev/)',Accept:'application/json'};
- async function read(url){const r=await fetcher(url,{headers,signal:AbortSignal.timeout(6500),redirect:'error'});if(!r.ok)throw Error('REFERENCE_UNAVAILABLE');return r.json();}
+ async function read(url){const r=await fetcher(url,{headers,signal:AbortSignal.timeout(6500),redirect:'manual'});if(!r.ok)throw Error('REFERENCE_UNAVAILABLE');return r.json();}
  const a=new URL('https://api.openverse.org/v1/images/');a.search=new URLSearchParams({q:query,page_size:'5',mature:'false',license_type:'commercial'});
  const b=new URL('https://commons.wikimedia.org/w/api.php');b.search=new URLSearchParams({action:'query',generator:'search',gsrsearch:query,gsrnamespace:'6',gsrlimit:'4',prop:'imageinfo',iiprop:'extmetadata',format:'json',formatversion:'2'});
  const settled=await Promise.allSettled([read(a),read(b)]);const sources=[];
@@ -52,7 +54,7 @@ const wikiHeaders={'User-Agent':'LIA-AI/2.0 (https://lia-ai.educamaisdigital.wor
 async function wikiPages(term,fetcher){
  const url=new URL('https://pt.wikipedia.org/w/api.php');
  url.search=new URLSearchParams({action:'query',generator:'search',gsrsearch:term,gsrlimit:'3',gsrnamespace:'0',prop:'extracts|pageimages|info',exintro:'1',explaintext:'1',exchars:'1000',piprop:'thumbnail',pithumbsize:'320',pilicense:'free',inprop:'url',format:'json',formatversion:'2'});
- const r=await fetcher(url,{headers:wikiHeaders,signal:AbortSignal.timeout(8000),redirect:'error'});
+ const r=await fetcher(url,{headers:wikiHeaders,signal:AbortSignal.timeout(8000),redirect:'manual'});
  if(!r.ok)throw Error(r.status>=500?'WIKI_INDEX_UNAVAILABLE':'WIKI_UNAVAILABLE');
  return ((await r.json()).query?.pages||[]).filter(p=>Number.isInteger(p.pageid)&&typeof p.title==='string'&&typeof p.extract==='string'&&p.extract.trim()).sort((a,b)=>(a.index??999)-(b.index??999)).slice(0,3);
 }
@@ -63,7 +65,7 @@ async function describePublicPhoto(ai,raw,fetcher){
  const url=safeWikiPhoto(raw);if(!url||typeof ai?.run!=='function')return '';
  let reader,timer;
  try{
-  const r=await fetcher(url,{headers:{'User-Agent':wikiHeaders['User-Agent'],Accept:'image/jpeg,image/png'},signal:AbortSignal.timeout(6000),redirect:'error'});
+  const r=await fetcher(url,{headers:{'User-Agent':wikiHeaders['User-Agent'],Accept:'image/jpeg,image/png'},signal:AbortSignal.timeout(6000),redirect:'manual'});
   const type=(r.headers.get('content-type')||'').split(';')[0];if(!r.ok||!['image/jpeg','image/png'].includes(type)||Number(r.headers.get('content-length')||0)>500000||!r.body)return '';
   reader=r.body.getReader();let bytes=0,chunks=[];
   while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>500000){await reader.cancel();return '';}chunks.push(value);}
@@ -80,7 +82,7 @@ export async function searchWeb(e,term,fetcher=fetch){
    const month=new Date().toISOString().slice(0,7),k='web:tavily:'+month;
    const row=await e.DB.prepare('INSERT INTO lia2_limits(key,hits) VALUES(?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits').bind(k).first();
    if(row.hits<=900){
-    const r=await fetcher('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+e.LIA_TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:term.slice(0,180),search_depth:'basic',max_results:5,include_answer:false,include_raw_content:false,auto_parameters:false}),signal:AbortSignal.timeout(8000),redirect:'error'});
+    const r=await fetcher('https://api.tavily.com/search',{method:'POST',headers:{Authorization:'Bearer '+e.LIA_TAVILY_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({query:term.slice(0,180),search_depth:'basic',max_results:5,include_answer:false,include_raw_content:false,auto_parameters:false}),signal:AbortSignal.timeout(8000),redirect:'manual'});
     if(r.ok){const sources=((await r.json()).results||[]).slice(0,5).map(x=>({title:clean(x.title).slice(0,160),url:safePage(x.url),extract:clean(x.content).slice(0,800),provider:'Tavily'})).filter(x=>x.url&&x.title&&x.extract);if(sources.length)return {sources,scope:'web'};}
    }
   }catch{}
@@ -109,7 +111,7 @@ export async function academicSources(term,fetcher=fetch){
  const url=new URL('https://api.crossref.org/works');
  url.search=new URLSearchParams({'query.title':term,rows:'4',select:'DOI,title,abstract,published,publisher'});
  try{
-  const r=await fetcher(url,{headers:{Accept:'application/json','User-Agent':'LIA-AI/2.1 (https://lia-ai.educamaisdigital.workers.dev/)'},signal:AbortSignal.timeout(6500),redirect:'error'});
+  const r=await fetcher(url,{headers:{Accept:'application/json','User-Agent':'LIA-AI/2.1 (https://lia-ai.educamaisdigital.workers.dev/)'},signal:AbortSignal.timeout(6500),redirect:'manual'});
   if(!r.ok)return [];
   const items=(await r.json()).message?.items;
   if(!Array.isArray(items))return [];
@@ -123,7 +125,7 @@ export async function academicSources(term,fetcher=fetch){
 async function articleSummary(term,fetcher){
  if(!/^[\p{L}\d][\p{L}\d -]{2,95}$/u.test(term))return [];
  const title=term[0].toUpperCase()+term.slice(1).replace(/ /g,'_');
- const page=await fetcher('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title),{headers:wikiHeaders,signal:AbortSignal.timeout(3800),redirect:'error'});
+ const page=await fetcher('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title),{headers:wikiHeaders,signal:AbortSignal.timeout(3800),redirect:'manual'});
  if(!page.ok)return [];
  const data=await page.json();
  return Number.isSafeInteger(data.pageid)&&data.pageid>0&&data.type==='standard'&&clean(data.extract)&&clean(data.title)
@@ -143,7 +145,7 @@ export async function primarySources(term,fetcher=fetch){
  const choices=[['Empresa de Pesquisa Energética · Fontes de energia','https://www.epe.gov.br/pt/abcdenergia/fontes-de-energia',found[1]]];
  if(found===topics[0])choices.push(['Departamento de Energia dos EUA · Tecnologia fotovoltaica','https://www.energy.gov/cmei/systems/solar-photovoltaic-technology-basics',/photovoltaic/]);
  const results=await Promise.allSettled(choices.map(async ([title,url,match])=>{
-  const r=await fetcher(url,{headers:{...wikiHeaders,Accept:'text/html'},redirect:'error',signal:AbortSignal.timeout(5500)});
+  const r=await fetcher(url,{headers:{...wikiHeaders,Accept:'text/html'},redirect:'manual',signal:AbortSignal.timeout(5500)});
   if(!r.ok||!r.headers.get('content-type')?.includes('text/html')||!r.body)return;
   const reader=r.body.getReader(),decoder=new TextDecoder();
   let body='',length=0;

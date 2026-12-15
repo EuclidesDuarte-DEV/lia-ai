@@ -86,7 +86,7 @@ test('V57 parsing protects text identifiers, rejects truncated imports and handl
 test('V57 public lookups use only validated pages and never remove the start of energia',async()=>{
  assert.equal(referenceQuery('energia solar'),'energia solar');
  const fetched=[];
- const fetcher=async(u,o)=>{fetched.push(u);assert.equal(o.redirect,'error');
+ const fetcher=async(u,o)=>{fetched.push(u);assert.equal(o.redirect,'manual');
   return new Response('<p>A eletricidade pode ser obtida com a luz que incide sobre os painéis fotovoltaicos.</p>',{headers:{'content-type':'text/html'}})};
  assert.equal((await primarySources('minha senha energia solar',fetcher)).length,0);
  assert.equal(fetched.length,0);
@@ -101,4 +101,39 @@ test('V57 treats incomplete framing as a mismatch even for a moving animal',asyn
  const ai={run:async()=>({response:JSON.stringify({verdict:'match',subjects:'match',action:'match',setting:'match',framing:'mismatch',reason:'O cão corre e sai da cena.'})})};
  const review=await reviewCreative(ai,'Cachorro correndo na rua',Array.from(['AA','BB','CC'],s=>'data:image/jpeg;base64,'+s+'=='),'video',true);
  assert.equal(review.verdict,'mismatch');assert.match(review.reason,/Enquadramento/);
+});
+
+test('V57 Workers-compatible research refuses redirects without sending secrets to another origin',async()=>{
+ const seen=[];
+ const fetcher=async(url,options)=>{
+  if(options.redirect!=='manual')throw Error('UNSUPPORTED_REDIRECT');
+  seen.push(new URL(url).hostname);
+  return new Response(null,{status:302,headers:{location:'https://untrusted.example/redirect'}});
+ };
+ const e={LIA_TAVILY_FREE_ENABLED:'true',LIA_TAVILY_API_KEY:crypto.randomUUID(),DB:{prepare:()=>({bind:()=>({first:async()=>({hits:1})})})}};
+ assert.deepEqual((await searchWeb(e,'energia solar',fetcher)).sources,[]);
+ assert.deepEqual(await academicSources('energia solar',fetcher),[]);
+ assert.deepEqual(await primarySources('energia solar',fetcher),[]);
+ assert.deepEqual(seen,['api.tavily.com','pt.wikipedia.org','api.crossref.org','www.epe.gov.br','www.energy.gov']);
+});
+
+test('V57 a negated command is never sent to a media engine, missing material prompts one question',()=>{
+ const r=assemble('Não gere vídeo, só uma imagem do parque');
+ assert.deepEqual(r.steps.map(x=>x.kind),['image']);assert.doesNotMatch(r.steps[0].prompt,/vídeo/);
+ assert.equal(assemble('troca a camisa pra azul',{hasImage:true}).steps[0].kind,'edit');
+ assert.equal(assemble('agora em PDF').action,'clarify');
+ assert.equal(assemble('agora em PDF',{prior:{format:'docx'}}).steps[0].previous,true);
+});
+test('V57 full body requires independent framing evidence even after a positive action review',async()=>{
+ const result={verdict:'match',reason:'O cão corre na grama.',framing:'match',anatomy:'match',action:'match',subjects:'match',setting:'match'};
+ const first='mostre o cachorro inteiro correndo no parque';
+ const frame=['data:image/jpeg;base64,AA=='];
+ for(const [inspection,expected] of [[{head:'cut'},'mismatch'],[null,'unknown'],[{head:'visible',feet:'visible',limbs:'natural'},'match']]){
+  let count=0;
+  const ai={run:async(m,{messages})=>{
+   if(count)assert.ok(!JSON.stringify(messages).includes(first));
+   return {response:JSON.stringify(count++?inspection:result)};}};
+  assert.equal((await reviewCreative(ai,first,frame,'video',true)).verdict,expected);
+  assert.equal(count,2);
+ }
 });
