@@ -1475,3 +1475,21 @@ test('V57 converts uploads without having a model rewrite user values',async()=>
  }
  assert.equal(calls.length,0);
 });
+
+test('V57 a recent research export is cited and cannot cross a conversation boundary',async()=>{
+ const {e,sql}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const original=globalThis.fetch;
+ globalThis.fetch=async u=>new Response('<p>A eletricidade pode ser obtida pela luz que incide diretamente sobre os módulos fotovoltaicos.</p>',{headers:{'content-type':'text/html'}});
+ try{
+  const q=await req(e,'/api/assistant/research','POST',{question:'energia solar'},cookie);
+  const sources=await q.json();assert.equal(sources.scope,'institutional');
+  const data={format:'docx',also:['pdf'],request:'Agora em Word e PDF',justFormat:true,previous:true};
+  const document=await(await req(e,'/api/workspace/document','POST',data,cookie)).json();
+  assert.ok(document.source_count>0);assert.equal(document.files.length,2);
+  const saved=sql.prepare('SELECT body FROM lia3_outputs WHERE id=?').get(document.id);
+  assert.match(saved.body,/Fontes consultadas/);assert.match(saved.body,/www\.epe\.gov\.br/);
+  const thread=(await(await req(e,'/api/conversations','POST',{},cookie)).json()).id;
+  const other=await req(e,'/api/workspace/document','POST',{...data,reuseResearch:true},cookie,{'x-lia-conversation':thread});
+  assert.equal(other.status,409);
+ }finally{globalThis.fetch=original;}
+});

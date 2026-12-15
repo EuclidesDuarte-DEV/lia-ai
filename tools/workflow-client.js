@@ -113,7 +113,7 @@ async function runWorkflow(plan,message,docs,photo,names,consent,extra=[]){
       const out=first?node:makeMessage('assistant','');first=false;
       smartText(out,'Preparando '+[format,...also].join(' e ').toUpperCase()+'…');
       try{
-       const data=await post('workspace/document',{request:message,format,also,previous:step.previous,source_ids:docs,sources,unavailable,observation});
+       const data=await post('workspace/document',{request:message,format,also,previous:step.previous,reuseResearch:step.reuseResearch,justFormat:step.justFormat,source_ids:docs,sources,unavailable,observation});
        if(stale())break;
        smartText(out,(unavailable?'Rascunho sem pesquisa verificada · ':'')+data.title);
        offerDownloads(out,data.files||[data]);publishTurn();

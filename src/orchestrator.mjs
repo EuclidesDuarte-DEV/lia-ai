@@ -85,7 +85,8 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
  const suggestion=k=>suggested.find(x=>x.kind===k);
  if(/^(?:nao |nunca |do not |don't |sem )/.test(core)&&!/[;,]|\bmas\b/.test(core))return {action:'chat'};
  const noSearch=deny(s,research)||/\bsem (?:web|internet|pesquisa)\b/.test(s);
- const search=research.test(s)&&!noSearch;
+ const citedResearch=/\b(?:(?:n?ess[ae]|est[ae]|daquela|da|na|dessa|ultima) pesquisa|pesquisa (?:anterior|que (?:voce )?fez)|(?:esses|estes) resultados)\b/.test(s)&&!/\b(?:pesquise|busque|procure|investigue|pesquisar|search)\b/.test(s);
+ const search=research.test(s)&&!noSearch&&!citedResearch;
  const plainQuestion=analysis&&!exportRequested&&!/\b(?:e |depois |and |y )(?:crie|gere|faca|monte|produza|salve|transforme|create|make|exporte)\b/.test(s);
  if(plainQuestion&&!search)return {action:'chat'};
  if(!search&&/^(?:como|explique|how|resuma|leia|analise|summarize)\b/.test(core)&&!exportRequested&&!/\b(?:e|and) (?:crie|gere|monte|faca|produza|salve|transforme|create|make|exporte)\b/.test(s))return {action:'chat'};
@@ -134,7 +135,11 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
    const target=formatsIn(request.split(/\b(?:para|pra|pro|em|to|into|en)\b/i).at(-1));
    if(target.length)formats=target;
   }
-  add('document',{formats:formats.slice(0,8),previous:!!prior?.format&&change&&!hasDocuments});
+  const oldFile=/\b(?:(?:arquivo|relatorio|documento|planilha|pptx|word|pdf) anterior|(?:n?esse|este|nesse|ultimo|aquele) (?:documento|arquivo|relatorio|pdf)|(?:essa|esta|ultima) (?:planilha|apresentacao))\b/.test(s);
+  const justFormat=/^(?:(?:agora|e|tambem|so|em|no|pro|para|pra|in|manda|mande|coloque|exporte|salve|me|por favor) )*(?:word|pdf|docx|pptx|excel|xlsx|txt|csv|md)(?: e (?:word|pdf|docx|csv|txt))?[.!? ]*$/.test(s);
+  const correction=/\b(?:edite|corrija|melhore|mude|refaca|altere|adicione|inclua|converta|reescreva|transforme|ajuste|atualize)\b/.test(s);
+  const previous=!!prior?.format&&!hasDocuments&&!citedResearch&&(oldFile||!search&&!hasImage&&!wantsImage&&!wantsVideo&&(justFormat||correction&&change));
+  add('document',{formats:formats.slice(0,8),previous,reuseResearch:citedResearch,justFormat});
  }
  if(!steps.length){
   if(deny(s,video)||deny(s,image))return {action:'chat'};

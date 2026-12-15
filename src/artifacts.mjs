@@ -77,9 +77,16 @@ export async function createFile(r,e,d,{context,infer,budget,j,err}){
  if(typeof fmt!=='string'||!Object.hasOwn(types,fmt)||!request||request.length>6000)return err(422,'Pedido ou formato inválido.');
  const formats=[...new Set([fmt,...(Array.isArray(d.also)?d.also:[])])].filter(f=>family(fmt).includes(f));
  const ids=await documentReferences(e,request,d.source_ids||[]);
- const previous=!ids.length&&d.previous===true?await artifactText(e,request,true):null;
- if(d.previous===true&&!previous&&!ids.length)return err(422,'Reanexe o arquivo ou indique um documento desta conversa.');
- const evidence=d.sources?await readMeta(e,'sources'):{};
+ const useResearch=!d.sources&&!d.unavailable&&!ids.length&&(d.reuseResearch===true||d.justFormat===true);
+ let evidence=d.sources||useResearch?await readMeta(e,'sources'):{};
+ if(useResearch){
+  const last=await db(e,'SELECT user,assistant FROM lia3_turns WHERE user_id=? AND thread_id=? ORDER BY id DESC LIMIT 1',e.account.id,e.thread||'').first();
+  const matches=last&&last.user===evidence.query&&evidence.items?.some(x=>last.assistant.includes(x.url));
+  if(!matches&&d.reuseResearch!==true)evidence={};
+  else if(!evidence.items?.length||mtime()-evidence.time>900)return err(409,'Não encontrei uma pesquisa recente nesta conversa. Pesquise novamente.');
+ }
+ const previous=!ids.length&&!evidence.items?.length&&d.previous===true?await artifactText(e,request,true):null;
+ if(d.previous===true&&!previous&&!ids.length&&!evidence.items?.length)return err(422,'Reanexe o arquivo ou indique um documento desta conversa.');
  if(d.sources&&(!valid(d.sources)||evidence.ref!==d.sources||mtime()-evidence.time>900))return err(409,'Essa pesquisa expirou ou foi substituída. Pesquise novamente.');
  const sources=evidence.items||[],s=clean(request);
  const mode=tabular.includes(fmt)&&summary(s);

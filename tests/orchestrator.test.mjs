@@ -137,3 +137,12 @@ test('V57 full body requires independent framing evidence even after a positive 
   assert.equal(count,2);
  }
 });
+
+test('V57 new media do not inherit a spreadsheet from an earlier turn',()=>{
+ const previous={prior:{format:'xlsx'}};
+ const task=assemble('Pesquise sobre a Lua, crie uma imagem dela, transforme essa imagem em vídeo e faça um documento Word explicando a cena.',previous);
+ assert.equal(task.steps.at(-1).previous,false);
+ const retry=assemble('Coloque essa pesquisa no Word e PDF',previous);
+ assert.equal(retry.steps.length,1);assert.equal(retry.steps[0].reuseResearch,true);
+ assert.equal(assemble('Agora em PDF',previous).steps[0].justFormat,true);
+});
