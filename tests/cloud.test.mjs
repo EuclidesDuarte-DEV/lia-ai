@@ -1422,3 +1422,33 @@ test('validated opening scene is streamed and retained even when animation quota
   assert.equal((await req(e,'/api/workspace/attachment/'+frame+'/image','GET',undefined,b)).status,404);
  }finally{globalThis.fetch=old;}
 });
+
+test('V57 runs a route, a report, two downloads and a follow-up isolated by account and conversation',async()=>{
+ const {e,calls}=fixture(),owner=await login(e);
+ const q='Pesquise sobre energia solar, faça um relatório e coloque em Word e PDF';
+ const thread=(await (await req(e,'/api/conversations','POST',{},owner)).json()).id,h={'x-lia-conversation':thread};
+ const plan=await (await req(e,'/api/assistant/route','POST',{message:q,protocol:57},owner,h)).json();
+ assert.deepEqual(plan.steps.map(x=>x.kind),['research','document']);
+ const file=async(data,headers=h)=>req(e,'/api/workspace/document','POST',data,owner,headers);
+ const data=await (await file({request:q,format:'docx',also:['pdf','js','docx']})).json();
+ assert.equal(data.files.length,2);assert.equal(data.files[0].id,data.files[1].id);
+ for(const f of data.files)assert.ok((await (await req(e,f.download_url,'GET',undefined,owner,h)).arrayBuffer()).byteLength>500);
+ assert.equal((await req(e,data.download_url,'GET')).status,403);
+ const before=calls.length;
+ assert.equal((await file({request:'agora em PDF',format:'pdf',previous:true})).status,200);
+ assert.equal(calls.length,before);
+ assert.equal((await file({request:'agora em PDF',format:'pdf',previous:true},{})).status,422);
+ assert.equal((await file({request:q,format:'docx',sources:'a'.repeat(32)})).status,409);
+ assert.equal((await req(e,'/api/history','DELETE',undefined,owner,h)).status,200);
+ assert.equal((await file({request:'agora em PDF',format:'pdf',previous:true})).status,422);
+});
+test('V57 does not accept invalid machine output, mismatched reference ids or extra memory across threads',async()=>{
+ const {e,sql}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ for(const format of ['xlsx','json','pptx','exe']){
+  const r=await req(e,'/api/workspace/document','POST',{request:'Faça o arquivo',format},a);
+  assert.equal(r.status,422,format);
+ }
+ assert.equal(sql.prepare('SELECT count(*) n FROM lia3_outputs').get().n,0);
+ const missing=await req(e,'/api/workspace/image','POST',{prompt:'crie uma foto nova',reference_ids:['f'.repeat(32)]},a);
+ assert.equal(missing.status,422);
+});

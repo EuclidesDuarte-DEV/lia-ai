@@ -101,3 +101,20 @@ export async function researchMedia(e,prompt,fetcher=fetch){
  const hints=[visual?'Observed visual reference: '+visual:'',web.sources.slice(0,2).map(x=>x.title+': '+x.extract.slice(0,250)).join('; '),images.hints].filter(Boolean).join('\n').slice(0,1000);
  return {status:sources.length?'found':web.scope==='unavailable'?'unavailable':'no_matches',sources,hints,visual_reference_analyzed:!!visual,scope:web.scope};
 }
+
+// Fallback restricted to bibliographic metadata from Crossref. No API key,
+// personal data, attachments, private conversation history or external URL input.
+export async function academicSources(term,fetcher=fetch){
+ if(!referenceQuery(term)||term.length>110||/\b(?:hoje|agora|ontem|noticias|previsao|placar|cotacao)\b/.test(normalize(term).toLowerCase()))return [];
+ const url=new URL('https://api.crossref.org/works');
+ url.search=new URLSearchParams({'query.title':term,rows:'4',select:'DOI,title,abstract,published,publisher'});
+ try{
+  const r=await fetcher(url,{headers:{Accept:'application/json','User-Agent':'LIA-AI/2.1 (https://lia-ai.educamaisdigital.workers.dev/)'},signal:AbortSignal.timeout(6500),redirect:'error'});
+  if(!r.ok)return [];
+  const items=(await r.json()).message?.items;
+  if(!Array.isArray(items))return [];
+  const words=normalize(term).toLowerCase().split(/\W+/).filter(x=>x.length>3);
+  return items.filter(x=>typeof x?.title?.[0]==='string'&&/^10\.\d{4,9}\/[-._;()a-z0-9/:]+$/i.test(x.DOI)&&words.some(w=>normalize(x.title[0]).toLowerCase().includes(w)))
+   .map(x=>({title:clean(x.title[0]).slice(0,165),url:'https://doi.org/'+x.DOI,extract:clean([x.publisher,x.published?.['date-parts']?.[0]?.[0],x.abstract].filter(Boolean).join(' · ')).slice(0,850),provider:'Crossref'})).filter(x=>x.extract).slice(0,3);
+ }catch{return []}
+}
