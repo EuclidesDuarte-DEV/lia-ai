@@ -63,7 +63,7 @@ async function runWorkflow(plan,message,docs,photo,names,consent,extra=[]){
  dom.input.value='';syncInlineVideoNotice();avatar.setMode('thinking');
  selectedFileIds=selectedFileIds.filter(x=>!docs.includes(x));refreshChips();
  const output=[],note=txt=>{output.push(txt);return makeMessage('assistant',txt)};
- let sources=null,observation='',imageUrl='',imagePrompt='',unavailable=plan.searchSkipped;
+ let sources=null,observation='',imageUrl='',imagePrompt='',missingAnalysis=false,unavailable=plan.searchSkipped;
  if(unavailable)note('A pesquisa foi separada dos dados privados. Vou seguir com as etapas disponíveis sem consultar os anexos na internet.');
  try{
   for(const step of plan.steps){
@@ -79,15 +79,16 @@ async function runWorkflow(plan,message,docs,photo,names,consent,extra=[]){
      update(data.answer+(data.disclaimer?'\n\n'+data.disclaimer:''));
      if(data.sources?.length)showSources(node,data.sources);
     }else if(step.kind==='analyze'){
-     update('Lendo a referência visual…');
+     missingAnalysis=true;update('Lendo a referência visual…');
      const d=await post('workspace/vision',{file_id:photo,reference_ids:extra,panel:await comparisonPanel([...extra,photo],controller.signal),question:'Descreva apenas o que é visível e relevante para este pedido, sem prometer gerar arquivos. '+message.slice(0,2200)});
-     observation=d.response;update(observation);
+     if(typeof d.response!=='string'||!d.response.trim())throw Error('Não foi possível ler a foto.');
+     observation=d.response;missingAnalysis=false;update(observation);
     }else if(step.kind==='image'||step.kind==='edit'){
      const edit=step.kind==='edit';
      update(edit?'Editando a foto…':'Preparando a composição…');
      imagePrompt=step.prompt;
      const data=edit?await (await editReferenceImage(photo,imagePrompt,extra)).json():
-      await post('workspace/image',{prompt:imagePrompt,quality:'realista',reference_ids:step.reference?[photo,...extra]:[],research_references:referenceOption()});
+      await post('workspace/image',{prompt:imagePrompt,quality:'realista',aspect:step.aspect,reference_ids:step.reference?[photo,...extra]:[],research_references:referenceOption()});
      if(stale())break;
      const done=data.status==='done'?data:await waitForJob('image',data.job_id,node);
      imageUrl=done.image_url;
@@ -105,8 +106,9 @@ async function runWorkflow(plan,message,docs,photo,names,consent,extra=[]){
      if(stale())break;
      if(step.continuation)note('Vou usar a descrição anterior para uma nova cena. A continuidade exata entre os quadros não é garantida.');
      const motion=step.fromImage?(imagePrompt+'\n'+step.prompt).slice(0,6000):step.prompt;
-     await createRequestedVideo(motion,node,ref,!!(ref&&ref===photo&&consent&&motion===message));
+     await createRequestedVideo(motion,node,ref,!!(ref&&ref===photo&&consent&&motion===message),{aspect:step.aspect});
     }else if(step.kind==='document'){
+     if(missingAnalysis)throw Error('Faltou a leitura da foto para montar o arquivo. Reenvie a imagem.');
      let first=true;
      const groups=exportGroups(step.formats);
      for(const [format,...also] of groups){

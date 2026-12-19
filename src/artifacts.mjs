@@ -1,3 +1,5 @@
+import {claimedDelivery,unsupportedDownload} from './grounding.mjs';
+import {needsSource} from './request-understanding.mjs';
 import {formatOnly,isExportRefusal} from './export-intent.mjs';
 import {directConversion} from './conversions.mjs';
 import {conversationKey,documentReferences,saveTurn} from './conversations.mjs';
@@ -98,6 +100,8 @@ export async function createFile(r,e,d,{context,infer,budget,j,err}){
  const lastIsFile=last?.assistant.startsWith('Documento gerado em ');
  const useFile=useLast?(lastIsFile||refersToFile):d.previous===true;
  const previous=!ids.length&&!evidence.items?.length&&useFile?await artifactText(e,request,true):null;
+ if(!ids.length&&!previous&&!d.observation&&!evidence.items?.length&&!simpleRequest&&needsSource(request))
+  return err(422,'Falta o arquivo de origem. Anexe o original para eu usar o conteúdo correto.');
  if(useFile&&!previous&&!ids.length&&!evidence.items?.length)return err(422,'Reanexe o arquivo ou indique um documento desta conversa.');
  if(d.sources&&(!valid(d.sources)||evidence.ref!==d.sources||mtime()-evidence.time>900))return err(409,'Essa pesquisa expirou ou foi substituída. Pesquise novamente.');
  const sources=evidence.items||[],s=clean(request);
@@ -106,7 +110,7 @@ export async function createFile(r,e,d,{context,infer,budget,j,err}){
  const plain=['docx','pdf','txt','md'];
  if(useLast&&!previous&&!sources.length&&plain.includes(fmt)){
   const text=last?.assistant.trim();
-  if(!text||isExportRefusal(text)||/^(?:Imagem gerada com IA\.|Guardei essa informa[cç][aã]o|Documento gerado em )/i.test(text))
+  if(!text||isExportRefusal(text)||claimedDelivery(text)||text.startsWith('Não há uma nova entrega confirmada')||/^(?:Imagem gerada com IA\.|Guardei essa informa[cç][aã]o|Documento gerado em )/i.test(text))
    return err(422,'Qual texto devo exportar? Envie o conteúdo ou anexe o documento.');
   conversion={stored:last.assistant,title:'Resposta da LIA'};
  }
@@ -131,6 +135,8 @@ export async function createFile(r,e,d,{context,infer,budget,j,err}){
   const out=await infer(e,c.messages,3200);
   stored=fences(out.text);
   if(!stored||stored.length>60000||isExportRefusal(stored))return err(422,'O modelo não produziu conteúdo utilizável. Nenhum arquivo foi salvo.');
+  if((plain.includes(fmt)||fmt==='pptx')&&(claimedDelivery(stored)||unsupportedDownload(stored)&&!sources.length&&!ids.length&&!d.unavailable))
+   return err(422,'O conteúdo inclui uma entrega ou um link de arquivo sem confirmação. Nenhum arquivo foi criado.');
   if(tabular.includes(fmt)){
    try{
     const parsed=parseSheet(stored);

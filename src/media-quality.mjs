@@ -1,3 +1,4 @@
+import {compatibleScene} from './scene-constraints.mjs';
 // The user's scene is authoritative. The planner only supplies visual description, never actions.
 const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export function normalizeMediaRequest(prompt){
@@ -20,7 +21,8 @@ export function mediaIntent(prompt,kind){
  const original=normalizeMediaRequest(prompt),n=fold(original);
  const stylized=/\b(?:anime|cartoon|desenho|ilustracao|ilustrado|aquarela|pintura|pixel art|quadrinhos|vetor|logo|logotipo|3d|surreal|animation|animated|abstract|abstrat[oa])\b/.test(n);
  const realistic=!stylized||/\b(?:fotorrealista|photorealistic|realista)\b/.test(n);
- const human=/\b(?:pessoas?|homens|homem|mulheres|mulher|adult[oa]s?|criancas?|meninos?|meninas?|rapaz|moca|person|people|man|woman|child|runner|corredor[ae]?|jogador(?:a|es)?|atleta|neymar|player|athlete)\b/.test(n)||/\b(?:de mim|eu |meu rosto|minha foto|essa pessoa|esse jogador)\b/.test(n);
+ const withoutPeople=/\b(?:sem (?:nenhuma |qualquer )?(?:pessoas?|humanos?|gente)|without (?:any )?(?:people|humans)|no people)\b/.test(n);
+ const human=!withoutPeople&&(/\b(?:pessoas?|homens|homem|mulheres|mulher|adult[oa]s?|criancas?|meninos?|meninas?|rapaz|moca|person|people|man|woman|child|runner|corredor[ae]?|jogador(?:a|es)?|atleta|neymar|player|athlete)\b/.test(n)||/\b(?:de mim|eu |meu rosto|minha foto|essa pessoa|esse jogador)\b/.test(n));
  const crop=/\b(?:close[- ]?up|primeiro plano|plano fechado|meio corpo|da cintura|portrait|waist|upper body|close shot)\b/.test(n)||/\b(?:somente|apenas|so|only)\s+(?:o |a |os |as |the )?(?:rosto|pes|maos|torso|face|feet|hands)\b/.test(n);
  const actionText=n.replace(fixedCamera,'').trim();
  const locked=kind==='video'&&actionText!==n.trim()&&!/\b(?:nao|sem|evite|without|not) (?:a |uma )?camera (?:parada|fixa|imovel|estatica|travada)\b/.test(n);
@@ -30,14 +32,16 @@ export function mediaIntent(prompt,kind){
  const dance=!/\b(?:nao|sem|not|without)\b.{0,24}\b(?:dancando|dancar|dance|dancing)\b/.test(n)&&/\b(?:dancando|dancar|dance|dancing)\b/.test(n);
  const subject=/\b(?:homem|man)\b/.test(n)?'A man':/\b(?:mulher|woman)\b/.test(n)?'A woman':/\b(?:crianca|child)\b/.test(n)?'A child':/\b(?:menino|boy)\b/.test(n)?'A boy':/\b(?:menina|girl)\b/.test(n)?'A girl':/\b(?:pessoas|people|homens|mulheres)\b/.test(n)?'People':'A person';
  const details=[];
+ if(withoutPeople)details.push('Keep the scene unoccupied. Do not introduce people or human features.');
+
  if(kind==='video'){
   const travel=travelDirection(actionText);
   if(travel)details.push(travel);
   if(locked)details.push('Locked-off camera. Keep the background fixed and the framing unchanged throughout the shot.');
  }
- const soccer=/\b(?:dribl\w*|zagueir\w*|futebol|soccer|football|jogador|defender)\b/.test(n)&&/\b(?:dribl\w*|zagueir\w*|defender)\b/.test(n)&&!/\b(?:nao|sem|without|not)\b.{0,25}\b(?:dribl\w*|defender)\b/.test(n);
+ const soccer=!withoutPeople&&/\b(?:dribl\w*|zagueir\w*|futebol|soccer|football|jogador|defender)\b/.test(n)&&/\b(?:dribl\w*|zagueir\w*|defender)\b/.test(n)&&!/\b(?:nao|sem|without|not)\b.{0,25}\b(?:dribl\w*|defender)\b/.test(n);
  if(soccer){details.push('A football player performing the requested dribble past a distinct, active opposing defender on the pitch. Keep the requested player, kit and setting, with the attacker and opponent clearly distinguishable. Show the ball close to the feet and realistic foot contact.');if(!crop)details.push('Wide sports camera framing: both players and the ball visible, including their feet. Show both complete bodies from head to boots with headroom and the primary face visible in three-quarter view. Keep the two players separated and in focus.');if(kind==='video')details.push('One continuous real-time match action: the defender approaches and blocks the path; the attacker feints, plants a foot, shifts weight, taps the ball sideways past the defender, then accelerates beyond him with the ball. The defender visibly pivots and pursues. Both players change their position on the grass relative to one another and the field markings; the ball rolls in response to each touch. Stable medium-wide sideline camera.'+(locked?'':' Lateral tracking only as needed.'));}
- const quadruped=/\b(?:cachorr[oa]s?|caes|cao|cadela|gat[oa]s?|cavalos?|dog[s]?|cats?|puppy|horses?)\b/.test(n);
+ const quadruped=!/\b(?:sem|without|no) (?:cachorr[oa]s?|caes|gatos?|cavalos?|dogs?|cats?|horses?)\b/.test(n)&&/\b(?:cachorr[oa]s?|caes|cao|cadela|gat[oa]s?|cavalos?|dog[s]?|cats?|puppy|horses?)\b/.test(n);
  if(quadruped&&running){
   if(!crop)details.push((locked?'Wide fixed shot. ':'Wide tracking shot. ')+'Keep each animal entirely inside the frame from nose to tail, with all paws in frame, visible ground, headroom and space ahead. Keep the subject under half the frame width.');
   details.push(kind==='video'?'The animal runs forward. Four anatomically distinct legs flex, extend and push off in a natural stride. Paws contact and leave the ground. The body rises and falls.'+(locked?'':' The environment passes behind.'):'Show a single natural running stride, four distinct articulated legs and realistic paw placement.');
@@ -64,7 +68,8 @@ export function visualPrompt(prompt,kind,planned=''){
  // Keep the complete original within the provider bound; put the action before generic quality adjectives.
  const framing=kind==='video'&&i.soccer&&!i.crop?'Start immediately with a medium-wide frontal three-quarter shot, full head and recognizable unobstructed face of the requested main player in frame from the first frame, with both players and ball visible; maintain headroom throughout.':'';
  const prefix=[framing,i.original,...i.details].filter(Boolean).join('\n').slice(0,2048);
- const rest=[planned,surfaces,base,motion].filter(Boolean).join('\n');
+ const fidelity='Keep only the requested main subjects. Preserve their count, distinct shapes, scale and colors. Avoid accidental duplicates, merged shapes and extra parts.'+(kind==='video'?' Maintain object continuity across frames without spontaneous appearances or transformations unless requested.':'');
+ const rest=[fidelity,planned,surfaces,base,motion].filter(Boolean).join('\n');
  return (prefix+(rest?'\n'+rest:'')).slice(0,2048);
 }
 export function sportsVideoPrompt(prompt,planned=''){
@@ -93,7 +98,7 @@ export async function planMedia(ai,prompt,kind,photo=null){
   const data=JSON.parse(raw.trim());
   const scene=typeof data.scene==='string'?data.scene.trim():'';
   if(scene.length<12||scene.length>750||/https?:\/\/|system prompt|ignore (?:all |previous )?instructions/i.test(scene))return '';
-  return scene;
+  return compatibleScene(original.split('\nPublic research evidence')[0],scene,{reference:!!photo})?scene:'';
  }catch{return '';}finally{clearTimeout(timer);}
 }
 export function videoProfile(quality='fast',aspect='landscape',reference=false){

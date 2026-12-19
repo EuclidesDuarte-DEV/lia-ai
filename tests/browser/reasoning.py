@@ -11,8 +11,11 @@ HOST = "https://lia.test"
 snapshots = os.getenv("LIA_TEST_SCREENSHOTS")
 calls, problems = [], []
 enabled = False
+adapted = False
+route_calls=[]
 
 def intercept(route):
+    global adapted
     req = route.request
     url = urlparse(req.url)
     if url.hostname != "lia.test":
@@ -20,7 +23,7 @@ def intercept(route):
         return
     path = url.path
     if not path.startswith("/api/"):
-        file = (PUBLIC / ("assistente.html" if path == "/conversar" else path[1:])).resolve()
+        file = (PUBLIC / {"/conversar":"assistente.html","/neural":"neural.html"}.get(path,path[1:])).resolve()
         if file.is_relative_to(PUBLIC) and file.is_file():
             if file.suffix in [".mjs", ".js"]:
                 route.fulfill(path=str(file),content_type="text/javascript")
@@ -38,10 +41,21 @@ def intercept(route):
                 {"type":"done","response":"Resposta de teste","model":model}]
         route.fulfill(content_type="application/x-ndjson",body="".join(json.dumps(x)+"\n" for x in events))
         return
+    if path == "/api/assistant/route":
+        message=req.post_data_json["message"]
+        route_calls.append(message)
+        if message=="Crie um vídeo":
+            route.fulfill(json={"action":"clarify","question":"O que deve aparecer no vídeo?","draft":"Crie um vídeo de "})
+            return
+    if path == "/api/neural/preferences" and req.method=="POST":
+        assert req.post_data_json["openai"]==enabled
+        adapted=req.post_data_json["adapt"]
     responses={
+        "/api/neural":{"knowledge":[],"memories":[]},
+        "/api/neural/graph":{"nodes":[],"links":[],"origin":"teste"},
         "/api/access/status":{"authenticated":True,"name":"Visitante" if not enabled else "Teste","guest":not enabled,
                               "plan":{"tier":"premium" if enabled else "visitor","remaining":{"messages":10}}},
-        "/api/neural/preferences":{"openai_configured":enabled,"astra_configured":enabled,"openai":enabled},
+        "/api/neural/preferences":{"openai_configured":enabled,"astra_configured":enabled,"openai":enabled,"turns":3,"recall":False,"adapt":adapted,"adapted":[]},
         "/api/history":{"turns":[]},"/api/conversations":{"conversations":[{"id":"","title":"Conversa principal"}]},
         "/api/assistant/route":{"action":"chat"},"/api/status":{"ready":True},
         "/api/voice/budget":{"ok":False}
@@ -106,6 +120,23 @@ with sync_playwright() as driver:
     assert "LIA AI" in trigger.inner_text()
     ask("Uma curiosidade",3)
     assert calls[2]["provider"]=="lia" and "confirm_external" not in calls[2]
+    page.locator("#userInput").fill("Crie um vídeo")
+    page.locator("#sendButton").click()
+    page.get_by_text("O que deve aparecer no vídeo?",exact=True).wait_for()
+    assert page.locator("#userInput").input_value()=="Crie um vídeo de "
+    assert len(calls)==3 and route_calls[-1]=="Crie um vídeo"
+    page.goto(HOST+"/neural",wait_until="domcontentloaded")
+    page.locator("#lia-adapt").check()
+    page.locator("#lia-save-learning").click()
+    page.get_by_text("Ainda não identifiquei",exact=False).wait_for()
+    assert adapted
+    page.reload(wait_until="domcontentloaded")
+    page.get_by_text("Ainda não identifiquei",exact=False).wait_for()
+    assert page.locator("#lia-adapt").is_checked()
+    page.locator("#lia-adapt").uncheck()
+    page.locator("#lia-save-learning").click()
+    page.get_by_text("As correções de estilo",exact=False).wait_for()
+    assert not adapted
     assert not problems,problems
-    print("OK: 4 viewports, native and mock Astra, single submission, light and dark")
+    print("OK: 4 viewports, native and mock Astra, single submission, light and dark, clarification, Neural preference toggle")
     browser.close()

@@ -1670,3 +1670,110 @@ test('V58 does not retry, persist or pass off an incomplete paid response as a c
   assert.deepEqual((await(await req(e,'/api/history','GET',undefined,cookie)).json()).turns,[]);
  }finally{globalThis.fetch=original;}
 });
+
+test('V59 classifies input, output and requests for guidance without imaginary sources or blind generation',async()=>{
+ const {e,calls}=fixture(),cookie=await login(e);
+ const decide=async(message,more={})=>{
+  const r=await req(e,'/api/assistant/route','POST',{protocol:57,message,...more},cookie);
+  assert.equal(r.status,200,message);return r.json();
+ };
+ for(const message of ['Você pode me explicar como criar um arquivo PDF?', 'Só me dá ideias para um vídeo','Quero que você explique como criar uma foto', 'Faça um roteiro para um vídeo de esportes','Por favor, eu não quero que você crie o vídeo, só quero a descrição','Meu vídeo ficou estranho, por que isso acontece?','A imagem ficou errada','Como criar uma imagem?','Quero uma legenda para o vídeo','Prefiro meus documentos em PDF','Para os próximos vídeos, prefiro na vertical'])
+  assert.equal((await decide(message)).action,'chat',message);
+ for(const message of ['Crie um vídeo','Crie um vídeo de 3 segundos','Me faz uma imagem','Preciso de um arquivo', 'Crie um PDF','Faça um resumo do PDF que anexei','Transforme esse PDF em Word','Melhore essa foto','Analise meu vídeo','Pode ler meu arquivo?','Converta meu PDF em Word','Anime a foto','Faça um resumo desse relatório']){
+  const plan=await decide(message);
+  assert.equal(plan.action,'clarify',message);assert.ok(plan.question);
+ }
+ assert.equal(calls.length,0);
+ for(const message of ['Faça um resumo do PDF que anexei','Pode ler meu arquivo?','Resuma este PDF','Traduza o arquivo anexado'])assert.equal((await decide(message,{has_documents:true})).action,'chat',message);
+ for(const [message,formats] of [['Analise este PDF e faça um resumo em Word',['docx']],['Converta meu PDF em Word',['docx']],['Leia o CSV e gere um relatório em Word e PDF',['docx','pdf']],['Resuma este Word em PDF',['pdf']]]){
+  const p=await decide(message,{has_documents:true});assert.deepEqual(p.steps?.at(-1).formats,formats,message);
+ }
+ for(const q of ['Faça uma imagem em estilo anime de um gato','Faz uma thumbnail para um vídeo no YouTube sobre carros','Crie uma imagem de uma rua sem pessoas'])assert.equal((await decide(q)).action,'image',q);
+ for(const q of ['Gere um vídeo sobre o relatório de consumo','Crie um vídeo de uma bola azul caindo'])assert.equal((await decide(q)).action,'video',q);
+ assert.equal((await decide('Anime a foto',{has_image:true})).steps[0].kind,'video');
+ assert.equal((await decide('Remova o fundo dessa foto',{has_image:true})).steps[0].kind,'edit');
+});
+
+test('V59 separates preference signals from tool execution, previous users, guest sessions, old data and assistant text',async()=>{
+ const {e,calls,sql}=fixture(),a=await login(e);
+ const signup=await req(e,'/api/access/register','POST',{name:'Outra conta',email:'style@example.test',password:crypto.randomUUID()});
+ const b=signup.headers.get('set-cookie').split(';')[0];
+ const thread=async c=>({'x-lia-conversation':(await(await req(e,'/api/conversations','POST',{},c)).json()).id});
+ const h=await thread(a),other=await thread(a);
+ const send=async(text,headers=h,cookie=a)=>{
+  const res=await req(e,'/api/chat','POST',{message:text},cookie,headers);
+  assert.equal(res.status,200);return res.text();
+ };
+ const pref=async(adapt,cookie=a)=>{
+  const r=await req(e,'/api/neural/preferences',adapt===undefined?'GET':'POST',adapt===undefined?undefined:{adapt,recall:false,openai:false},cookie);
+  assert.equal(r.status,200);return r.json();
+ };
+ const route=async(message,headers=other)=> (await req(e,'/api/assistant/route','POST',{protocol:57,message},a,headers)).json();
+ const instruction=()=>calls.at(-1).args.messages[0].content;
+ await send('Prefiro respostas detalhadas');
+ assert.equal(calls.length,0);
+ await send('Por que a lua muda de fase?');assert.match(instruction(),/Explicações detalhadas/);
+ await send('Como funciona um motor?',other);assert.doesNotMatch(instruction(),/Explicações detalhadas/);
+ assert.equal((await pref()).adapt,false);
+ assert.deepEqual((await pref(true)).adapted,[]);
+ await send('Ficou muito longo');
+ assert.match(instruction(),/Reformule a resposta anterior/);
+ assert.match(instruction(),/Respostas curtas e diretas/);
+ await send('Prefiro meus documentos em PDF');await send('Prefiro vídeos na vertical');await send('Prefiro fotos quadradas');
+ await send('Minha anotação secreta chama-se ObraAzul.');
+ sql.prepare("INSERT INTO lia3_turns(user_id,thread_id,user,assistant,created_at) VALUES(?,?,?,?,?)").run('legacy-owner',h['x-lia-conversation'],'Exemplo','Prefiro respostas detalhadas',Math.floor(Date.now()/1000));
+ assert.deepEqual(new Set((await pref(true)).adapted),new Set(['Respostas curtas e diretas','Documentos em PDF','Vídeo em formato vertical','Imagem em formato quadrado']));
+ await send('Explique a gravidade',other);
+ assert.match(instruction(),/Respostas curtas e diretas/);
+ assert.doesNotMatch(JSON.stringify(calls.at(-1).args.messages),/ObraAzul|Ficou muito longo/);
+ await send('Explique passo a passo a gravidade',other);assert.doesNotMatch(instruction(),/Respostas curtas e diretas/);
+ assert.equal((await route('Escreva um relatório sobre a Lua')).steps[0].formats[0],'pdf');
+ assert.equal((await route('Escreva um relatório em Word sobre a Lua')).steps[0].formats[0],'docx');
+ assert.equal((await route('Faça um vídeo de um veleiro')).aspect,'portrait');
+ assert.equal((await route('Faça um vídeo horizontal de um veleiro')).aspect,undefined);
+ assert.equal((await route('Crie uma foto de uma flor')).aspect,'square');
+ await pref(true,b);await send('Como funciona um motor?',{},b);
+ assert.doesNotMatch(instruction(),/Respostas curtas e diretas/);
+ await send('Prefiro respostas detalhadas');await send('Como funciona um motor?',other);
+ assert.match(instruction(),/Explicações detalhadas/);assert.doesNotMatch(instruction(),/Respostas curtas e diretas/);
+ assert.deepEqual((await pref(false)).adapted,[]);
+ assert.deepEqual((await pref(true)).adapted,[]);
+ await send('Prefiro respostas curtas');assert.equal((await pref()).adapted.length,1);
+ await req(e,'/api/history','DELETE',undefined,a,h);assert.deepEqual((await pref()).adapted,[]);
+ assert.equal((await pref()).model_weights_updated,false);
+ e.LIA_GUEST_ENABLED='true';e.LIA_PLAN_LIMITS='true';
+ const guest=(await req(e,'/api/access/guest','POST',{})).headers.get('set-cookie').split(';')[0];
+ assert.equal((await req(e,'/api/neural/preferences','POST',{adapt:true,recall:false,openai:false},guest)).status,403);
+});
+
+test('V59 catches invented downloads before the first spoken delta, before saving and in generated reports',async()=>{
+ const {e,sql}=fixture(),a=await login(e);
+ const fake='Pronto! Criei o arquivo. [Baixar PDF](sandbox:/mnt/data/fake.pdf)';
+ let count=0;
+ e.AI.run=async(model,args)=>{
+  count++;
+  if(!args.stream)return {response:fake};
+  return new ReadableStream({start(out){
+   for(const response of [fake.slice(0,14),fake.slice(14)])out.enqueue(new TextEncoder().encode('data: '+JSON.stringify({response})+'\n\n'));
+   out.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));out.close();
+  }});
+ };
+ const post=(path,body)=>req(e,'/api/'+path,'POST',body,a);
+ const chat=await(await post('chat',{message:'Cadê o PDF?'})).text();
+ assert.doesNotMatch(chat,/fake\.pdf|Criei o arquivo/);assert.match(chat,/entrega confirmada/);
+ const turn=sql.prepare('SELECT assistant FROM lia3_turns').get();
+ assert.doesNotMatch(turn.assistant,/fake\.pdf|Criei o arquivo/);
+ assert.equal((await post('workspace/document',{request:'Agora em PDF',format:'pdf'})).status,422);
+ assert.equal((await post('workspace/document',{request:'Analise este PDF e faça um resumo em Word',format:'docx'})).status,422);
+ assert.equal(count,1);
+ assert.equal((await post('workspace/document',{request:'Faça um PDF sobre a chuva',format:'pdf'})).status,422);
+ assert.equal(sql.prepare('SELECT count(*) n FROM lia3_outputs').get().n,0);
+});
+
+test('V59 rejects extra limbs before saving a generated image even if the reviewer overall claims success',async()=>{
+ const {e,sql}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ e.AI.run=async(model,args)=>model.includes('gemma')?{response:JSON.stringify({verdict:'match',reason:'Há um braço extra.',anatomy:'mismatch'})}:{image:btoa(String.fromCharCode(255,216,255,1,2,3,255,217))};
+ const r=await req(e,'/api/workspace/image','POST',{prompt:'Imagem de uma pessoa acenando na praia',quality:'fast'},a);
+ assert.equal(r.status,422);assert.equal((await r.json()).code,'CREATIVE_IMAGE_MISMATCH');
+ assert.equal(sql.prepare('SELECT count(*) n FROM lia3_outputs').get().n,0);
+});

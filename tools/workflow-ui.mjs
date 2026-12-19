@@ -8,7 +8,7 @@ const replace=(a,b)=>{
 };
 const suffixes='xlsx|pptx|csv|json|html?|py|js|ts|css|java|cpp|sql|xml|yaml|yml|log|c|go|rs|php|jsx|tsx';
 html=html.replaceAll('.pdf,.docx,.txt,.md,','.pdf,.docx,.txt,.md,.'+suffixes.replace('html?','html|htm').split('|').join(',.')+',')
- .replace('creative56','creative58').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
+ .replace('creative56','creative59').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
 replace('pdf|docx|txt|md|jpe?g|png|webp','pdf|docx|txt|md|jpe?g|png|webp|'+suffixes);
 replace('let selectedImageId = null;','let selectedImageId = null;\nlet referencePhotos=[];');
 replace('return [...selectedFileIds, ...(selectedImageId','return [...selectedFileIds,...referencePhotos, ...(selectedImageId');
@@ -41,7 +41,17 @@ replace(/  \} catch \(_\) \{ if\(!referenceVideoRequest\(message[^\n]*\n  if\(re
   }
   if(routeTurn!==state.activeTurn)return true;
   if(decision.action==='clarify'){
-   makeSentMessage(message,imageIdAtSend);makeMessage('assistant',decision.question);dom.input.value='';return true;
+   if(imageIdAtSend&&!selectedImageId){
+    selectedImageId=imageIdAtSend;referencePhotos=extraPhotos;
+    currentPhotoUrl='/api/workspace/attachment/'+imageIdAtSend+'/image';
+    if(!fileRecords.has(imageIdAtSend))fileRecords.set(imageIdAtSend,{id:imageIdAtSend,name:'Foto',type:'image'});
+    refreshChips();
+   }
+   makeSentMessage(message,imageIdAtSend);makeMessage('assistant',decision.question);
+   if(dom.input.value.trim()===message.trim()){
+    dom.input.value=decision.draft||'';dom.input.dispatchEvent(new Event('input'));dom.input.focus();
+   }
+   return true;
   }
   if(decision.action==='workflow'){
    await runWorkflow(decision,message,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos);return true;
@@ -73,6 +83,9 @@ replace('JSON.stringify({ message, visual_reading:visualReading||undefined, hist
 replace("if (event.type === 'status') {", "if (event.type === 'status') {\n          describeReply(answer,event);");
 replace("const answer = makeMessage('assistant', 'Conectando à IA na nuvem…');",
  "const answer = makeMessage('assistant',chatOptions.provider==='astra'?'Consultando GPT-6.3 Astra…':'Conectando à IA na nuvem…');");
+replace("aspect:/(paisagem|panorama|horizontal|quadrad)/i.test(message)?'quadrado':'retrato'",'aspect:decision.aspect');
+replace('createRequestedVideo(subjectPlan.prompt,result,imageIdAtSend,referencePermission)', 'createRequestedVideo(subjectPlan.prompt,result,imageIdAtSend,referencePermission,{aspect:decision.aspect})');
+replace('let aspect=plan.aspect;', 'let aspect=overrides.aspect||plan.aspect;');
 js+='\n'+readFileSync('tools/workflow-client.js','utf8');
 writeFileSync(file,js);
 writeFileSync(page,html);

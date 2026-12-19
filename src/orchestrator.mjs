@@ -1,6 +1,8 @@
 // V57. Proposals contain only actions and verbatim spans, never URLs, IDs or permissions.
 import {formatOnly} from './export-intent.mjs';
-import {recentTurns,conversationKey} from './conversations.mjs';
+import {directIntent,outputPart,needsSource,missingBrief} from './request-understanding.mjs';
+import {personalProfile,adaptPlan} from './adaptation.mjs';
+import {recentTurns,conversationKey,documentReferences} from './conversations.mjs';
 const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 const aliases={
  docx:'word|wrod|wrd|docx?|documento word',pdf:'pdf|pfd',xlsx:'planilha|excel|exel|xlsx|spreadsheet|hoja de calculo',
@@ -73,10 +75,11 @@ async function propose(ai,request,history,hasImage,hasDocuments){
   return validateProposal(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,'')),request);
  }catch{return []}finally{clearTimeout(timer)}
 }
-export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,legacy={},suggested=[],history=[]}={}){
+export function assemble(request,options={}){
+ const {hasImage=false,hasDocuments=false,prior=null,legacy={},suggested=[],history=[]}=options;
  const s=fold(request),core=s.replace(start,''),ext=formatsIn(request);
- const infoOnly=informationOnly(s,hasImage||hasDocuments);
- if(infoOnly)return infoOnly;
+ const early=informationOnly(s,hasImage||hasDocuments)||directIntent(request,options);
+ if(early)return early;
  const alternative=request.match(/^(?:por favor[ ,]*)?(?:n[aã]o|sem|do not|don't)\b[^,;\n]*?(?:[,;]\s*|\s+(?:mas|e sim|but)\s+)(?:(?:mas|s[oó]|apenas|somente|e sim|only|just)\s+)*(.*)$/i);
  if(alternative&&!research.test(s)&&alternative[1]&&alternative[1].length<request.length){
   const positive=alternative[1].trim();
@@ -103,12 +106,12 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
  const plainQuestion=analysis&&!exportRequested&&!/\b(?:e |depois |and |y )(?:crie|gere|faca|monte|produza|salve|transforme|create|make|exporte)\b/.test(s);
  if(plainQuestion&&!search)return {action:'chat'};
  if(!search&&/^(?:como|explique|how|resuma|leia|analise|summarize)\b/.test(core)&&!exportRequested&&!/\b(?:e|and) (?:crie|gere|monte|faca|produza|salve|transforme|create|make|exporte)\b/.test(s))return {action:'chat'};
- const formatAsk=ext.length&&(canAct||exportRequested||change||suggestion('document')||/^(?:pdf|docx|xlsx|csv|pptx|json|txt|word|excel)$/i.test(core));
+ const formatAsk=ext.length&&(canAct||exportRequested||change||/^(?:pdf|docx|xlsx|csv|pptx|json|txt|word|excel)$/i.test(core));
  const hasOutput=formatAsk||doc.test(s)&&canAct||legacy.action==='document';
  const units=request.split(/\s*(?:[;\n]|,\s*(?=(?:e |depois |ent[aã]o )?(?:fa[çcz]|crie|gera?|monte|escreva|transform[ae]|produza|coloque|salve|exporte))|\s+(?:e|and|then|y|depois|em seguida)\s+(?=(?:depois |me )?(?:fa[çcz]|cri|gere?|monte|escreva|transform[ae]|produza|coloque|salve|exporte|anime|make|generate|write|turn|create|haz|converta)))\s*/iu).map(x=>x.trim()).filter(Boolean);
  // A second deliverable can share the verb of the first one. Resolve
  // that reference locally instead of adding unrelated previous user prompts.
- const pair=units.length===1&&request.match(/^(.+?)\s+e\s+(?:tamb[eé]m\s+)?(um\s+(?:v[ií]deo|clipe)\b.*)$/iu);
+ const pair=units.length===1&&request.match(/^(.+?)\s+e\s+(?:(?:tamb[eé]m|depois)\s+)?(um\s+(?:v[ií]deo|clipe)\b.*)$/iu);
  if(pair&&image.test(fold(pair[1]))&&action.test(fold(pair[1]))&&!video.test(fold(pair[1]))&&!hasOutput&&!search){
   units.splice(0,1,pair[1],'Crie '+pair[2]);
  }
@@ -117,10 +120,11 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
  const separate=!!iPart&&!!vPart&&iPart!==vPart;
  const manualAnalysis=hasImage&&/\b(?:analise|descreva|observe|veja|interprete|examine|analyze)\b/.test(s);
  const mediaBrief=/\b(?:roteiro|script|tutorial|ideias?|prompt|instrucao|codigo|legenda)\b/.test(s)&&!separate;
- const wantsVideo=!mediaBrief&&!deny(s,video)&&(video.test(s)||hasImage&&/\b(?:moviment\w*|anime|animar|de vida)\b/.test(s))&&
-   (canAct||legacy.action==='video'||suggestion('video'))&&(!hasOutput||units.length>1&&!!vPart&&!formatsIn(vPart).length&&!doc.test(fold(vPart)));
+ const animeStyle=/\b(?:estilo|em|de|tipo) anime\b/.test(s)&&!/\b(?:videos?|clipes?|animacao|animar|movimente)\b/.test(s);
+ const wantsVideo=!animeStyle&&!mediaBrief&&!deny(s,video)&&(video.test(s)||hasImage&&/\b(?:moviment\w*|anime|animar|de vida)\b/.test(s))&&
+   (canAct||legacy.action==='video')&&(!hasOutput||units.length>1&&!!vPart&&!formatsIn(vPart).length&&!doc.test(fold(vPart)));
  const wantsEdit=hasImage&&(edit.test(s)||suggestion('edit')&&canAct)&&!manualAnalysis&&!wantsVideo&&!hasOutput;
- const wantsImage=!mediaBrief&&!deny(s,image)&&(wantsEdit||image.test(s)&&(canAct||suggestion('image')||legacy.action==='image')&&(!hasOutput||units.length>1&&iPart&&!formatsIn(iPart).length&&!doc.test(fold(iPart)))&&(!wantsVideo||separate));
+ const wantsImage=!mediaBrief&&!deny(s,image)&&(wantsEdit||image.test(s)&&(canAct||legacy.action==='image')&&(!hasOutput||units.length>1&&iPart&&!formatsIn(iPart).length&&!doc.test(fold(iPart)))&&(!wantsVideo||separate));
  if(search&&!hasImage&&!hasDocuments){
   const topic=searchTopic(request);
   if(topic)add('research',{query:topic});
@@ -145,9 +149,11 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
   const f=suggestion('document')?.format;
   if(hasOutput)formats=[legacy.format||'docx'];
   else if(change&&prior?.format&&/\b(?:altere|adicione|inclua|mude|corrija|melhore|refaca|resuma e salve|reescreva)\b/.test(s)&&!wantsImage&&!wantsVideo)formats=[prior.format];
-  else if(f&&!analysis&&!wantsImage&&!wantsVideo&&/\b(?:arquivo|baixar|download|file|document|relat\w+|slides?|diapositivas|p[dp]f|w[ou]rd|plan\w+|tabela|presentaci\w+)\b/.test(s))formats=[f];
+  else if(f&&canAct&&!analysis&&!wantsImage&&!wantsVideo&&/\b(?:arquivo|baixar|download|file|document|relat\w+|slides?|diapositivas|p[dp]f|w[ou]rd|plan\w+|tabela|presentaci\w+)\b/.test(s))formats=[f];
  }
  if(formats.length){
+  const outbound=formatsIn(outputPart(request));
+  if(outbound.length)formats=outbound;
   if(!hasDocuments&&!hasImage&&!prior?.format&&!history.length&&justFormat)
    return {action:'clarify',question:'Qual conteúdo você quer colocar no arquivo? Pode escrever o assunto ou anexar o original.'};
   if(/\b(?:convert\w*|transform\w*|passe|passa|export\w*)\b/.test(s)&&formats.length>1){
@@ -156,7 +162,7 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
   }
   const oldFile=/\b(?:(?:arquivo|relatorio|documento|planilha|pptx|word|pdf) anterior|(?:n?esse|este|nesse|ultimo|aquele) (?:documento|arquivo|relatorio|pdf)|(?:essa|esta|ultima) (?:planilha|apresentacao))\b/.test(s);
   const correction=/\b(?:edite|corrija|melhore|mude|refaca|altere|adicione|inclua|converta|reescreva|transforme|ajuste|atualize)\b/.test(s);
-  const previous=!!prior?.format&&!hasDocuments&&!citedResearch&&(oldFile||!search&&!hasImage&&!wantsImage&&!wantsVideo&&(justFormat||correction&&change));
+  const previous=!!prior?.format&&!hasDocuments&&!citedResearch&&(oldFile||!search&&!hasImage&&!wantsImage&&!wantsVideo&&(needsSource(request)||justFormat||correction&&change));
   add('document',{formats:formats.slice(0,8),previous,reuseResearch:citedResearch,justFormat,...(justFormat&&!hasImage&&!hasDocuments&&history.at(-1)?.id?{sourceTurn:history.at(-1).id}:{})});
  }
  if(!steps.length){
@@ -172,14 +178,24 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
  return {action:'workflow',version:57,steps,semantic:suggested.length>0,searchSkipped:search&&!steps.some(x=>x.kind==='research')};
 }
 export async function planTools(e,d,legacy,allowModel){
+ const plan=await resolveTools(e,d,legacy,allowModel);
+ if(!['image','video','workflow','document'].includes(plan.action))return plan;
+ return adaptPlan(plan,await personalProfile(e),d.message,!!d.has_image);
+}
+async function resolveTools(e,d,legacy,allowModel){
  const request=d.message.trim(),hasImage=!!d.has_image,hasDocuments=!!d.has_documents;
  const infoOnly=informationOnly(fold(request),hasImage||hasDocuments);
  if(infoOnly)return infoOnly;
  const raw=await e.DB.prepare('SELECT value FROM lia3_meta WHERE key=?').bind(conversationKey(e,'artifacts')).first();
  let prior;try{prior=JSON.parse(raw?.value||'null')}catch{}
- if(!candidate(request,hasImage,prior?.id||prior?.video))return /^(?:como |explique |ensine |how (?:to|do) )/.test(fold(request))?{action:'chat'}:legacy;
+ const hasSource=!hasDocuments&&needsSource(request)&&(await documentReferences(e,request,[])).length>0;
+ const guard=directIntent(request,{hasImage,hasDocuments,hasSource,prior});
+ if(guard)return guard;
  const history=await recentTurns(e,4);
- const info={hasImage,hasDocuments,prior,history,legacy};
+ const info={hasImage,hasDocuments,hasSource,prior,history,legacy};
+ const brief=missingBrief(request,info);
+ if(brief)return brief;
+ if(!candidate(request,hasImage,prior?.id||prior?.video))return /^(?:como |explique |ensine |how (?:to|do) )/.test(fold(request))?{action:'chat'}:legacy;
  const fallback=assemble(request,info);
  if(!hasImage&&!hasDocuments&&prior?.video&&!privateData.test(fold(prior.video))&&/^(?:continue|continua|estenda|prossiga|mais [0-9]+ segundos|continue o video|continue a cena)(?:[.!, ]|$)/.test(fold(request))&&!formatsIn(request).length&&!/\b(?:documento|texto|arquivo|relatorio|historia|resposta)\b/.test(fold(request))&&/video|cena|segundos/.test(fold(request))){
   return {action:'workflow',version:57,steps:[{kind:'video',continuation:true,prompt:(prior.video+'\nPedido atual: '+request).slice(0,6000)}]};

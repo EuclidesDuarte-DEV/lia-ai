@@ -18,7 +18,7 @@ function extract(value){
  if(Array.isArray(raw))return raw.map(p=>typeof p==='string'?p:p?.text||'').join('');
  return '';
 }
-export function streamChat({run,fallback,model,effort,save,signal,started=Date.now(),timeoutMs=45000}){
+export function streamChat({run,fallback,model,effort,save,signal,guard,started=Date.now(),timeoutMs=45000}){
  const encoder=new TextEncoder();let reader,cancelled=false;
  const stream=new ReadableStream({
   async start(out){
@@ -28,7 +28,7 @@ export function streamChat({run,fallback,model,effort,save,signal,started=Date.n
    let timer;
    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('AI_TIMEOUT')),timeoutMs);});
    const bounded=p=>Promise.race([p,deadline]);
-   const delta=t=>{if(typeof t!=='string'||!t)return;if(first===null){first=Date.now()-started;send({type:'first_token',latency_ms:first});}full+=t;send({type:'delta',text:t});};
+   const delta=t=>{if(typeof t!=='string'||!t)return;if(first===null){first=Date.now()-started;send({type:'first_token',latency_ms:first});}full+=t;if(!guard)send({type:'delta',text:t});};
    async function receive(response){
     if(response instanceof Response&&!response.ok)throw Object.assign(Error('Provider HTTP '+response.status),{status:response.status});
     if(response?.headers?.get('content-type')?.includes('application/json')&&typeof response.json==='function'){const d=await bounded(response.json());if(d.error||d.success===false)throw Error(String(d.error?.message||d.errors?.[0]?.message||'AI_PROVIDER'));delta(extract(d));finished=true;return;}
@@ -53,6 +53,7 @@ export function streamChat({run,fallback,model,effort,save,signal,started=Date.n
     }
     if(!active())return;
     if(!full.trim())throw Error('EMPTY_MODEL');
+    if(guard){full=guard(full);send({type:'delta',text:full});}
     stage='storage';await save(full);send({type:'done',response:full,model,effort,first_token_ms:first,partial:!finished});
    }catch(error){const info=stage==='storage'?{code:'HISTORY_SAVE',message:'A resposta foi gerada, mas não pôde ser salva no histórico.'}:providerError(error);send({type:'error',...info});}
    finally{clearTimeout(timer);if(reader)void reader.cancel().catch(()=>{});if(!cancelled)out.close();}

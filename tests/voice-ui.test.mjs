@@ -42,7 +42,7 @@ test('unsupported browser leaves the existing conversation untouched',async()=>{
 
 test('video requests use actual video endpoint rather than automatic still-image fallback',()=>{
  const js=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
- assert.match(js,/await createRequestedVideo\(subjectPlan\.prompt,result,imageIdAtSend,referencePermission\)/);
+ assert.match(js,/await createRequestedVideo\(subjectPlan\.prompt,result,imageIdAtSend,referencePermission,\{aspect:decision\.aspect\}\)/);
  assert.match(js,/fetch\('\/api\/workspace\/video\/free'/);
  assert.match(js,/if\(!status\.generative\)/);
  assert.match(js,/confirm_external:!useOwned/);assert.match(js,/a\.download='LIA_video.mp4'/);assert.doesNotMatch(js,/Experimentar Wan 2\.2/);
@@ -99,7 +99,7 @@ test('sent image is detached locally without deleting the server file before gen
  const start=js.indexOf('function detachSentImage(id)'),end=js.indexOf('function allSelectedIds()',start);
  assert.ok(start>=0&&end>start);const block=js.slice(start,end);
  assert.match(block,/selectedImageId=null/);assert.match(block,/URL\.revokeObjectURL/);assert.match(block,/refreshChips\(\)/);assert.doesNotMatch(block,/DELETE|fetch/);
- assert.match(js,/detachSentImage\(imageIdAtSend\)/);assert.match(js,/createRequestedVideo\(subjectPlan\.prompt,result,imageIdAtSend,referencePermission\)/);
+ assert.match(js,/detachSentImage\(imageIdAtSend\)/);assert.match(js,/createRequestedVideo\(subjectPlan\.prompt,result,imageIdAtSend,referencePermission,\{aspect:decision\.aspect\}\)/);
 });
 
 test('video 32 retries only a confirmed failure, shows reduced settings and offers manual recovery',()=>{
