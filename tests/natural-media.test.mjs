@@ -8,7 +8,7 @@ import {automaticVideoOptions} from '../public/static/js/lia-video-project.mjs';
 
 const image='a'.repeat(32);
 const recent={image,imageRequest:'Foto de um gato',lastVisual:'image'};
-const previous={video:'Vídeo de 3 segundos de um veleiro vermelho no lago',lastVisual:'video',visualTurn:0};
+const previous={video:'Vídeo de 3 segundos de um veleiro vermelho no lago',lastVisual:'video',confirmedClip:'b'.repeat(32),visualTurn:0};
 async function decide(message,{prior=null,attachment=false,history=[],model}={}){
  const e={account:{id:'test',guest:true},DB:{prepare:()=>({bind:()=>({first:async()=>({value:JSON.stringify(prior)}),all:async()=>({results:history})})})}};
  if(model)e.AI={run:model};
@@ -119,4 +119,26 @@ test('V61 distinguishes framing from a body position',async()=>{
  assert.equal(first(await decide('faz um vd deitado de um barco')).aspect,'landscape');
  assert.equal(first(await decide('faz um vd de um rapaz em pé na rua')).aspect,undefined);
  assert.equal((await decide('qro uma ft pra story')).action,'clarify');
+});
+
+test('V61.1 gives uncomplicated motion a subject-first shot without changing deliberate choices',async()=>{
+ const {visualPrompt}=await import('../src/media-quality.mjs');
+ const question=await decide('me fas 1 vd de 5s');
+ const text=finishVisualQuestion(question,'um cachoro corendo no parque');
+ const answer=await decide(text);
+ assert.equal(kinds(answer),'video');
+ const shot=visualPrompt(answer.steps?.[0]?.prompt||text,'video','A person standing in a city');
+ assert.match(shot,/^One dog runs forward in a park/);
+ assert.match(shot,/push-off/);
+ assert.doesNotMatch(shot,/person|city/);
+ assert.ok(shot.length<550);
+ for(const [sentence,match] of [['um cavalo correndo na praia',/hooves in frame/],['uma arara voando no céu',/macaw flies forward in the sky/],['um golfinho nadando no mar',/dolphin swims forward in the sea/]]){
+  assert.match(visualPrompt(sentence,'video'),match);
+ }
+ for(const s of ['dois cães correndo','um cachorro correndo na praia sem pessoas','um gato andando no parque em aquarela','um gato voando','um cachorro correndo. Câmera fixa.','um cachorro correndo ao lado de um gato']){
+  assert.ok(visualPrompt(s,'video').startsWith(s),s);
+ }
+ assert.ok(visualPrompt('um gato andando','image').startsWith('um gato andando'));
+ const result=await decide('agora com 5 segundos',{prior:{...previous,confirmedClip:undefined}});
+ assert.doesNotMatch(JSON.stringify(result),/veleiro/);
 });

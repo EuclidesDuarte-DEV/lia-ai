@@ -1,8 +1,8 @@
 import {recordSources,putMeta,readMeta} from './artifacts.mjs';
 import {automaticCreativeResearch,creativeReferences,describeCreativeReferences,reviewCreative} from './creative-intelligence.mjs';
 import {understandVideo,plannedVisualText} from './video-understanding.mjs';
-import {saveTurn,conversationContext,recentTurns} from './conversations.mjs';
-import {reservePlan} from './accounts.mjs';
+import {saveTurn,conversationContext,recentTurns,conversationKey} from './conversations.mjs';
+import {reservePlan,SHARED_IMAGE_LIMIT,availableImages} from './accounts.mjs';
 import {enqueueOwnedVideo,ownedVideoState,ownedVideoFile,ownedVideoConfigured,OWNED_VIDEO_MODEL} from './owned-video.mjs';
 import {visualPrompt,sportsVideoPrompt,planMedia,normalizeMediaRequest,mediaIntent,referenceSceneNeeds,referenceComposition,wantsDetailedPhoto} from './media-quality.mjs';
 import {imageType,referenceDimensions,renderOpeningFrame} from './video-frame.mjs';
@@ -164,7 +164,24 @@ export async function publicTools(r,e,p,m){
   const prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(!prompt||prompt.length>6000||!Array.isArray(d.frames)||(d.layout==='sequence6'?d.frames.length!==1:d.frames.length<2||d.frames.length>3)||d.frames.some(f=>typeof f!=='string'||f.length>(d.layout==='sequence6'?380000:135000)))return err(422,'Quadros inválidos.');
   if(!await quota(e,'creative-review',8,40))return json({verdict:'unknown',reason:'Cota de verificação indisponível.'});
-  return json(await reviewCreative(e.AI,prompt,d.frames,'video',d.layout==='sequence6'));
+  const verdict=await reviewCreative(e.AI,prompt,d.frames,'video',d.layout==='sequence6');
+  // A provider URL alone does not prove that the requested clip was delivered.
+  // Commit only the server's original prompt after motion and scene checks.
+  if(d.layout==='sequence6'&&/^[a-f0-9]{32}$/.test(d.clip_id||'')){
+   try{
+    const key=conversationKey(e,'artifacts');
+    const row=await DB(e,'SELECT value FROM lia3_meta WHERE key=?',key).first();
+    const previous=JSON.parse(row?.value||'{}'),clip=previous.pendingClip;
+    if(clip&&clip.id===d.clip_id&&clip.prompt===prompt){
+     delete previous.pendingClip;
+     if(verdict.verdict==='match'&&d.motion_verified===true&&now()-clip.created<900&&clip.turn===((await recentTurns(e,1)).at(-1)?.id||0)){
+      Object.assign(previous,{lastVisual:'video',confirmedClip:clip.id,visualTurn:clip.turn,video:clip.prompt.slice(0,2500)});
+     }
+     await DB(e,'UPDATE lia3_meta SET value=? WHERE key=? AND value=?',JSON.stringify(previous),key,row.value).run();
+    }
+   }catch{/* A memory failure must not invalidate the media review. */}
+  }
+  return json(verdict);
  }
  if(p==='/api/workspace/page/ask'&&m==='POST'){
   if(!ready(e))return err(503,'Orientação de página indisponível.');
@@ -367,7 +384,7 @@ export async function publicTools(r,e,p,m){
     const {url,provider,profile,retried}=await generateFreeVideo(motorPrompt,fetch,signal,{token,duration,quality,aspect,planned:groundedPlan,reference,onStage,modern:syntheticOpening?e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&duration>=1&&duration<=SPORTS_VIDEO_SECONDS:modern,allowAlternate,compact:false,detailedQueue:e.LIA_VIDEO_DETAILED_QUEUE!=='false'}),key=id();
     onStage('saving');
     try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
-    try{await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),lastVisual:'video',visualTurn:(await recentTurns(e,1)).at(-1)?.id||0,video:prompt.slice(0,2500)})}catch{}
+    try{await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),pendingClip:{id:key,turn:(await recentTurns(e,1)).at(-1)?.id||0,prompt,created:now()}})}catch{}
     return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,context_reference_count:contextReferenceCount,context_reference_mode:contextReferenceCount?'description':null,synthetic_opening:syntheticOpening,opening_frame_id:openingFrameId,semantic_plan:Boolean(semanticPlan),research_sources:web?.sources||[],duration_seconds:duration,...profile,retried,temporary:true});
    }catch(error){
     const code=error?.name==='TimeoutError'?'FREE_VIDEO_TIMEOUT':error?.message;
@@ -458,8 +475,12 @@ export async function publicTools(r,e,p,m){
   }
   const requested=await requestedPhotos(e,d.reference_ids??[]);
   if(!requested)return err(422,'As referências não estão disponíveis na sua conta. Selecione as fotos novamente.');
+  const imageLimit=e.LIA_PLAN_LIMITS==='true'&&!e.account.guest?3:1;
+  // Avoid charging a plan for an already exhausted renderer. Keep the atomic limits below.
+  if(!unlimitedImages(e)&&!await availableImages(e,e.account,Math.floor(now()/86400),imageLimit))
+   return err(429,'A cota de imagens da conta ou do gerador gratuito acabou por hoje. Tente após a renovação.');
   const planBlock=await reservePlan(r,e,'images');if(planBlock)return planBlock;
-  if(!unlimitedImages(e)&&!await quota(e,'image',e.LIA_PLAN_LIMITS==='true'&&!e.account.guest?3:1,2))return err(429,'Limite diário de imagens atingido. Tente após a renovação da cota.');
+  if(!unlimitedImages(e)&&!await quota(e,'image',imageLimit,SHARED_IMAGE_LIMIT))return err(429,'Limite diário de imagens atingido. Tente após a renovação da cota.');
   const shouldResearch=await quota(e,'creative-research',4,20);
   const references=shouldResearch?await automaticCreativeResearch(e,normalizeMediaRequest(prompt),fetch,{explicit:d.research_references===true,authorize:async()=>!await reservePlan(r,e,'research')}):{status:'disabled',sources:[],hints:''};
   const savedRefs=requested.length?requested:reference?[]:await creativeReferences(e,prompt);
@@ -494,7 +515,7 @@ export async function publicTools(r,e,p,m){
   const key=id(),format=type==='jpeg'?'jpg':'png';
   await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Imagem criada pela LIA',format,result.image,now()).run();
   try{
-   await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),image:key,lastVisual:'image',imageRequest:prompt.slice(0,1400)});
+   await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),pendingClip:undefined,image:key,lastVisual:'image',imageRequest:prompt.slice(0,1400)});
    await saveTurn(e,prompt,'Imagem gerada com IA. '+(verification.verdict==='match'?'Compatibilidade visual estimada.':'Fidelidade ainda não confirmada.'));
   }catch{}
   return json({job_id:key,status:'done',image_url:mediaUrl(key),filename:'LIA_'+key.slice(0,8)+'.'+format,provider:editor||'Workers AI',synthetic:true,verification,context_reference_count:visualContext?savedRefs.length:0,reference_used:Boolean(reference),...(reference?{reference_id:d.reference_id}:{}),references:{status:references.status,sources:references.sources,scope:references.scope,visual_reference_analyzed:references.visual_reference_analyzed===true}});

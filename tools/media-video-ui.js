@@ -232,10 +232,11 @@ async function sampleCreativeFrames(url,signal){
   throw Error('Sequência muito grande');
  }finally{video.removeAttribute('src');video.load();}
 }
-async function verifyCreativeClip(url,prompt,signal){
+async function verifyCreativeClip(url,prompt,signal,source,verified){
+ const clipId=/^\/api\/workspace\/video\/free\/([a-f0-9]{32})$/.exec(source)?.[1];
  try{
   const frames=await sampleCreativeFrames(url,signal);
-  const response=await fetchOk('/api/workspace/creative/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,frames,layout:'sequence6'}),signal});
+  const response=await fetchOk('/api/workspace/creative/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,frames,layout:'sequence6',clip_id:clipId,motion_verified:verified===true}),signal});
   const result=await response.json();
   return ['match','mismatch','unknown'].includes(result.verdict)?result:{verdict:'unknown'};
  }catch{return {verdict:'unknown'};}
@@ -374,7 +375,7 @@ async function createRequestedVideo(prompt,node,attachedReference=null,reference
      throw Error('O motor retornou uma imagem quase parada ou só movimento de câmera. A LIA não vai apresentar esse resultado como a animação solicitada.');
     }
     smartText(node,sceneLabel+'Conferindo personagens, cenário e ação nos quadros…');
-    const review=await verifyCreativeClip(url,scenePrompt(prompt,index,scenes.length,style),controller.signal);
+    const review=await verifyCreativeClip(url,scenePrompt(prompt,index,scenes.length,style),controller.signal,data.url,assessment.verified);
     if(controller.signal.aborted){URL.revokeObjectURL(url);throw Error('Geração cancelada.');}
     if(review.verdict==='mismatch'){
      URL.revokeObjectURL(url);lastFailureCode='VIDEO_SEMANTIC_MISMATCH';

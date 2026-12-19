@@ -80,12 +80,23 @@ function premiumPlan(e,a){return !!a&&!a.guest&&e.LIA_PREVIEW!=='true'&&(e.LIA_U
 export function planTier(e,a=e.account){return a?.guest?'visitor':premiumPlan(e,a)?'premium':'free';}
 async function planSubject(r,a){return a.guest?'visitor:'+await sha(r.headers.get('cf-connecting-ip')||'unknown'):'account:'+a.id;}
 const planKey=(kind,subject,day)=>'plan-v1:'+kind+':'+subject+':'+day;
+// A visitor's plan is IP scoped, rendering also has an account and shared budget.
+export const SHARED_IMAGE_LIMIT=2;
+export async function availableImages(e,account,day,personal){
+ const key='public:image:'+day;
+ const used=async k=>Number((await db(e,'SELECT hits FROM lia2_limits WHERE key=?',k).first())?.hits||0);
+ const [accountHits,sharedHits]=await Promise.all([used(key+':'+account.id),used(key)]);
+ return Math.max(0,Math.min(personal-accountHits,SHARED_IMAGE_LIMIT-sharedHits));
+}
 export async function planStatus(r,e,a){
  if(e.LIA_PLAN_LIMITS!=='true'||!a)return null;
  const tier=planTier(e,a),limits=PLAN_LIMITS[tier],day=Math.floor(now()/86400);
  if(!limits)return {tier,limits:null,remaining:null,reset_at:(day+1)*86400};
  const subject=await planSubject(r,a),remaining={};
  await Promise.all(Object.keys(limits).map(async kind=>{const row=await db(e,'SELECT hits FROM lia3_auth_limits WHERE key=?',planKey(kind,subject,day)).first();remaining[kind]=Math.max(0,limits[kind]-Number(row?.hits||0));}));
+ remaining.images=Math.min(remaining.images,await availableImages(e,a,day,limits.images));
+ const videos=await db(e,'SELECT hits FROM lia2_limits WHERE key=?','public:free-video-v17:'+day+':'+a.id).first();
+ remaining.videos=Math.min(remaining.videos,Math.max(0,3-Number(videos?.hits||0)));
  return {tier,limits,remaining,reset_at:(day+1)*86400,voice_unit:'estimated_playback_seconds'};
 }
 export async function reservePlan(r,e,kind,amount=1){

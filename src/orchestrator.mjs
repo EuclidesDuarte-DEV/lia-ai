@@ -215,6 +215,8 @@ async function resolveTools(e,d,legacy,allowModel){
  if(infoOnly)return infoOnly;
  const raw=await e.DB.prepare('SELECT value FROM lia3_meta WHERE key=?').bind(conversationKey(e,'artifacts')).first();
  let prior;try{prior=JSON.parse(raw?.value||'null')}catch{}
+ // V61 originally saved the clip before the browser inspected it.
+ if(prior?.lastVisual==='video'&&!prior.confirmedClip)delete prior.video;
  const hasSource=!hasDocuments&&needsSource(request)&&(await documentReferences(e,request,[])).length>0;
  const guard=directIntent(request,{hasImage,hasDocuments,hasSource,prior});
  if(guard?.action==='chat')return guard;

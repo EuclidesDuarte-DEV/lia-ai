@@ -1820,3 +1820,42 @@ test('V61 selects only the conversation’s real output, never a user-supplied i
  assert.equal((await decide('faz ele se mecher',thread)).action,'clarify');
  assert.equal(calls.length,0);
 });
+
+test('V61.1 visitor counter reflects the generator limit even on a new IP, without spending another image',async()=>{
+ const {sql,e}=fixture();e.LIA_GUEST_ENABLED='true';e.LIA_PLAN_LIMITS='true';e.LIA_PUBLIC_TOOLS='true';e.LIA_UNLIMITED_IMAGE_USER_ID='legacy-owner';
+ const ip={'cf-connecting-ip':'192.0.2.28'},guest=await req(e,'/api/access/guest','POST',undefined,'',ip);
+ const cookie=guest.headers.get('set-cookie').split(';')[0];
+ const status=async c=>(await(await req(e,'/api/access/status','GET',undefined,c,ip)).json()).plan;
+ const day=Math.floor(Date.now()/86400000);
+ assert.equal((await status(cookie)).remaining.images,1);
+ sql.prepare('INSERT INTO lia2_limits(key,hits) VALUES(?,?)').run('public:image:'+day,2);
+ assert.equal((await status(cookie)).remaining.images,0);
+ assert.equal((await status(cookie)).remaining.videos,1);
+ assert.equal((await req(e,'/api/workspace/image','POST',{prompt:'gato no sofá'},cookie,ip)).status,429);
+ assert.equal(sql.prepare("SELECT count(*) n FROM lia3_auth_limits WHERE key LIKE 'plan-v1:images:%'").get().n,0);
+ assert.equal((await status(await login(e))).remaining,null);
+});
+
+test('V61.1 only matching reviewed motion enters the active conversation, and rejected attempts are discarded',async()=>{
+ const {sql,e}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const thread=(await(await req(e,'/api/conversations','POST',{},cookie)).json()).id;
+ const user=sql.prepare('SELECT user_id FROM lia5_threads WHERE id=?').get(thread).user_id;
+ const prompt='um cachorro correndo no parque',id='b'.repeat(32),key='artifacts:'+user+':'+thread;
+ const reset=()=>sql.prepare('INSERT OR REPLACE INTO lia3_meta(key,value) VALUES(?,?)').run(key,JSON.stringify({lastVisual:'image',pendingClip:{id,prompt,turn:0,created:Math.floor(Date.now()/1000)}}));
+ const meta=()=>JSON.parse(sql.prepare('SELECT value FROM lia3_meta WHERE key=?').get(key).value);
+ let action='mismatch';
+ e.AI.run=async()=>({response:JSON.stringify({verdict:'match',reason:'O cachorro corre na grama.',framing:'match',anatomy:'match',action,subjects:'match',setting:'match',continuity:'match'})});
+ const review=async (options={},headers={'x-lia-conversation':thread})=>{
+  const r=await req(e,'/api/workspace/creative/review','POST',{prompt,clip_id:id,motion_verified:true,layout:'sequence6',frames:['data:image/jpeg;base64,AA=='],...options},cookie,headers);
+  assert.equal(r.status,200);return r.json();
+ };
+ reset();assert.equal((await review()).verdict,'mismatch');
+ assert.equal(meta().pendingClip,undefined);assert.equal(meta().lastVisual,'image');
+ action='match';reset();
+ await review({motion_verified:false});assert.equal(meta().video,undefined);
+ reset();await review({clip_id:'c'.repeat(32)});await review({prompt:'uma onda no mar'});await review({},{});
+ assert.equal(meta().lastVisual,'image');assert.equal(meta().pendingClip.id,id);
+ assert.equal((await review()).verdict,'match');
+ assert.equal(meta().video,prompt);assert.equal(meta().lastVisual,'video');
+ assert.equal(meta().confirmedClip,id);assert.equal(meta().pendingClip,undefined);
+});

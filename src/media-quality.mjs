@@ -59,8 +59,29 @@ export function mediaIntent(prompt,kind){
  if(human&&dance)details.push(kind==='video'?'Show continuous coordinated body movement matching the requested dance.':'Capture an expressive dance pose matching the request.');
  return {original,realistic,details,running,human,crop,soccer,quadruped};
 }
+// Use a short, concrete shot for simple, unambiguous subject + action requests.
+// Any extra styling, direction, negation or additional actor stays on the full planner.
+function simpleAnimalMotion(original){
+ const scene=fold(original).replace(/[\s.!?]+$/,'').trim()
+  .replace(/^(?:(?:eu|me|voce|faz|faca|fazer|crie|cria|criar|gere|gera|gerar|manda|quero|queria|pode|consegue|um|1) )*(?:video|clipe|reel|filmagem) (?:realista )?(?:(?:de )?\d+(?:[.,]\d+)?\s*(?:segundos?|s) )?(?:de |com |do |da |mostrando )?/,'');
+ const m=/^(?:um |uma |1 )?(cachorro|cachorra|cao|cadela|cachorrinho|gato|gata|gatinho|gatinha|cavalo|raposa|lobo|leao|tigre|onca|coelho|passaro|passarinho|aguia|arara|peixe|golfinho|baleia|tartaruga) (correndo|corre|andando|caminhando|caminha|voando|voa|nadando|nada)(?: (?:na|no|pela|pelo|em uma|em um) (praia|parque|grama|rua|areia|campo|floresta|neve|estrada|trilha|jardim|rio|lago|mar|oceano|agua|ceu))?$/.exec(scene);
+ if(!m)return '';
+ const [,who,verb,place]=m;
+ const actor={cachorro:'dog',cachorra:'dog',cao:'dog',cadela:'dog',cachorrinho:'puppy',gato:'cat',gata:'cat',gatinho:'kitten',gatinha:'kitten',cavalo:'horse',raposa:'fox',lobo:'wolf',leao:'lion',tigre:'tiger',onca:'jaguar',coelho:'rabbit',passaro:'bird',passarinho:'small bird',aguia:'eagle',arara:'macaw',peixe:'fish',golfinho:'dolphin',baleia:'whale',tartaruga:'turtle'}[who];
+ const setting={praia:'on the beach',parque:'in a park',grama:'on grass',rua:'on a street',areia:'on sand',campo:'in a field',floresta:'in a forest',neve:'in snow',estrada:'along a road',trilha:'along a trail',jardim:'in a garden',rio:'in a river',lago:'in a lake',mar:'in the sea',oceano:'in the ocean',agua:'in water',ceu:'in the sky'}[place];
+ const flying=verb.startsWith('vo'),swimming=verb.startsWith('na'),running=verb.startsWith('corr');
+ const bird=['bird','small bird','eagle','macaw'].includes(actor),aquatic=['fish','dolphin','whale','turtle'].includes(actor);
+ if(bird!==flying||aquatic!==swimming)return '';
+ const move=flying?'flies':swimming?'swims':running?'runs':'walks';
+ const feet=actor==='horse'?'hooves':'paws';
+ const action=flying?'The wings extend on each downstroke and fold on recovery. The bird advances smoothly.':swimming?'The animal propels itself through the water. Follow the changing body position and trailing wake.':
+  'Keep the same animal in view from nose to tail, all '+feet+' in frame. '+(running?'Repeated running strides with a visible push-off, brief suspension and landing.':'Each foot bears weight before lifting again.')+' The ground passes visibly beneath the body.';
+ return 'One '+actor+' '+move+' forward'+(setting?' '+setting:'')+' from the first frame through the last. One continuous side view, tracking at the same pace. '+action+' Stable markings and body proportions, natural daylight and motion blur.\n'+original;
+}
 export function visualPrompt(prompt,kind,planned=''){
  const i=mediaIntent(prompt,kind);
+ const simple=kind==='video'&&i.original.length<=240&&simpleAnimalMotion(i.original);
+ if(simple)return simple;
  const subject=fold(prompt);
  const surfaces=kind!=='image'||!i.realistic?'':/\b(?:gato|cachorro|cao|cavalo|passaro|animal|animais)\b/.test(subject)?'Coherent animal anatomy, natural fur or feathers, sharp eyes and consistent scale.':/\b(?:paisagem|montanha|praia|floresta|lago)\b/.test(subject)?'Resolve foreground and distant detail with atmospheric perspective, plausible highlights and shadow direction.':i.human?'Use realistic catchlights and local skin detail; retain individual asymmetry, natural finger joints and facial proportions.':'Show material-specific texture, contact shadows and physically plausible reflections.';
  const anatomy=i.human||i.soccer;

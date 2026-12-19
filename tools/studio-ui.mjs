@@ -31,7 +31,7 @@ const dialog=[
  '<p role="status"></p><button type="submit">'+film+' Gerar vídeo</button>',
  '</form></div></dialog>'
 ].join('');
-let html=swap(read(page),'creative59','creative61');
+let html=swap(read(page),'creative59','creative61-1');
 html=swap(html,'</head>',css);
 html=swap(html,'<nav class="lia-nav">','<nav class="lia-nav"><button type="button" data-open-cinema aria-haspopup="dialog">'+film+'<span>Estúdio de vídeo</span></button>');
 html=swap(html,'<span class="sparkle">✧</span>',mark);
