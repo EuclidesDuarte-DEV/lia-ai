@@ -25,7 +25,7 @@ with zipfile.ZipFile('LIA_AI_V2_0_CLOUD_RC1_PUBLIC.zip') as z:
 }
 execFileSync(process.execPath,['tools/verify-assets.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/cloud.test.mjs'],{stdio:'inherit'});
-execFileSync(process.execPath,['--test','tests/creative-intelligence.test.mjs','tests/video-context.test.mjs','tests/orchestrator.test.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--test','tests/creative-intelligence.test.mjs','tests/cinema.test.mjs','tests/video-context.test.mjs','tests/orchestrator.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/update-account-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/portal-assets/lia-access.js'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/update-voice-ui.mjs'],{stdio:'inherit'});
@@ -42,6 +42,7 @@ execFileSync(process.execPath,['tools/interface-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/avatar-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/screen-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/workflow-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['tools/studio-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-companion.mjs'],{stdio:'inherit'});
 execFileSync('python3',['-c',`
 from pathlib import Path

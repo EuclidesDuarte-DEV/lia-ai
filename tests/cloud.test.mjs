@@ -602,7 +602,7 @@ test('video progress communicates real milestones and saves completed clips in p
    if(u.pathname==='/gradio_api/queue/join'){
     const submitted=JSON.parse(options.body);session=submitted.session_hash;
     assert.equal(submitted.fn_index,12);
-    assert.deepEqual(submitted.data.slice(2,5),[512,640,4]);
+    assert.deepEqual(submitted.data.slice(2,5),[512,832,4]);
     assert.match(session,/^[a-f0-9]{32}$/);
     return Response.json({event_id:id});
    }
@@ -1776,4 +1776,25 @@ test('V59 rejects extra limbs before saving a generated image even if the review
  const r=await req(e,'/api/workspace/image','POST',{prompt:'Imagem de uma pessoa acenando na praia',quality:'fast'},a);
  assert.equal(r.status,422);assert.equal((await r.json()).code,'CREATIVE_IMAGE_MISMATCH');
  assert.equal(sql.prepare('SELECT count(*) n FROM lia3_outputs').get().n,0);
+});
+
+test('V60 routes a five-second detailed text shot through the modern decoder once, without extra research or paid fallback',async()=>{
+ const {e,calls}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const requests=[],saved=globalThis.fetch;
+ try{
+  globalThis.fetch=async(url,opts)=>{
+   requests.push({url,body:JSON.parse(opts.body)});
+   return new Response('ZeroGPU quota exceeded',{status:429});
+  };
+  const response=await req(e,'/api/workspace/video/free','POST',{prompt:'Uma onda no mar quebra sobre as rochas. Câmera fixa.',confirm_external:true,studio_text_only:true,duration_seconds:5,aspect:'portrait',quality:'hd'},cookie);
+  assert.equal(response.status,429);
+  assert.equal((await response.json()).code,'FREE_VIDEO_QUOTA');
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].url,'https://lightricks-ltx-2-5.hf.space/gradio_api/call/run');
+  const {data}=requests[0].body;
+  assert.deepEqual(data.slice(1),[null,1024,640,5,42,'diffusion',false,true,false]);
+  assert.match(data[0],/Foam follows/);
+  assert.match(data[0],/Locked-off camera/);
+  assert.ok(!calls.some(c=>c.args.messages?.[0]?.content?.includes('exact substrings')));
+ }finally{globalThis.fetch=saved;}
 });

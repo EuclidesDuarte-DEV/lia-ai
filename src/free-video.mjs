@@ -7,7 +7,7 @@ export const FREE_VIDEO_MODEL='LTX-Video 13B Distilled (Hugging Face ZeroGPU)';
 export const MODERN_VIDEO_MODEL='LTX-2.5 Distilled (Hugging Face ZeroGPU)';
 export function modernVideoProfile(quality,aspect,compact=false){
  const short=quality==='hd'?640:512,long=quality==='hd'?(compact?768:1024):compact?(quality==='fast'?576:640):(quality==='fast'?768:832);
- const [height,width]=aspect==='portrait'?[long,short]:aspect==='square'?(compact?[512,512]:[576,576]):[short,long];
+ const [height,width]=aspect==='portrait'?[long,short]:aspect==='square'?(compact||quality==='fast'?[512,512]:quality==='hd'?[768,768]:[576,576]):[short,long];
  return {height,width,texture:true,quality};
 }
 export function validVideoUrl(value,expectedOrigin){

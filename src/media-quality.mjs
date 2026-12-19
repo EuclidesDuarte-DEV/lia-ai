@@ -1,3 +1,4 @@
+import {shotDirection} from './cinematography.mjs';
 import {compatibleScene} from './scene-constraints.mjs';
 // The user's scene is authoritative. The planner only supplies visual description, never actions.
 const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -69,7 +70,7 @@ export function visualPrompt(prompt,kind,planned=''){
  const framing=kind==='video'&&i.soccer&&!i.crop?'Start immediately with a medium-wide frontal three-quarter shot, full head and recognizable unobstructed face of the requested main player in frame from the first frame, with both players and ball visible; maintain headroom throughout.':'';
  const prefix=[framing,i.original,...i.details].filter(Boolean).join('\n').slice(0,2048);
  const fidelity='Keep only the requested main subjects. Preserve their count, distinct shapes, scale and colors. Avoid accidental duplicates, merged shapes and extra parts.'+(kind==='video'?' Maintain object continuity across frames without spontaneous appearances or transformations unless requested.':'');
- const rest=[fidelity,planned,surfaces,base,motion].filter(Boolean).join('\n');
+ const rest=[kind==='video'?shotDirection(i):'',fidelity,planned,surfaces,base,motion].filter(Boolean).join('\n');
  return (prefix+(rest?'\n'+rest:'')).slice(0,2048);
 }
 export function sportsVideoPrompt(prompt,planned=''){
@@ -179,7 +180,7 @@ export function referenceMotionPrompt(prompt,planned=''){
  const i=mediaIntent(prompt,'video');
  const action=i.soccer?'The player moves forward, feints, taps the ball past the opposing player and accelerates. The opponent reacts and turns to chase. The ball travels along the grass with each touch. Show a planted support foot, natural weight transfer through hips and knees, alternating strides and coordinated arms. The ball maintains continuous contact with the ground between touches. Keep both players distinct, with stable limb anatomy and a consistent kit.':i.details.join(' ');
  const reference=!i.human&&!i.soccer&&!i.quadruped?'Start from the supplied photograph. Preserve the shape, material, color and identity of the visible subjects unless explicitly changed. Show the requested action continuously with physically consistent motion and contact.':'Start from the supplied photograph. Keep the same depicted subject and any other visible subjects; they perform the requested action over time. Preserve the visible appearance and clothing unless explicitly changed. Use natural limb articulation, changing poses and object interaction, not just a camera zoom. Maintain temporal continuity, consistent body proportions and stable clothing; realistic acceleration, deceleration and contact with the ground. Match the requested framing; do not invent an identity from pixels.';
- return [i.original,action,planned,reference].filter(Boolean).join(' ').slice(0,2048);
+ return [i.original,action,shotDirection(i),reference,planned].filter(Boolean).join(' ').slice(0,2048);
 }
 
 export function wantsDetailedPhoto(prompt,quality){

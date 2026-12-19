@@ -13,6 +13,7 @@ calls, problems = [], []
 enabled = False
 adapted = False
 route_calls=[]
+free_requests=[]
 
 def intercept(route):
     global adapted
@@ -23,7 +24,7 @@ def intercept(route):
         return
     path = url.path
     if not path.startswith("/api/"):
-        file = (PUBLIC / {"/conversar":"assistente.html","/neural":"neural.html"}.get(path,path[1:])).resolve()
+        file = (PUBLIC / {"/":"portal-assets/index.html","/conversar":"assistente.html","/neural":"neural.html"}.get(path,path[1:])).resolve()
         if file.is_relative_to(PUBLIC) and file.is_file():
             if file.suffix in [".mjs", ".js"]:
                 route.fulfill(path=str(file),content_type="text/javascript")
@@ -31,6 +32,13 @@ def intercept(route):
                 route.fulfill(path=str(file))
         else:
             route.fulfill(status=404,body="")
+        return
+    if path == "/api/workspace/video/free":
+        free_requests.append(req.post_data_json)
+        route.fulfill(status=429,json={"code":"FREE_VIDEO_QUOTA","detail":"Cota de teste atingida"})
+        return
+    if path == "/api/workspace/video/status":
+        route.fulfill(json={"generative":True,"owned_video":False})
         return
     if path == "/api/chat":
         data=req.post_data_json
@@ -137,6 +145,46 @@ with sync_playwright() as driver:
     page.locator("#lia-save-learning").click()
     page.get_by_text("As correções de estilo",exact=False).wait_for()
     assert not adapted
+    for w,h in [(320,568),(390,844),(768,1024),(844,390),(1024,768),(1366,900)]:
+        page.set_viewport_size({"width":w,"height":h})
+        page.goto(HOST+"/",wait_until="load")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        capture("portal-"+str(w))
+        page.locator('.cin-grid a[href$="-oceano"]').click()
+        studio=page.locator("#liaCinema")
+        studio.wait_for()
+        assert "onda" in page.locator("#cinScene").input_value()
+        assert studio.locator("input[name=camera]:checked").input_value()=="fixed"
+        assert studio.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        assert studio.locator("input:checked").count()==4
+        capture("studio-"+str(w))
+        page.keyboard.press("Escape")
+        studio.wait_for(state="hidden")
+        page.locator("#userInput").fill("rascunho local")
+        if w==844:
+            page.locator("#liaSidebarToggle").click()
+            page.locator(".lia-nav [data-open-cinema]").click()
+        else:
+            page.locator(".cin-invite").click()
+        assert "onda" in page.locator("#cinScene").input_value()
+        page.locator("[data-idea=estrada]").click()
+        assert "cupê" in page.locator("#cinScene").input_value()
+        studio.locator("input[value=portrait]").check()
+        studio.locator("input[value=push]").check()
+        studio.locator("input[value=hd]").check()
+        studio.locator("input[value='5']").check()
+        studio.locator("[type=submit]").scroll_into_view_if_needed()
+        assert len(free_requests)==0
+    studio.locator("[type=submit]").click()
+    page.get_by_text("Cota de teste atingida",exact=False).first.wait_for()
+    assert len(free_requests)==1
+    video=free_requests[0]
+    assert video["duration_seconds"]==5 and video["quality"]=="hd" and video["aspect"]=="portrait"
+    assert video["studio_text_only"] and not video["confirm_context_reference"] and video["confirm_external"] and "reference_id" not in video
+    assert "se aproxima" in video["prompt"] and "cupê" in video["prompt"] and "rascunho" not in video["prompt"]
+    assert page.locator("#userInput").input_value()=="rascunho local"
+    assert len(calls)==3
+    print("OK: portal, studio, presets, draft, six viewports, single free route, quota handling")
     assert not problems,problems
     print("OK: 4 viewports, native and mock Astra, single submission, light and dark, clarification, Neural preference toggle")
     browser.close()

@@ -6,7 +6,8 @@ const groups=[
  'gat[oa]s?|cats?|kittens?|felines?', 'cavalos?|horses?|pony',
  'passaros?|aves?|birds?', 'peixes?|fish', 'coelhos?|rabbits?|bunnies',
  'barcos?|navios?|veleiros?|botes?|boats?|ships?|sailboats?',
- 'automoveis|carros?|veiculos?|cars?|vehicles?|automobiles?', 'bicicletas?|bikes?|bicycles?',
+ 'raposas?|fox(?:es)?', 'lobos?|wolf|wolves', 'ondas?|waves?',
+ 'automoveis|automovel|cupes?|coupes?|carros?|veiculos?|cars?|vehicles?|automobiles?', 'bicicletas?|bikes?|bicycles?',
  'motos?|motocicletas?|motorcycles?', 'avioes|aviao|airplanes?|planes?',
  'robos?|robots?', 'bolas?|esferas?|balls?|spheres?',
  'pessoas?|human[oa]s?|homens|homem|mulheres|mulher|criancas?|meninos?|meninas?|jogador(?:a|es)?|person|people|humans?|men|women|man|woman|children|child|girls?|boys?|players?|runners?'

@@ -1,26 +1,48 @@
 // Local, heuristic motion QA. It cannot identify faces, people or whether a requested action occurred.
+// Compare the full overlap at each candidate camera transform. Compensate
+// exposure shifts before counting pixels, including action near the border.
 const size=32;
 function error(a,b,scale=1,dx=0,dy=0){
- let sum=0,n=0;const c=(size-1)/2;
- for(let y=6;y<size-6;y++)for(let x=6;x<size-6;x++){
-  const xx=Math.round((x-c)*scale+c+dx),yy=Math.round((y-c)*scale+c+dy);
-  if(xx<0||yy<0||xx>=size||yy>=size)continue;
-  sum+=Math.abs(a[y*size+x]-b[yy*size+xx]);n++;
+ const c=(size-1)/2;
+ let n=0,sum=0;
+ for(let y=0;y<size;y++){
+  const yy=Math.round((y-c)*scale+c+dy);
+  if(yy<0||yy>=size)continue;
+  for(let x=0;x<size;x++){
+   const xx=Math.round((x-c)*scale+c+dx);
+   if(xx<0||xx>=size)continue;
+   const v=a[y*size+x]-b[yy*size+xx];
+   differences[n++]=v;sum+=v;
+  }
  }
- return n?sum/n:255;
+ if(n<512)return 255;
+ const offset=sum/n;
+ let total=0;
+ for(let j=0;j<n;j++)total+=Math.abs(differences[j]-offset);
+ return total/n;
 }
+const differences=new Int16Array(size*size);
 export function classifyVideoMotion(frames){
- if(!Array.isArray(frames)||frames.length<3||frames.some(f=>f.length!==size*size))return 'unknown';
- let raw=0,residual=0,changed=0;
+ if(!Array.isArray(frames)||frames.length<3||frames.some(f=>f?.length!==size*size))return 'unknown';
+ let moving=0,camera=0;
  for(let i=1;i<frames.length;i++){
-  const a=frames[i-1],b=frames[i],base=error(a,b);let best=base;
-  for(const scale of [0.8,0.9,1,1.1,1.2])for(let dx=-4;dx<=4;dx+=2)for(let dy=-4;dy<=4;dy+=2)best=Math.min(best,error(a,b,scale,dx,dy));
-  raw+=base;residual+=best;if(base>5)changed++;
+  const a=frames[i-1],b=frames[i],base=error(a,b);
+  if(base<3.5)continue;
+  let best=base;
+  for(const scale of [1,0.9,1.1,0.8,1.2]){
+   for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
+    if(scale===1&&!dx&&!dy)continue;
+    best=Math.min(best,error(a,b,scale,dx,dy));
+   }
+   if(best<1)break;
+  }
+  if(best<5&&best/base<0.43)camera++;
+  else moving++;
  }
- const n=frames.length-1;
- if(raw/n<3||changed===0)return 'low';
- if(residual/n<5&&residual/raw<0.43)return 'camera';
- return 'motion';
+ // One hard cut between frozen takes is not sustained action.
+ const sustained=Math.max(2,Math.ceil((frames.length-1)/3));
+ if(moving>=sustained)return 'motion';
+ return camera>=sustained?'camera':'low';
 }
 function waitFor(video,event){
  return new Promise((resolve,reject)=>{

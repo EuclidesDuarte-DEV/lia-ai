@@ -285,6 +285,7 @@ export async function publicTools(r,e,p,m){
   const sceneCount=Number.isInteger(d.scene_count)&&d.scene_count>=1&&d.scene_count<=Math.ceil(MAX_PROJECT_SECONDS/MAX_VIDEO_SECONDS)?d.scene_count:1;
   const sceneIndex=Number.isInteger(d.scene_index)&&d.scene_index>=0&&d.scene_index<sceneCount?d.scene_index:0;
   const sportsText=mediaIntent(prompt,'video').soccer;
+  const useResearch=d.studio_text_only!==true||wantsWebResearch(prompt);
   const shortLimit=sportsText?SPORTS_VIDEO_SECONDS:SHORT_TEXT_VIDEO_SECONDS;
   const duration=d.duration_seconds===undefined?(reference?SPORTS_VIDEO_SECONDS:shortLimit):d.duration_seconds;
   const quality=['fast','quality','hd'].includes(d.quality)?d.quality:'quality',aspect=['landscape','portrait','square'].includes(d.aspect)?d.aspect:'landscape';
@@ -292,7 +293,7 @@ export async function publicTools(r,e,p,m){
   if(hasOwnVideo(e)&&!reference&&!personalToken&&d.confirm_context_reference!==true&&d.prepare_scene!==true&&!wantsWebResearch(prompt)){
    const key=id();
    try{
-    const research=await automaticCreativeResearch(e,prompt,fetch,{authorize:async()=>!await reservePlan(r,e,'research')});
+    const research=useResearch?await automaticCreativeResearch(e,prompt,fetch,{authorize:async()=>!await reservePlan(r,e,'research')}):{hints:''};
     const semanticPlan=await quota(e,'video-understanding',6,24)?await understandVideo(e.AI,prompt,{evidence:research.hints,sceneIndex,sceneCount}):null;
     if(prompt.length>1800&&!semanticPlan)return json({ok:false,code:'VIDEO_PLAN_UNAVAILABLE',detail:'Não consegui planejar este pedido longo sem perder instruções. Nenhum vídeo foi iniciado.'},503);
     const source=semanticPlan&&(prompt.length>1800||sceneCount>1)?plannedVisualText(semanticPlan,'motion'):prompt;
@@ -306,7 +307,7 @@ export async function publicTools(r,e,p,m){
   if(d.confirm_external!==true)return err(422,'Autorize o envio da descrição ao provedor de vídeo.');
   if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'Motor público de vídeo indisponível para este pedido.');
   const planBlock=await reservePlan(r,e,'videos');if(planBlock)return planBlock;
-  const researchAllowed=await quota(e,'creative-research',4,20);
+  const researchAllowed=useResearch&&await quota(e,'creative-research',4,20);
   if(reference&&d.reference_mode==='auto'&&referenceSceneNeeds(prompt).check){
    if(await quota(e,'video-composition',8,40)){
     const composition=await referenceComposition(e.AI,prompt,referenceData,aspect);
@@ -314,7 +315,7 @@ export async function publicTools(r,e,p,m){
     referenceReason=composition.decision==='keep'?'compatible':['limited','reject'].includes(composition.decision)?'limited':'unverified';
    }else referenceReason='unverified';
   }
-  const modernEligible=e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&(quality!=='hd'||reference)&&duration>=1&&duration<=(reference?SPORTS_VIDEO_SECONDS:shortLimit);
+  const modernEligible=e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&duration>=1&&duration<=SPORTS_VIDEO_SECONDS;
   const modern=modernEligible&&(!reference||quality!=='fast');
   const allowAlternate=modernEligible&&(!reference||modern);
   // Premium is independent of HF authentication; external quota and authentication still apply.
@@ -363,7 +364,7 @@ export async function publicTools(r,e,p,m){
      await DB(e,'INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?)',openingFrameId,e.account.id,'LIA_cena_original.'+(frame.format==='jpeg'?'jpg':'png'),'image', 'data:image/'+frame.format+';base64,'+frame.payload,now()).run();
      onStage('scene_ready',{opening_frame_id:openingFrameId});
     }
-    const {url,provider,profile,retried}=await generateFreeVideo(motorPrompt,fetch,signal,{token,duration,quality,aspect,planned:groundedPlan,reference,onStage,modern:syntheticOpening?e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&duration>=1&&duration<=SPORTS_VIDEO_SECONDS:modern,allowAlternate,compact:!sportsText&&!syntheticOpening,detailedQueue:e.LIA_VIDEO_DETAILED_QUEUE!=='false'}),key=id();
+    const {url,provider,profile,retried}=await generateFreeVideo(motorPrompt,fetch,signal,{token,duration,quality,aspect,planned:groundedPlan,reference,onStage,modern:syntheticOpening?e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&duration>=1&&duration<=SPORTS_VIDEO_SECONDS:modern,allowAlternate,compact:false,detailedQueue:e.LIA_VIDEO_DETAILED_QUEUE!=='false'}),key=id();
     onStage('saving');
     try{await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),video:prompt.slice(0,2500)})}catch{}
     try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
