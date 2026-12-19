@@ -3,29 +3,49 @@ const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerC
 export function normalizeMediaRequest(prompt){
  return String(prompt).trim().replace(/\b(?:coreendo|corendo|corrndo|corrrendo|correndoo)\b/gi,'correndo').replace(/\b(?:coreer|corer)\b/gi,'correr').replace(/\b(?:rindoo|ridno)\b/gi,'rindo');
 }
+// A stationary camera and a stationary subject are different constraints.
+const fixedCamera=/\b(?:camera (?:parada|fixa|imovel|estatica|travada|locked|still)|(?:fixed|static|locked[- ]off|stationary) camera|sem movimento de camera)\b/g;
+function travelDirection(s){
+ const directions=[...s.matchAll(/\b(?:da |de |from )?(esquerda|direita|left|right) (?:para a|pra(?: a)?|a|to(?: the)?) (esquerda|direita|left|right)\b/g)];
+ if(directions.length!==1)return '';
+ const [match]=directions;
+ const before=s.slice(0,match.index).split(/[.!?;,\n]/).at(-1);
+ if(/\b(?:nao|nunca|sem|never|not|without|camera|pan|zoom|travelling|texto|text|leia|read)\b/.test(before))return '';
+ const from=/^(esquerda|left)$/.test(match[1])?'left':'right';
+ const to=/^(esquerda|left)$/.test(match[2])?'left':'right';
+ if(from===to)return '';
+ return 'The moving subject itself travels from '+from+' to '+to+' relative to the background. It begins on the '+from+', passes through the center and reaches the '+to+' in one continuous shot.';
+}
 export function mediaIntent(prompt,kind){
  const original=normalizeMediaRequest(prompt),n=fold(original);
  const stylized=/\b(?:anime|cartoon|desenho|ilustracao|ilustrado|aquarela|pintura|pixel art|quadrinhos|vetor|logo|logotipo|3d|surreal|animation|animated|abstract|abstrat[oa])\b/.test(n);
  const realistic=!stylized||/\b(?:fotorrealista|photorealistic|realista)\b/.test(n);
  const human=/\b(?:pessoas?|homens|homem|mulheres|mulher|adult[oa]s?|criancas?|meninos?|meninas?|rapaz|moca|person|people|man|woman|child|runner|corredor[ae]?|jogador(?:a|es)?|atleta|neymar|player|athlete)\b/.test(n)||/\b(?:de mim|eu |meu rosto|minha foto|essa pessoa|esse jogador)\b/.test(n);
  const crop=/\b(?:close[- ]?up|primeiro plano|plano fechado|meio corpo|da cintura|portrait|waist|upper body|close shot)\b/.test(n)||/\b(?:somente|apenas|so|only)\s+(?:o |a |os |as |the )?(?:rosto|pes|maos|torso|face|feet|hands)\b/.test(n);
- const negRun=/(?:\b(?:nao|sem|not|without|no)\b.{0,32}\b(?:correndo|correr|corrida|running|jogging)\b)|\b(?:parad[oa]|standing still|stopped)\b/.test(n);
+ const actionText=n.replace(fixedCamera,'').trim();
+ const locked=kind==='video'&&actionText!==n.trim()&&!/\b(?:nao|sem|evite|without|not) (?:a |uma )?camera (?:parada|fixa|imovel|estatica|travada)\b/.test(n);
+ const negRun=/(?:\b(?:nao|sem|not|without|no)\b.{0,32}\b(?:correndo|correr|corrida|running|jogging)\b)|\b(?:parad[oa]|standing still|stopped)\b/.test(actionText);
  const running=!negRun&&/\b(?:correndo|correr|corrida|running|jogging)\b/.test(n);
  const laugh=!/\b(?:nao|sem|not|without)\b.{0,24}\b(?:rindo|rir|risada|gargalh\w*|laugh\w*)\b/.test(n)&&/\b(?:rindo|rir|risada|gargalh\w*|laugh\w*)\b/.test(n);
  const dance=!/\b(?:nao|sem|not|without)\b.{0,24}\b(?:dancando|dancar|dance|dancing)\b/.test(n)&&/\b(?:dancando|dancar|dance|dancing)\b/.test(n);
  const subject=/\b(?:homem|man)\b/.test(n)?'A man':/\b(?:mulher|woman)\b/.test(n)?'A woman':/\b(?:crianca|child)\b/.test(n)?'A child':/\b(?:menino|boy)\b/.test(n)?'A boy':/\b(?:menina|girl)\b/.test(n)?'A girl':/\b(?:pessoas|people|homens|mulheres)\b/.test(n)?'People':'A person';
  const details=[];
+ if(kind==='video'){
+  const travel=travelDirection(actionText);
+  if(travel)details.push(travel);
+  if(locked)details.push('Locked-off camera. Keep the background fixed and the framing unchanged throughout the shot.');
+ }
  const soccer=/\b(?:dribl\w*|zagueir\w*|futebol|soccer|football|jogador|defender)\b/.test(n)&&/\b(?:dribl\w*|zagueir\w*|defender)\b/.test(n)&&!/\b(?:nao|sem|without|not)\b.{0,25}\b(?:dribl\w*|defender)\b/.test(n);
- if(soccer){details.push('A football player performing the requested dribble past a distinct, active opposing defender on the pitch. Keep the requested player, kit and setting, with the attacker and opponent clearly distinguishable. Show the ball close to the feet and realistic foot contact.');if(!crop)details.push('Wide sports camera framing: both players and the ball visible, including their feet. Show both complete bodies from head to boots with headroom and the primary face visible in three-quarter view. Keep the two players separated and in focus.');if(kind==='video')details.push('One continuous real-time match action: the defender approaches and blocks the path; the attacker feints, plants a foot, shifts weight, taps the ball sideways past the defender, then accelerates beyond him with the ball. The defender visibly pivots and pursues. Both players change their position on the grass relative to one another and the field markings; the ball rolls in response to each touch. Stable medium-wide sideline camera, lateral tracking only as needed.');}
+ if(soccer){details.push('A football player performing the requested dribble past a distinct, active opposing defender on the pitch. Keep the requested player, kit and setting, with the attacker and opponent clearly distinguishable. Show the ball close to the feet and realistic foot contact.');if(!crop)details.push('Wide sports camera framing: both players and the ball visible, including their feet. Show both complete bodies from head to boots with headroom and the primary face visible in three-quarter view. Keep the two players separated and in focus.');if(kind==='video')details.push('One continuous real-time match action: the defender approaches and blocks the path; the attacker feints, plants a foot, shifts weight, taps the ball sideways past the defender, then accelerates beyond him with the ball. The defender visibly pivots and pursues. Both players change their position on the grass relative to one another and the field markings; the ball rolls in response to each touch. Stable medium-wide sideline camera.'+(locked?'':' Lateral tracking only as needed.'));}
  const quadruped=/\b(?:cachorr[oa]s?|caes|cao|cadela|gat[oa]s?|cavalos?|dog[s]?|cats?|puppy|horses?)\b/.test(n);
  if(quadruped&&running){
-  if(!crop)details.push('Wide tracking shot. Keep each animal entirely inside the frame from nose to tail, with all paws in frame, visible ground, headroom and space ahead. Keep the subject under half the frame width.');
-  details.push(kind==='video'?'The animal runs forward. Four anatomically distinct legs flex, extend and push off in a natural stride. Paws contact and leave the ground. The body rises and falls, with the environment passing behind.':'Show a single natural running stride, four distinct articulated legs and realistic paw placement.');
+  if(!crop)details.push((locked?'Wide fixed shot. ':'Wide tracking shot. ')+'Keep each animal entirely inside the frame from nose to tail, with all paws in frame, visible ground, headroom and space ahead. Keep the subject under half the frame width.');
+  details.push(kind==='video'?'The animal runs forward. Four anatomically distinct legs flex, extend and push off in a natural stride. Paws contact and leave the ground. The body rises and falls.'+(locked?'':' The environment passes behind.'):'Show a single natural running stride, four distinct articulated legs and realistic paw placement.');
  }
  if(human&&running&&!quadruped){
   details.push(subject+' running'+(/\b(?:parque|park)\b/.test(n)?' in a park':'')+'.');
   if(!crop)details.push('Wide full-body framing, head and both feet visible, enough space around the runner, natural athletic posture. Keep the requested clothing and appearance; if unspecified, ordinary appropriate running clothes. No isolated torso or unrelated fashion pose.');
-  details.push(kind==='video'?'Show a sustained running gait, alternating arm and leg movement, natural foot contact, and forward movement through the requested environment. Track the runner continuously.':'Capture a clear mid-stride running pose, not a stationary portrait.');
+  details.push(kind==='video'?'Show a sustained running gait, alternating arm and leg movement, natural foot contact, and forward movement through the requested environment.'+(locked?'':' Track the runner continuously.'):'Capture a clear mid-stride running pose, not a stationary portrait.');
  }
  if(human&&laugh)details.push(subject+' visibly laughs'+(kind==='video'?' throughout the shot: mouth opens naturally in laughter, cheeks lift, eyes crinkle, shoulders move rhythmically; the expression is joyful, not neutral.':', natural open smile, lifted cheeks and expressive eyes.'));
  if(kind==='video'&&human&&/\b(?:caminhando|andando|walking|caminha|passeando)\b/.test(n)&&!running)details.push('Walk at an even pace: heel strike, weight shift, toe-off and opposite arm swing. Feet stay planted on contact; keep the horizon and body scale stable.');
@@ -38,8 +58,9 @@ export function visualPrompt(prompt,kind,planned=''){
  const i=mediaIntent(prompt,kind);
  const subject=fold(prompt);
  const surfaces=kind!=='image'||!i.realistic?'':/\b(?:gato|cachorro|cao|cavalo|passaro|animal|animais)\b/.test(subject)?'Coherent animal anatomy, natural fur or feathers, sharp eyes and consistent scale.':/\b(?:paisagem|montanha|praia|floresta|lago)\b/.test(subject)?'Resolve foreground and distant detail with atmospheric perspective, plausible highlights and shadow direction.':i.human?'Use realistic catchlights and local skin detail; retain individual asymmetry, natural finger joints and facial proportions.':'Show material-specific texture, contact shadows and physically plausible reflections.';
- const base=i.realistic?(kind==='image'?'Natural photographic lighting and plausible perspective, anatomically coherent limbs and hands, fine skin texture and realistic fabric, physically consistent shadows and reflections, natural exposure and color, no waxy skin or artificial oversmoothing.':'Natural photographic lighting, believable proportions, authentic textures, realistic skin and fabric where applicable, coherent composition, no artificial oversmoothing.'):'Maintain the exact requested visual style, clear composition and coherent details.';
- const motion=kind==='video'?'Show the requested physical action developing over time, with independently moving subjects, natural joint articulation, grounded feet, object interaction and consistent identity and surroundings. Camera movement is secondary to the actual action. Continuous natural timing, no unintended frozen frames or jump cuts.':'';
+ const anatomy=i.human||i.soccer;
+ const base=i.realistic&&!anatomy?'Natural photographic lighting and perspective, physically consistent shadows and reflections. Retain the requested material, surface texture, color and shape.':i.realistic?(kind==='image'?'Natural photographic lighting and plausible perspective, anatomically coherent limbs and hands, fine skin texture and realistic fabric, physically consistent shadows and reflections, natural exposure and color, no waxy skin or artificial oversmoothing.':'Natural photographic lighting, believable proportions, authentic textures, realistic skin and fabric where applicable, coherent composition, no artificial oversmoothing.'):'Maintain the exact requested visual style, clear composition and coherent details.';
+ const motion=kind==='video'&&!anatomy&&!i.quadruped?'Show the requested action evolving from beginning to end. Preserve the subject and its material while the surroundings respond naturally to the motion.':kind==='video'?'Show the requested physical action developing over time, with independently moving subjects, natural joint articulation, grounded feet, object interaction and consistent identity and surroundings. Camera movement is secondary to the actual action. Continuous natural timing, no unintended frozen frames or jump cuts.':'';
  // Keep the complete original within the provider bound; put the action before generic quality adjectives.
  const framing=kind==='video'&&i.soccer&&!i.crop?'Start immediately with a medium-wide frontal three-quarter shot, full head and recognizable unobstructed face of the requested main player in frame from the first frame, with both players and ball visible; maintain headroom throughout.':'';
  const prefix=[framing,i.original,...i.details].filter(Boolean).join('\n').slice(0,2048);
@@ -152,7 +173,8 @@ export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape'
 export function referenceMotionPrompt(prompt,planned=''){
  const i=mediaIntent(prompt,'video');
  const action=i.soccer?'The player moves forward, feints, taps the ball past the opposing player and accelerates. The opponent reacts and turns to chase. The ball travels along the grass with each touch. Show a planted support foot, natural weight transfer through hips and knees, alternating strides and coordinated arms. The ball maintains continuous contact with the ground between touches. Keep both players distinct, with stable limb anatomy and a consistent kit.':i.details.join(' ');
- return [i.original,action,planned,'Start from the supplied photograph. Keep the same depicted subject and any other visible subjects; they perform the requested action over time. Preserve the visible appearance and clothing unless explicitly changed. Use natural limb articulation, changing poses and object interaction, not just a camera zoom. Maintain temporal continuity, consistent body proportions and stable clothing; realistic acceleration, deceleration and contact with the ground. Match the requested framing; do not invent an identity from pixels.'].filter(Boolean).join(' ').slice(0,2048);
+ const reference=!i.human&&!i.soccer&&!i.quadruped?'Start from the supplied photograph. Preserve the shape, material, color and identity of the visible subjects unless explicitly changed. Show the requested action continuously with physically consistent motion and contact.':'Start from the supplied photograph. Keep the same depicted subject and any other visible subjects; they perform the requested action over time. Preserve the visible appearance and clothing unless explicitly changed. Use natural limb articulation, changing poses and object interaction, not just a camera zoom. Maintain temporal continuity, consistent body proportions and stable clothing; realistic acceleration, deceleration and contact with the ground. Match the requested framing; do not invent an identity from pixels.';
+ return [i.original,action,planned,reference].filter(Boolean).join(' ').slice(0,2048);
 }
 
 export function wantsDetailedPhoto(prompt,quality){

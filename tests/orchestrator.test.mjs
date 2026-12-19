@@ -146,3 +146,63 @@ test('V57 new media do not inherit a spreadsheet from an earlier turn',()=>{
  assert.equal(retry.steps.length,1);assert.equal(retry.steps[0].reuseResearch,true);
  assert.equal(assemble('Agora em PDF',previous).steps[0].justFormat,true);
 });
+
+test('V57.1 distinguishes a request for instructions or available tools from media generation',()=>{
+ for(const q of ['Você consegue criar vídeos?', 'Você sabe criar uma imagem?', 'A LIA pode gerar um documento Word?', 'Tem como criar vídeos e fotos?', 'Consegue fazer um PDF?']){
+  assert.equal(assemble(q,{legacy:{action:'video'}}).action,'capabilities',q);
+ }
+ for(const q of ['Me explica como gerar um vídeo','Quero aprender a editar uma imagem','Me mostra como criar uma foto','Não quero que gere vídeo, só explique como funciona']){
+  assert.equal(assemble(q,{legacy:{action:'video'},suggested:[{kind:'video',span:q}]}).action,'chat',q);
+ }
+ assert.equal(assemble('Consegue criar um vídeo de um veleiro no lago?').action,'video');
+ assert.equal(assemble('Você pode criar uma imagem do mar?').action,'image');
+});
+
+test('V57.1 only follows the previous turn on a request for the same content',()=>{
+ const history=[{id:37,user:'Explique o empuxo',assistant:'O empuxo é uma força.'}];
+ for(const q of ['Agora em Word e PDF.','Coloca isso em PDF','Me manda em PDF por favor','Manda a última resposta em Word e em PDF','Faça um Word e um PDF com a resposta anterior','Converta para PDF sem alterar o texto']){
+  const item=assemble(q,{history}).steps.at(-1);
+  assert.equal(item.justFormat,true,q);assert.equal(item.sourceTurn,37,q);
+ }
+ for(const q of ['Crie um PDF sobre energia solar','Resuma o texto em Word','Coloque em PDF com exemplos','Me manda em Word com outra conclusão']){
+  const item=assemble(q,{history}).steps.at(-1);
+  assert.equal(item.justFormat,false,q);assert.equal(item.sourceTurn,undefined,q);
+ }
+});
+
+test('V57.1 separates the camera, moving object and material for video descriptions',async()=>{
+ const {referenceMotionPrompt}=await import('../src/media-quality.mjs');
+ const q='Crie um vídeo de 3 segundos de um barco de papel vermelho navegando da esquerda para a direita em um lago. Câmera parada.';
+ for(const text of [visualPrompt(q,'video'),referenceMotionPrompt(q)]){
+  assert.ok(text.includes(q));assert.match(text,/from left to right/);assert.match(text,/Locked-off camera/);
+  assert.match(text,/material/);assert.doesNotMatch(text,/fabric|skin|feet|limbs?|clothing/);
+ }
+ const runner=visualPrompt('Um cachorro correndo da direita para a esquerda. Câmera parada.','video');
+ assert.match(runner,/from right to left/);assert.match(runner,/paws in frame/);assert.doesNotMatch(runner,/tracking shot/i);
+ for(const request of ['Câmera girando da esquerda para a direita','Não mover o objeto da esquerda para a direita','Da esquerda para a direita e da direita para a esquerda']){
+  assert.doesNotMatch(visualPrompt(request,'video'),/moving subject itself/);
+ }
+ assert.doesNotMatch(visualPrompt(q,'image'),/Locked-off camera|moving subject itself/);
+});
+
+test('V57.1 resolves a shared verb and the new reference without including older prompts',()=>{
+ const context={prior:{video:'Cena antiga'},history:[{user:'Mensagem antiga'}]};
+ for(const request of ['Crie uma imagem de um barco e um vídeo dele navegando','Faz uma foto de um gato e depois transforma ela em vídeo']){
+  const {steps}=assemble(request,context);
+  assert.deepEqual(steps.map(x=>x.kind),['image','video']);
+  assert.equal(steps[1].fromImage,true);assert.equal(steps[1].continuation,false);
+  assert.doesNotMatch(steps[0].prompt,/vídeo/);
+  assert.doesNotMatch(steps[1].prompt,/antiga/);
+ }
+ const independent=assemble('Faça uma foto do mar e um vídeo de uma montanha',context);
+ assert.equal(independent.steps[1].fromImage,false);
+});
+
+test('V57.1 retains both export targets and does not set a sentence as a document heading',()=>{
+ const history=[{id:4,user:'Por que um barco flutua?',assistant:'O empuxo equilibra o peso.'}];
+ const result=assemble('Exporte isso em Word e em PDF',{history});
+ assert.deepEqual(result.steps[0].formats,['docx','pdf']);
+ const content=new TextDecoder().decode(renderFile('docx',history[0].assistant));
+ assert.match(content,/<w:sz w:val="22"\/>/);
+ assert.doesNotMatch(content,/<w:sz w:val="40"\/>/);
+});

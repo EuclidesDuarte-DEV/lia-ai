@@ -1493,3 +1493,73 @@ test('V57 a recent research export is cited and cannot cross a conversation boun
   assert.equal(other.status,409);
  }finally{globalThis.fetch=original;}
 });
+
+test('V57.1 exports a chat reply to Word and PDF verbatim without new inference or stale files',async()=>{
+ const {e,sql,calls}=fixture(),cookie=await login(e);
+ const thread=(await (await req(e,'/api/conversations','POST',{},cookie)).json()).id;
+ const h={'x-lia-conversation':thread};
+ const post=(path,data,headers=h)=>req(e,'/api/'+path,'POST',data,cookie,headers);
+ const old=await post('workspace/document',{request:'Crie um relatório sobre energia',format:'docx'});
+ assert.equal(old.status,200);
+ const text='Barco de papel\nO empuxo equilibra o peso do barco.\nMassa de teste: 1,54 g.';
+ e.AI.run=async()=>({response:text});
+ const chat=await post('chat',{message:'Explique a flutuação do barco.'});
+ assert.equal((await chat.text()).trim().split('\n').map(JSON.parse).at(-1).response,text);
+ const n=calls.length;
+ e.AI.run=async()=>{calls.push('unnecessary');throw Error('Unexpected inference')};
+ const request='Agora em Word e PDF.';
+ const plan=await(await post('assistant/route',{message:request,protocol:57})).json();
+ assert.equal(plan.steps.length,1);
+ const step=plan.steps[0];assert.ok(step.sourceTurn);assert.equal(step.justFormat,true);
+ assert.deepEqual(step.formats,['docx','pdf']);
+ const data={request,format:step.formats[0],also:step.formats.slice(1),previous:step.previous,justFormat:step.justFormat,sourceTurn:step.sourceTurn};
+ const foreign=await post('workspace/document',data,{});assert.equal(foreign.status,409);
+ const saved=await(await post('workspace/document',data)).json();
+ assert.equal(saved.exact_conversion,true);
+ assert.equal(saved.files.length,2);
+ assert.equal(sql.prepare('SELECT body FROM lia3_outputs WHERE id=?').get(saved.id).body,text);
+ for(const f of saved.files){
+  const bytes=await(await req(e,f.download_url,'GET',undefined,cookie,h)).text();
+  assert.match(bytes,/O empuxo equilibra o peso do barco/);
+  assert.match(bytes,/1,54 g/);assert.doesNotMatch(bytes,/Energia|exportar arquivos/);
+ }
+ assert.equal((await post('workspace/document',data)).status,409);
+ const next=await(await post('workspace/document',{request:'Me manda em PDF por favor',format:'pdf',previous:true})).json();
+ assert.equal(sql.prepare('SELECT body FROM lia3_outputs WHERE id=?').get(next.id).body,text);
+ assert.equal(calls.length,n);
+});
+
+test('V57.1 refuses file-shaped apologies and does not save bogus download links',async()=>{
+ const {e,sql}=fixture(),cookie=await login(e);
+ const file=request=>req(e,'/api/workspace/document','POST',{request,format:'docx',also:['pdf']},cookie);
+ for(const response of [
+  'Não possuo a capacidade de gerar ou exportar arquivos diretamente nos formatos .doc (Word) ou .pdf. Posso apenas fornecer texto.',
+  'Como assistente de IA, não tenho como anexar arquivos Word.',
+  'Infelizmente, não consigo criar o PDF solicitado.',
+  'I am unable to export this document as a PDF.'
+ ]){
+  e.AI.run=async()=>({response});
+  assert.equal((await file('Crie um relatório sobre água em Word e PDF')).status,422,response);
+ }
+ assert.equal(sql.prepare('SELECT count(*) n FROM lia3_outputs').get().n,0);
+ const empty=await(await req(e,'/api/assistant/route','POST',{protocol:57,message:'Agora em Word e PDF.'},cookie)).json();
+ assert.equal(empty.action,'clarify');
+ assert.equal((await file('Agora em Word e PDF.')).status,422);
+ e.AI.run=async()=>({response:'Carta formal\nNão tenho interesse em renovar o contrato.'});
+ assert.equal((await file('Escreva uma carta em Word e PDF')).status,200);
+});
+
+test('V57.1 format-only exports use the selected document and still enforce the visitor plan',async()=>{
+ const {e,sql,calls}=fixture();e.LIA_GUEST_ENABLED='true';e.LIA_PLAN_LIMITS='true';
+ const session=await req(e,'/api/access/guest','POST',{});
+ const cookie=session.headers.get('set-cookie').split(';')[0];
+ const form=new FormData();form.set('file',new File(['Linha A\nLinha B'],'exemplo.txt'));
+ const upload=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie},body:form}),e);
+ const {id}=await upload.json();assert.ok(id);
+ const exportFile=()=>req(e,'/api/workspace/document','POST',{request:'Coloca isso em PDF',format:'pdf',source_ids:[id]},cookie);
+ const first=await(await exportFile()).json();
+ assert.equal(first.exact_conversion,true);
+ assert.equal(sql.prepare('SELECT body FROM lia3_outputs WHERE id=?').get(first.id).body,'Linha A\nLinha B');
+ assert.equal((await exportFile()).status,429);
+ assert.equal(calls.length,0);
+});

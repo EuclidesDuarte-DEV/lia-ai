@@ -108,14 +108,15 @@ async function runWorkflow(plan,message,docs,photo,names,consent,extra=[]){
      await createRequestedVideo(motion,node,ref,!!(ref&&ref===photo&&consent&&motion===message));
     }else if(step.kind==='document'){
      let first=true;
-     for(const [format,...also] of exportGroups(step.formats)){
+     const groups=exportGroups(step.formats);
+     for(const [format,...also] of groups){
       if(stale())break;
       const out=first?node:makeMessage('assistant','');first=false;
       smartText(out,'Preparando '+[format,...also].join(' e ').toUpperCase()+'…');
       try{
-       const data=await post('workspace/document',{request:message,format,also,previous:step.previous,reuseResearch:step.reuseResearch,justFormat:step.justFormat,source_ids:docs,sources,unavailable,observation});
+       const data=await post('workspace/document',{request:message,format,also,previous:step.previous,reuseResearch:step.reuseResearch,justFormat:step.justFormat,sourceTurn:groups.length===1?step.sourceTurn:undefined,source_ids:docs,sources,unavailable,observation});
        if(stale())break;
-       smartText(out,(unavailable?'Rascunho sem pesquisa verificada · ':'')+data.title);
+       smartText(out,(unavailable?'Rascunho sem pesquisa verificada · ':'')+data.title+(data.exact_conversion?' · Sem reescrita por IA':''));
        offerDownloads(out,data.files||[data]);publishTurn();
       }catch(e){smartText(out,format.toUpperCase()+' não concluído. '+e.message);}
      }

@@ -8,7 +8,7 @@ const replace=(a,b)=>{
 };
 const suffixes='xlsx|pptx|csv|json|html?|py|js|ts|css|java|cpp|sql|xml|yaml|yml|log|c|go|rs|php|jsx|tsx';
 html=html.replaceAll('.pdf,.docx,.txt,.md,','.pdf,.docx,.txt,.md,.'+suffixes.replace('html?','html|htm').split('|').join(',.')+',')
- .replace('creative56','creative57c').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
+ .replace('creative56','creative57d').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
 replace('pdf|docx|txt|md|jpe?g|png|webp','pdf|docx|txt|md|jpe?g|png|webp|'+suffixes);
 replace('let selectedImageId = null;','let selectedImageId = null;\nlet referencePhotos=[];');
 replace('return [...selectedFileIds, ...(selectedImageId','return [...selectedFileIds,...referencePhotos, ...(selectedImageId');

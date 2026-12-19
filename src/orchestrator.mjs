@@ -1,4 +1,5 @@
 // V57. Proposals contain only actions and verbatim spans, never URLs, IDs or permissions.
+import {formatOnly} from './export-intent.mjs';
 import {recentTurns,conversationKey} from './conversations.mjs';
 const fold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
 const aliases={
@@ -8,7 +9,7 @@ const aliases={
 };
 const action=/\b(?:faz|faca|fassa|fas|cria|crie|criar|gera|gere|gerar|quero|queria|manda|mande|me da|preciso|gostaria|monta|monte|produz|produza|elabore|desenhe|prepare|escrev[ae]|transform[ae]|vira|export[ae]|converta|converte|passe|passa|coloc[ao]|coloque|salv[ea]|bota|entregue|refaz|refaca|edite|ajuste|corrija|troque|troca|tira|remove|muda|mude|anime|animar|movimente|de vida|deixa|deixe|continue|continua|adicione|inclua|make|create|generate|write|save|turn|animate|convert|export|give|crea|haz|genera|convierte|quiero|hazme|dame|fais|cree|erstelle|gera[r]?)\b/;
 const video=/\b(?:videos?|vidios?|vidoes?|vids?|vdeo|vdos?|clipe|clip|animacao|animation|animacion|filme|movie|reels|anime|animar|movimente|de vida|animate)\b/;
-const image=/\b(?:imagem|imagen|images?|img|fotos?|photo|fotografia|retrato|portrait|picture|ilustracao|desenho|poster|arte|wallpaper|paisagem)\b/;
+const image=/\b(?:imagem|imagens|imagen|images?|img|fotos?|photo|fotografia|retrato|portrait|picture|ilustracao|desenho|poster|arte|wallpaper|paisagem)\b/;
 const doc=/\b(?:relatorio|curriculo|documento|report|informe|carta|oficio|contrato|ata|resenha|proposta)\b/;
 const edit=/\b(?:edit[ae]|troque|troca|tira|mud[ae]|substitua|remov[ae]|recorte|corrija|alter[ae]|ajust[ae]|altere|mudar|change|replace|remove|cambia|fundo|recortar|melhore a foto)\b/;
 const research=/\b(?:pesqui[sz](?:a|e|ar)|pesq|procure|busque|consulte|busca na|verifique na|search|research|look up|investiga|busca|recherche)\b/;
@@ -36,6 +37,14 @@ export function searchTopic(text){
  return term.length>=3&&term.length<=110&&!privateData.test(fold(term))?term:'';
 }
 const deny=(s,re)=>new RegExp(declines.source+re.source).test(s);
+// Some model proposals and older clients treat the mere mention of a
+// capability as permission to spend the visitor's daily media allowance.
+function informationOnly(s,attached){
+ const q=s.replace(start,'').replace(/^(?:voce |a lia )/,'');
+ if(/^(?:(?:me )?(?:explica|explique|ensina|ensine|mostra|mostre|diga|diz) (?:me )?como|(?:eu )?(?:quero|preciso|gostaria de) (?:aprender|saber) (?:a |como )?|como (?:eu )?(?:posso|consigo|faco|fazer|criar|gerar|editar|converter|usar))\b/.test(q))return {action:'chat'};
+ if(!attached&&/^(?:consegue|conseguiria|pode|poderia|sabe|e possivel|tem como) (?:me )?(?:gerar|criar|fazer|editar|exportar|produzir|enviar|montar) (?:uma? |uns |umas )?(?:(?:arquivos?|documentos?) (?:em |no )?)?(?:videos?|vidios?|clipes?|animacoes|animacao|fotos?|imagem|imagens|ilustracoes|documentos?|arquivos?|word|docx?|pdf|excel|xlsx|planilhas?|power ?point|pptx?|slides?)(?: (?:e|ou) (?:word|pdf|imagens|videos|fotos|excel))?[.!? ]*$/.test(q))return {action:'capabilities'};
+ return null;
+}
 const docFollow=/^(?:em |pro |para |pra |no |as |in |en )/;
 function candidate(text,hasImage,previous){
  const s=fold(text).replace(start,'');
@@ -66,6 +75,8 @@ async function propose(ai,request,history,hasImage,hasDocuments){
 }
 export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,legacy={},suggested=[],history=[]}={}){
  const s=fold(request),core=s.replace(start,''),ext=formatsIn(request);
+ const infoOnly=informationOnly(s,hasImage||hasDocuments);
+ if(infoOnly)return infoOnly;
  const alternative=request.match(/^(?:por favor[ ,]*)?(?:n[aã]o|sem|do not|don't)\b[^,;\n]*?(?:[,;]\s*|\s+(?:mas|e sim|but)\s+)(?:(?:mas|s[oó]|apenas|somente|e sim|only|just)\s+)*(.*)$/i);
  if(alternative&&!research.test(s)&&alternative[1]&&alternative[1].length<request.length){
   const positive=alternative[1].trim();
@@ -76,8 +87,10 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
    if(['image','video'].includes(result.action))return {action:'workflow',version:57,steps:[{kind:result.action,prompt:target}]};
    return result;
   }
+  if(/^(?:explique|explica|descreva|diga|ensine|como|me explique|me diga)\b/.test(fold(positive)))return {action:'chat'};
  }
- const canAct=action.test(s)||docFollow.test(core)||/^(?:video|clipe|animacao|pdf|pptx?|planilha|foto|imagem|relatorio|word|excel)\b/.test(core)||/\b(?:pra baixar|para baixar|pfv|por favor|download)\b/.test(s);
+ const justFormat=formatOnly(request);
+ const canAct=justFormat||action.test(s)||docFollow.test(core)||/^(?:video|clipe|animacao|pdf|pptx?|planilha|foto|imagem|relatorio|word|excel)\b/.test(core)||/\b(?:pra baixar|para baixar|pfv|por favor|download)\b/.test(s);
  const analysis=/^(?:resum[ae]|explique|analise|leia|descreva|avalie|o que|como|summarize|explain|describe|review|analiza|resume)\b/.test(core);
  const exportRequested=/\b(?:em|no|pro|in|as|pra|en|para|para o|como)\s+(?:um |uma )?(?:pdf|word|power ?point|docx|xlsx|excel|pptx|slides|txt|json|html|arquivo|csv)\b/.test(s);
  const change=follows.test(s)||docFollow.test(core)||/^(?:pdf|word|xlsx|docx|csv|pptx)[.?! ]*$/.test(core);
@@ -92,7 +105,13 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
  if(!search&&/^(?:como|explique|how|resuma|leia|analise|summarize)\b/.test(core)&&!exportRequested&&!/\b(?:e|and) (?:crie|gere|monte|faca|produza|salve|transforme|create|make|exporte)\b/.test(s))return {action:'chat'};
  const formatAsk=ext.length&&(canAct||exportRequested||change||suggestion('document')||/^(?:pdf|docx|xlsx|csv|pptx|json|txt|word|excel)$/i.test(core));
  const hasOutput=formatAsk||doc.test(s)&&canAct||legacy.action==='document';
- const units=request.split(/\s*(?:[;\n]|,\s*(?=(?:e |depois |ent[aã]o )?(?:fa[çcz]|crie|gera?|monte|escreva|transforme|produza|coloque|salve|exporte))|\s+(?:e|and|then|y|depois|em seguida)\s+(?=(?:depois |me )?(?:fa[çcz]|cri|gere?|monte|escreva|transforme|produza|coloque|salve|exporte|anime|make|generate|write|turn|create|haz|converta)))\s*/iu).map(x=>x.trim()).filter(Boolean);
+ const units=request.split(/\s*(?:[;\n]|,\s*(?=(?:e |depois |ent[aã]o )?(?:fa[çcz]|crie|gera?|monte|escreva|transform[ae]|produza|coloque|salve|exporte))|\s+(?:e|and|then|y|depois|em seguida)\s+(?=(?:depois |me )?(?:fa[çcz]|cri|gere?|monte|escreva|transform[ae]|produza|coloque|salve|exporte|anime|make|generate|write|turn|create|haz|converta)))\s*/iu).map(x=>x.trim()).filter(Boolean);
+ // A second deliverable can share the verb of the first one. Resolve
+ // that reference locally instead of adding unrelated previous user prompts.
+ const pair=units.length===1&&request.match(/^(.+?)\s+e\s+(?:tamb[eé]m\s+)?(um\s+(?:v[ií]deo|clipe)\b.*)$/iu);
+ if(pair&&image.test(fold(pair[1]))&&action.test(fold(pair[1]))&&!video.test(fold(pair[1]))&&!hasOutput&&!search){
+  units.splice(0,1,pair[1],'Crie '+pair[2]);
+ }
  const part=kind=>units.find(x=>kind.test(fold(x))&&(action.test(fold(x))||units.length===1));
  const vPart=part(video)||suggestion('video')?.span,iPart=part(image)||suggestion('image')?.span;
  const separate=!!iPart&&!!vPart&&iPart!==vPart;
@@ -113,14 +132,14 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
  function prompt(kind,part){
   let value=part||request;
   if(subject&&!contains(value,subject))value+=' — Assunto: '+subject;
-  if(!hasImage&&/\b(?:ele[s]?|ela[s]?|del[ae]s?|anterior|continue|continua|refaz|refaca|mesmo)\b/.test(fold(value))){
+  if(!hasImage&&!(kind==='video'&&wantsImage)&&/\b(?:ele[s]?|ela[s]?|del[ae]s?|anterior|continue|continua|refaz|refaca|mesmo)\b/.test(fold(value))){
    const refer=kind==='video'&&prior?.video||antecedent?.user;
    if(refer&&!subject&&!privateData.test(fold(refer)))value=refer.slice(0,1600)+'\nPedido atual: '+value;
   }
   return value.slice(0,6000);
  }
  if(wantsImage)add(hasImage&&(!/\b(?:inspir|referencia|baseado|a partir|nova (?:imagem|foto))/.test(s)||wantsEdit)?'edit':'image',{prompt:prompt('image',iPart),reference:hasImage});
- if(wantsVideo)add('video',{prompt:prompt('video',vPart),fromImage:!!wantsImage&&/\b(?:transform|anim|essa|esta|dessa|imagem criada|essa foto|it\b|that image)/.test(s),continuation:!!prior?.video&&change});
+ if(wantsVideo)add('video',{prompt:prompt('video',vPart),fromImage:!!wantsImage&&/\b(?:transform|anim|essa|esta|dessa|imagem criada|essa foto|del[ae]\b|el[ae]\b|it\b|that image)/.test(fold(vPart||s)),continuation:!wantsImage&&!!prior?.video&&change});
  let formats=formatAsk?ext.slice():[];
  if(!formats.length&&!plainQuestion){
   const f=suggestion('document')?.format;
@@ -129,17 +148,16 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
   else if(f&&!analysis&&!wantsImage&&!wantsVideo&&/\b(?:arquivo|baixar|download|file|document|relat\w+|slides?|diapositivas|p[dp]f|w[ou]rd|plan\w+|tabela|presentaci\w+)\b/.test(s))formats=[f];
  }
  if(formats.length){
-  if(!hasDocuments&&!hasImage&&!prior?.format&&!history.length&&/^(?:(?:agora|tambem|e|em|no|por favor|pra|para|pro|in) )*(?:word|pdf|docx|pptx|excel|xlsx|txt|csv)[.?! ]*$/.test(s))
+  if(!hasDocuments&&!hasImage&&!prior?.format&&!history.length&&justFormat)
    return {action:'clarify',question:'Qual conteúdo você quer colocar no arquivo? Pode escrever o assunto ou anexar o original.'};
   if(/\b(?:convert\w*|transform\w*|passe|passa|export\w*)\b/.test(s)&&formats.length>1){
-   const target=formatsIn(request.split(/\b(?:para|pra|pro|em|to|into|en)\b/i).at(-1));
+   const target=formatsIn(request.split(/\b(?:para|pra|pro|em|to|into|en)\b/i).slice(1).join(' '));
    if(target.length)formats=target;
   }
   const oldFile=/\b(?:(?:arquivo|relatorio|documento|planilha|pptx|word|pdf) anterior|(?:n?esse|este|nesse|ultimo|aquele) (?:documento|arquivo|relatorio|pdf)|(?:essa|esta|ultima) (?:planilha|apresentacao))\b/.test(s);
-  const justFormat=/^(?:(?:agora|e|tambem|so|em|no|pro|para|pra|in|manda|mande|coloque|exporte|salve|me|por favor) )*(?:word|pdf|docx|pptx|excel|xlsx|txt|csv|md)(?: e (?:word|pdf|docx|csv|txt))?[.!? ]*$/.test(s);
   const correction=/\b(?:edite|corrija|melhore|mude|refaca|altere|adicione|inclua|converta|reescreva|transforme|ajuste|atualize)\b/.test(s);
   const previous=!!prior?.format&&!hasDocuments&&!citedResearch&&(oldFile||!search&&!hasImage&&!wantsImage&&!wantsVideo&&(justFormat||correction&&change));
-  add('document',{formats:formats.slice(0,8),previous,reuseResearch:citedResearch,justFormat});
+  add('document',{formats:formats.slice(0,8),previous,reuseResearch:citedResearch,justFormat,...(justFormat&&!hasImage&&!hasDocuments&&history.at(-1)?.id?{sourceTurn:history.at(-1).id}:{})});
  }
  if(!steps.length){
   if(deny(s,video)||deny(s,image))return {action:'chat'};
@@ -155,6 +173,8 @@ export function assemble(request,{hasImage=false,hasDocuments=false,prior=null,l
 }
 export async function planTools(e,d,legacy,allowModel){
  const request=d.message.trim(),hasImage=!!d.has_image,hasDocuments=!!d.has_documents;
+ const infoOnly=informationOnly(fold(request),hasImage||hasDocuments);
+ if(infoOnly)return infoOnly;
  const raw=await e.DB.prepare('SELECT value FROM lia3_meta WHERE key=?').bind(conversationKey(e,'artifacts')).first();
  let prior;try{prior=JSON.parse(raw?.value||'null')}catch{}
  if(!candidate(request,hasImage,prior?.id||prior?.video))return /^(?:como |explique |ensine |how (?:to|do) )/.test(fold(request))?{action:'chat'}:legacy;
@@ -164,6 +184,7 @@ export async function planTools(e,d,legacy,allowModel){
  if(!hasImage&&!hasDocuments&&prior?.video&&!privateData.test(fold(prior.video))&&/^(?:continue|continua|estenda|prossiga|mais [0-9]+ segundos|continue o video|continue a cena)(?:[.!, ]|$)/.test(fold(request))&&!formatsIn(request).length&&!/\b(?:documento|texto|arquivo|relatorio|historia|resposta)\b/.test(fold(request))&&/video|cena|segundos/.test(fold(request))){
   return {action:'workflow',version:57,steps:[{kind:'video',continuation:true,prompt:(prior.video+'\nPedido atual: '+request).slice(0,6000)}]};
  }
+ if(['clarify','capabilities'].includes(fallback.action)||fallback.steps?.length===1&&fallback.steps[0].justFormat)return fallback;
  const ambiguous=(fallback.action==='chat'&&!/^(?:como |explique |how |o que |qual |quem |nao )/.test(fold(request)))||fallback.steps?.length>1||request.length>240||follows.test(fold(request));
  if(!ambiguous||!e.AI?.run||!await allowModel())return fallback;
  const suggested=await propose(e.AI,request,history,hasImage,hasDocuments);
