@@ -8,7 +8,7 @@ const replace=(a,b)=>{
 };
 const suffixes='xlsx|pptx|csv|json|html?|py|js|ts|css|java|cpp|sql|xml|yaml|yml|log|c|go|rs|php|jsx|tsx';
 html=html.replaceAll('.pdf,.docx,.txt,.md,','.pdf,.docx,.txt,.md,.'+suffixes.replace('html?','html|htm').split('|').join(',.')+',')
- .replace('creative56','creative57d').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
+ .replace('creative56','creative58').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
 replace('pdf|docx|txt|md|jpe?g|png|webp','pdf|docx|txt|md|jpe?g|png|webp|'+suffixes);
 replace('let selectedImageId = null;','let selectedImageId = null;\nlet referencePhotos=[];');
 replace('return [...selectedFileIds, ...(selectedImageId','return [...selectedFileIds,...referencePhotos, ...(selectedImageId');
@@ -55,6 +55,24 @@ replace("form.set('reference_id',sourceId);form.set('prompt',prompt);","for(cons
 replace('updateMessage(answer, complete);publishTurn();','renderRichAnswer(answer,complete);publishTurn();');
 replace('updateMessage(answer, complete); // texto integral','renderRichAnswer(answer,complete); // texto integral');
 replace("makeMessage('assistant',t.assistant);state.history.push", "const previous=makeMessage('assistant',t.assistant);renderRichAnswer(previous,t.assistant);if(d.generated_image&&t.assistant.startsWith('Imagem gerada com IA.')&&t.id===d.turns.filter(x=>x.assistant.startsWith('Imagem gerada com IA.')).at(-1)?.id)appendResult(previous,'/api/workspace/image/'+d.generated_image+'/file','image','LIA.jpg');if(d.outputs?.length&&t.assistant.startsWith('Documento gerado em ')&&t.id===d.turns.filter(x=>x.assistant.startsWith('Documento gerado em ')).at(-1)?.id)offerDownloads(previous,d.outputs);state.history.push");
+// Apply after the media transformation. The earlier provider hook accidentally
+// attached the selection to /assistant/route, leaving /chat on the default model.
+js="import {setupReasoning,describeReply} from './lia-provider-choice.mjs?v=58';\nconst reasoningChoice=setupReasoning();\n"+js;
+replace('async function sendMessage(input,inlineVideoGrant=null) {','async function sendMessage(input,inlineVideoGrant=null,chatOptions=reasoningChoice.take(false)) {');
+replace('sendMessage(dom.input.value,readInlineVideoGrant())','sendMessage(dom.input.value,readInlineVideoGrant(),reasoningChoice.take(true))');
+replace('const hasImage = Boolean(activePhoto);',`if(chatOptions.provider!=='lia'&&(activePhoto||selectedFileIds.length)){
+   makeMessage('assistant','O motor externo recebe apenas texto. Seus anexos continuam selecionados. Envie de novo para usar a LIA.');
+   return;
+  }
+  const hasImage = Boolean(activePhoto);`);
+replace('  const context = state.history.slice(-8);','');
+replace('JSON.stringify({ message, visual_reading:visualReading||undefined, history: context, file_ids: docsAtSend })',
+ `JSON.stringify(chatOptions.provider==='lia'
+  ? {...chatOptions,message,visual_reading:visualReading||undefined,file_ids:docsAtSend}
+  : {...chatOptions,message})`);
+replace("if (event.type === 'status') {", "if (event.type === 'status') {\n          describeReply(answer,event);");
+replace("const answer = makeMessage('assistant', 'Conectando à IA na nuvem…');",
+ "const answer = makeMessage('assistant',chatOptions.provider==='astra'?'Consultando GPT-6.3 Astra…':'Conectando à IA na nuvem…');");
 js+='\n'+readFileSync('tools/workflow-client.js','utf8');
 writeFileSync(file,js);
 writeFileSync(page,html);

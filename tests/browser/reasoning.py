@@ -1,0 +1,111 @@
+"""Offline composer integration. All network requests intercepted, no API credentials."""
+from pathlib import Path
+from urllib.parse import urlparse
+import json
+import os
+import shutil
+from playwright.sync_api import sync_playwright
+
+PUBLIC = Path(__file__).resolve().parents[2] / "public"
+HOST = "https://lia.test"
+snapshots = os.getenv("LIA_TEST_SCREENSHOTS")
+calls, problems = [], []
+enabled = False
+
+def intercept(route):
+    req = route.request
+    url = urlparse(req.url)
+    if url.hostname != "lia.test":
+        route.abort()
+        return
+    path = url.path
+    if not path.startswith("/api/"):
+        file = (PUBLIC / ("assistente.html" if path == "/conversar" else path[1:])).resolve()
+        if file.is_relative_to(PUBLIC) and file.is_file():
+            if file.suffix in [".mjs", ".js"]:
+                route.fulfill(path=str(file),content_type="text/javascript")
+            else:
+                route.fulfill(path=str(file))
+        else:
+            route.fulfill(status=404,body="")
+        return
+    if path == "/api/chat":
+        data=req.post_data_json
+        calls.append(data)
+        model="gpt-6.3-astra" if data["provider"]=="astra" else "@cf/google/gemma-4-26b-a4b-it"
+        events=[{"type":"status","model":model,"effort":data["effort"]},
+                {"type":"delta","text":"Resposta de teste"},
+                {"type":"done","response":"Resposta de teste","model":model}]
+        route.fulfill(content_type="application/x-ndjson",body="".join(json.dumps(x)+"\n" for x in events))
+        return
+    responses={
+        "/api/access/status":{"authenticated":True,"name":"Visitante" if not enabled else "Teste","guest":not enabled,
+                              "plan":{"tier":"premium" if enabled else "visitor","remaining":{"messages":10}}},
+        "/api/neural/preferences":{"openai_configured":enabled,"astra_configured":enabled,"openai":enabled},
+        "/api/history":{"turns":[]},"/api/conversations":{"conversations":[{"id":"","title":"Conversa principal"}]},
+        "/api/assistant/route":{"action":"chat"},"/api/status":{"ready":True},
+        "/api/voice/budget":{"ok":False}
+    }
+    route.fulfill(json=responses.get(path,{}))
+
+def capture(name):
+    if snapshots:
+        page.screenshot(path=str(Path(snapshots)/(name+".png")))
+
+with sync_playwright() as driver:
+    chrome=os.getenv("LIA_TEST_CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
+    browser=driver.chromium.launch(**({"executable_path":chrome} if chrome else {}))
+    context=browser.new_context(viewport={"width":390,"height":844},service_workers="block")
+    context.route("**/*",intercept)
+    page=context.new_page()
+    page.set_default_timeout(5500)
+    page.on("pageerror",lambda exc:problems.append(str(exc)))
+    page.goto(HOST+"/conversar",wait_until="domcontentloaded")
+    trigger=page.locator("#lia-reasoning-button")
+    trigger.wait_for()
+    page.locator(".lia-account-indicator").first.wait_for()
+    assert "Automático" in trigger.inner_text()
+    for w,h in [(320,568),(390,844),(844,390),(1366,900)]:
+        page.set_viewport_size({"width":w,"height":h})
+        trigger.click()
+        dialog=page.locator("#lia-reasoning")
+        dialog.wait_for()
+        box=dialog.bounding_box()
+        assert box and box["x"]>=0 and box["x"]+box["width"]<=w+1 and box["y"]>=0 and box["y"]+box["height"]<=h+1,box
+        assert page.locator('#lia-provider-choice option[value="astra"]').is_disabled()
+        assert dialog.locator('input[type="radio"]').count()==6
+        assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        page.get_by_role("radio",name="Extra alto",exact=True).check()
+        capture("dialog-"+str(w))
+        page.get_by_role("button",name="Aplicar na LIA").click()
+        assert "Extra alto" in trigger.inner_text()
+        capture("header-"+str(w))
+        assert trigger.evaluate('button=>button.scrollWidth<=button.clientWidth+1')
+        assert page.locator("#composer").is_visible()
+    page.reload(wait_until="domcontentloaded")
+    trigger.wait_for()
+    assert "Extra alto" in trigger.inner_text()
+    def ask(message,count):
+        page.locator("#userInput").fill(message)
+        page.locator("#sendButton").click()
+        page.get_by_text("Resposta de teste",exact=True).nth(count-1).wait_for()
+        assert len(calls)==count,calls
+    ask("Explique a gravidade",1)
+    assert calls[0]["provider"]=="lia" and calls[0]["effort"]=="xhigh"
+    assert "Extra alto" in page.locator(".message.assistant .speaker").last.inner_text()
+    enabled=True
+    page.locator("#liaThemeToggle").click()
+    trigger.click()
+    page.locator("#lia-provider-choice").select_option("astra")
+    page.get_by_role("radio",name="Máximo",exact=True).check()
+    capture("astra-dark")
+    page.get_by_role("button",name="Autorizar uma pergunta paga").click()
+    ask("Explique as marés",2)
+    assert calls[1]=={"provider":"astra","confirm_external":True,"effort":"max","message":"Explique as marés"},calls[1]
+    assert "GPT-6.3 Astra" in page.locator(".message.assistant .speaker").last.inner_text()
+    assert "LIA AI" in trigger.inner_text()
+    ask("Uma curiosidade",3)
+    assert calls[2]["provider"]=="lia" and "confirm_external" not in calls[2]
+    assert not problems,problems
+    print("OK: 4 viewports, native and mock Astra, single submission, light and dark")
+    browser.close()

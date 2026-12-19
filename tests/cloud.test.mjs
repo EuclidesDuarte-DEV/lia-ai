@@ -1563,3 +1563,110 @@ test('V57.1 format-only exports use the selected document and still enforce the 
  assert.equal((await exportFile()).status,429);
  assert.equal(calls.length,0);
 });
+
+test('V58 gives each native level its own plan and reports the effective effort without an external request',async()=>{
+ const {e,calls}=fixture(),cookie=await login(e);
+ const levels=['low','medium','high','xhigh','max'];
+ const post=data=>req(e,'/api/chat','POST',{message:'Explique o empuxo.',...data},cookie);
+ let last=0;
+ for(const effort of levels){
+  const res=await post({effort});
+  assert.equal(res.status,200);
+  const lines=(await res.text()).trim().split('\n').map(JSON.parse);
+  assert.equal(lines[0].effort,effort);
+  assert.equal(lines.at(-1).effort,effort);
+  const {model,args}=calls.at(-1);
+  assert.ok(model.startsWith('@cf/'));
+  assert.ok(args.max_tokens>last);last=args.max_tokens;
+  assert.equal(args.chat_template_kwargs.enable_thinking,!['low','medium'].includes(effort));
+  assert.equal(args.reasoning,undefined);
+ }
+ assert.equal(new Set(calls.map(c=>c.args.messages[0].content)).size,5);
+ for(const effort of ['invalid','x-high',null,42,{},'toString','__proto__']){
+  assert.equal((await post({effort})).status,422);
+ }
+ assert.equal((await post({provider:'unknown'})).status,422);
+ assert.equal(calls.length,5);
+ for(const [message,level] of [['Oi','low'],['Uma curiosidade sobre barcos','medium'],['Resolva uma equação','high']]){
+  const events=(await(await post({message})).text()).trim().split('\n').map(JSON.parse);
+  assert.equal(events[0].effort,level);
+ }
+});
+
+function configureAstra(e){
+ Object.assign(e,{LIA_OPENAI_ENABLED:'true',LIA_ASTRA_ENABLED:'true',OPENAI_API_KEY:crypto.randomUUID(),
+  OPENAI_MODEL:'gpt-6.3-astra',LIA_UNLIMITED_IMAGE_USER_ID:'legacy-owner'});
+}
+test('V58 Astra sends the selected real API effort with a single question, no private state and no provider-controlled URL',async()=>{
+ const original=globalThis.fetch;
+ try{
+  for(const level of ['low','medium','high','xhigh','max','auto']){
+   const {e,calls}=fixture(),cookie=await login(e);configureAstra(e);
+   const message='Explique o empuxo.',effort=level==='auto'?'high':level;
+   await req(e,'/api/neural/preferences','POST',{recall:true,openai:true},cookie);
+   const status=await(await req(e,'/api/neural/preferences','GET',undefined,cookie)).json();
+   assert.equal(status.astra_configured,true);
+   assert.ok(!JSON.stringify(status).includes(e.OPENAI_API_KEY));
+   await req(e,'/api/chat','POST',{message:'Lembre que meu projeto é privado'},cookie);
+   let seen=[];
+   globalThis.fetch=async(url,options)=>{
+    seen.push({url,options});
+    return Response.json({status:'completed',output:[{type:'reasoning',summary:[{text:'privado'}]},{type:'message',role:'assistant',content:[{type:'output_text',text:'Explicação final'}]}]});
+   };
+   const data={message,provider:'astra',effort:level,history:[{content:'histórico privado'}],confirm_external:true,model:'other',url:'http://example.invalid'};
+   const r=await req(e,'/api/chat','POST',data,cookie);
+   assert.equal(r.status,200);
+   const events=(await r.text()).trim().split('\n').map(JSON.parse);
+   assert.equal(events.at(-1).response,'Explicação final');assert.equal(events[0].effort,effort);
+   assert.equal(events[0].model,'gpt-6.3-astra');
+   assert.equal(calls.length,0);assert.equal(seen.length,1);
+   const {url,options}=seen[0],payload=JSON.parse(options.body);
+   assert.equal(url,'https://api.openai.com/v1/responses');assert.equal(options.redirect,'error');
+   assert.equal(payload.model,'gpt-6.3-astra');assert.equal(payload.store,false);
+   assert.deepEqual(payload.reasoning,{effort});assert.equal(payload.input,message);
+   assert.ok(payload.max_output_tokens<=8192);assert.doesNotMatch(options.body,/privado|example\.invalid|temperature/);
+   const history=await(await req(e,'/api/history','GET',undefined,cookie)).json();
+   assert.equal(history.turns.at(-1).assistant,'Explicação final');
+  }
+ }finally{globalThis.fetch=original;}
+});
+
+test('V58 blocks Astra unless Premium, configured, opted in, confirmed and text only',async()=>{
+ const original=globalThis.fetch;let count=0;
+ globalThis.fetch=async()=>{count++;throw Error('Unexpected request')};
+ try{
+  const {e}=fixture(),cookie=await login(e);configureAstra(e);
+  const request={message:'Uma questão',effort:'high',provider:'astra',confirm_external:true};
+  const post=(options={},c=cookie)=>req(e,'/api/chat','POST',{...request,...options},c);
+  assert.equal((await post()).status,403);
+  await req(e,'/api/neural/preferences','POST',{recall:false,openai:true},cookie);
+  for(const key of ['LIA_ASTRA_ENABLED','LIA_OPENAI_ENABLED','OPENAI_API_KEY','LIA_UNLIMITED_IMAGE_USER_ID','OPENAI_MODEL']){
+   const saved=e[key];delete e[key];assert.equal((await post()).status,403,key);e[key]=saved;
+  }
+  assert.equal((await post({confirm_external:false})).status,403);
+  assert.equal((await post({provider:'openai'})).status,403);
+  for(const options of [{file_ids:['doc']},{visual_reading:'foto'},{has_image:true},{reference_id:'a'}])assert.equal((await post(options)).status,422);
+  e.LIA_GUEST_ENABLED='true';e.LIA_PLAN_LIMITS='true';
+  const guest=(await req(e,'/api/access/guest','POST',{})).headers.get('set-cookie').split(';')[0];
+  assert.equal((await post({},guest)).status,403);
+  const free=(await req(e,'/api/access/register','POST',{name:'Outro usuário',email:'secondary@example.test',password:crypto.randomUUID()})).headers.get('set-cookie').split(';')[0];
+  await req(e,'/api/neural/preferences','POST',{recall:false,openai:true},free);
+  assert.equal((await post({},free)).status,403);
+  assert.equal(count,0);
+ }finally{globalThis.fetch=original;}
+});
+
+test('V58 does not retry, persist or pass off an incomplete paid response as a completed answer',async()=>{
+ const original=globalThis.fetch;let count=0;
+ try{
+  const {e,calls}=fixture(),cookie=await login(e);configureAstra(e);
+  await req(e,'/api/neural/preferences','POST',{recall:false,openai:true},cookie);
+  const post=()=>req(e,'/api/chat','POST',{message:'Responda',provider:'astra',effort:'max',confirm_external:true},cookie);
+  globalThis.fetch=async()=>{count++;return count===1?Response.json({status:'incomplete',output:[{type:'message',content:[{type:'output_text',text:'partial'}]}]}):new Response('limit',{status:429})};
+  assert.equal((await(await post()).json()).code,'OPENAI_INCOMPLETE');
+  assert.equal((await(await post()).json()).code,'OPENAI_LIMIT');
+  assert.equal((await(await post()).json()).code,'EXTERNAL_LIMIT');
+  assert.equal(count,2);assert.equal(calls.length,0);
+  assert.deepEqual((await(await req(e,'/api/history','GET',undefined,cookie)).json()).turns,[]);
+ }finally{globalThis.fetch=original;}
+});

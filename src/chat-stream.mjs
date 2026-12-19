@@ -18,7 +18,7 @@ function extract(value){
  if(Array.isArray(raw))return raw.map(p=>typeof p==='string'?p:p?.text||'').join('');
  return '';
 }
-export function streamChat({run,fallback,model,save,signal,started=Date.now(),timeoutMs=45000}){
+export function streamChat({run,fallback,model,effort,save,signal,started=Date.now(),timeoutMs=45000}){
  const encoder=new TextEncoder();let reader,cancelled=false;
  const stream=new ReadableStream({
   async start(out){
@@ -42,7 +42,7 @@ export function streamChat({run,fallback,model,save,signal,started=Date.now(),ti
     if(!full.trim())throw Error('EMPTY_MODEL');
    }
    try{
-    send({type:'status',model});
+    send({type:'status',model,effort});
     try{await receive(await bounded(run()));}catch(error){
      const info=providerError(error);
      // Retry once without SSE, only before any text is emitted. Never retry quotas,
@@ -53,7 +53,7 @@ export function streamChat({run,fallback,model,save,signal,started=Date.now(),ti
     }
     if(!active())return;
     if(!full.trim())throw Error('EMPTY_MODEL');
-    stage='storage';await save(full);send({type:'done',response:full,model,first_token_ms:first,partial:!finished});
+    stage='storage';await save(full);send({type:'done',response:full,model,effort,first_token_ms:first,partial:!finished});
    }catch(error){const info=stage==='storage'?{code:'HISTORY_SAVE',message:'A resposta foi gerada, mas não pôde ser salva no histórico.'}:providerError(error);send({type:'error',...info});}
    finally{clearTimeout(timer);if(reader)void reader.cancel().catch(()=>{});if(!cancelled)out.close();}
   },

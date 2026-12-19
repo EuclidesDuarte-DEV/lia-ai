@@ -55,3 +55,26 @@ test('Neural memory is absent from the main navigation but accessible in privacy
  assert.doesNotMatch(sidebar,/href="\/neural"|Memória Neural|Memória privada/);
  assert.match(privacy,/<a id="liaMemoryPreferences" href="\/neural">Gerenciar memória e personalização<\/a>/);
 });
+
+test('V58 stores only the effort and scopes external approval to one typed submission',async()=>{
+ const {createChoice}=await import('../public/static/js/lia-provider-choice.mjs');
+ let saved='';
+ const storage={getItem:()=>saved,setItem:(k,v)=>{saved=v}};
+ const choice=createChoice(storage);
+ assert.deepEqual(choice.current(),{provider:'lia',effort:'auto'});
+ choice.select('xhigh','astra');
+ assert.deepEqual(choice.take(false),{provider:'lia',effort:'xhigh'});
+ assert.deepEqual(choice.take(true),{provider:'astra',effort:'xhigh',confirm_external:true});
+ assert.deepEqual(choice.take(true),{provider:'lia',effort:'xhigh'});
+ choice.select('max','astra');assert.equal(saved,'max');
+ assert.deepEqual(createChoice(storage).current(),{provider:'lia',effort:'max'});
+ choice.clearExternal();assert.equal(choice.take(true).provider,'lia');
+ const app=load('public/static/js/app.js');
+ assert.match(app,/chatOptions=reasoningChoice\.take\(false\)/);
+ assert.equal((app.match(/reasoningChoice\.take\(true\)/g)||[]).length,1);
+ const start=app.indexOf("fetchOk('/api/chat'");
+ assert.ok(start>0);
+ assert.match(app.slice(start,start+600),/\.\.\.chatOptions,message/);
+ assert.doesNotMatch(app.slice(start,start+600),/history: context/);
+ assert.doesNotMatch(app.slice(app.indexOf("fetchOk('/api/assistant/route'"),app.indexOf("fetchOk('/api/assistant/route'")+520),/confirm_external|chatOptions|lia-provider-choice/);
+});
