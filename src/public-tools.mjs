@@ -1,7 +1,7 @@
 import {recordSources,putMeta,readMeta} from './artifacts.mjs';
 import {automaticCreativeResearch,creativeReferences,describeCreativeReferences,reviewCreative} from './creative-intelligence.mjs';
 import {understandVideo,plannedVisualText} from './video-understanding.mjs';
-import {saveTurn,conversationContext} from './conversations.mjs';
+import {saveTurn,conversationContext,recentTurns} from './conversations.mjs';
 import {reservePlan} from './accounts.mjs';
 import {enqueueOwnedVideo,ownedVideoState,ownedVideoFile,ownedVideoConfigured,OWNED_VIDEO_MODEL} from './owned-video.mjs';
 import {visualPrompt,sportsVideoPrompt,planMedia,normalizeMediaRequest,mediaIntent,referenceSceneNeeds,referenceComposition,wantsDetailedPhoto} from './media-quality.mjs';
@@ -366,8 +366,8 @@ export async function publicTools(r,e,p,m){
     }
     const {url,provider,profile,retried}=await generateFreeVideo(motorPrompt,fetch,signal,{token,duration,quality,aspect,planned:groundedPlan,reference,onStage,modern:syntheticOpening?e.LIA_SPORTS_VIDEO_DISABLED!=='true'&&duration>=1&&duration<=SPORTS_VIDEO_SECONDS:modern,allowAlternate,compact:false,detailedQueue:e.LIA_VIDEO_DETAILED_QUEUE!=='false'}),key=id();
     onStage('saving');
-    try{await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),video:prompt.slice(0,2500)})}catch{}
     try{await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Vídeo LTX criado pela LIA','video-link',url,now()).run();}catch{throw Error('FREE_VIDEO_STORAGE');}
+    try{await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),lastVisual:'video',visualTurn:(await recentTurns(e,1)).at(-1)?.id||0,video:prompt.slice(0,2500)})}catch{}
     return json({status:'done',kind:'generative_video',format:'mp4',url:'/api/workspace/video/free/'+key,provider,synthetic:true,reference_used:!!reference,reference_reason:referenceReason,context_reference_count:contextReferenceCount,context_reference_mode:contextReferenceCount?'description':null,synthetic_opening:syntheticOpening,opening_frame_id:openingFrameId,semantic_plan:Boolean(semanticPlan),research_sources:web?.sources||[],duration_seconds:duration,...profile,retried,temporary:true});
    }catch(error){
     const code=error?.name==='TimeoutError'?'FREE_VIDEO_TIMEOUT':error?.message;
@@ -494,7 +494,7 @@ export async function publicTools(r,e,p,m){
   const key=id(),format=type==='jpeg'?'jpg':'png';
   await DB(e,'INSERT INTO lia3_outputs(id,user_id,title,format,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'Imagem criada pela LIA',format,result.image,now()).run();
   try{
-   await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),image:key,imageRequest:prompt.slice(0,1400)});
+   await putMeta(e,'artifacts',{...await readMeta(e,'artifacts'),image:key,lastVisual:'image',imageRequest:prompt.slice(0,1400)});
    await saveTurn(e,prompt,'Imagem gerada com IA. '+(verification.verdict==='match'?'Compatibilidade visual estimada.':'Fidelidade ainda não confirmada.'));
   }catch{}
   return json({job_id:key,status:'done',image_url:mediaUrl(key),filename:'LIA_'+key.slice(0,8)+'.'+format,provider:editor||'Workers AI',synthetic:true,verification,context_reference_count:visualContext?savedRefs.length:0,reference_used:Boolean(reference),...(reference?{reference_id:d.reference_id}:{}),references:{status:references.status,sources:references.sources,scope:references.scope,visual_reference_analyzed:references.visual_reference_analyzed===true}});

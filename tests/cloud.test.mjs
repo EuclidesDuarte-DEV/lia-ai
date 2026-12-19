@@ -1798,3 +1798,25 @@ test('V60 routes a five-second detailed text shot through the modern decoder onc
   assert.ok(!calls.some(c=>c.args.messages?.[0]?.content?.includes('exact substrings')));
  }finally{globalThis.fetch=saved;}
 });
+
+test('V61 selects only the conversation’s real output, never a user-supplied id, even after clearing',async()=>{
+ const {e,sql,calls}=fixture(),cookie=await login(e);
+ const id=(await(await req(e,'/api/conversations','POST',{},cookie)).json()).id;
+ const account=sql.prepare('SELECT user_id FROM lia5_threads WHERE id=?').get(id).user_id;
+ const image='4'.repeat(32),thread={'x-lia-conversation':id};
+ sql.prepare('INSERT INTO lia3_meta(key,value) VALUES(?,?)').run('artifacts:'+account+':'+id,JSON.stringify({image,lastVisual:'image',imageRequest:'Gato preto'}));
+ const decide=async(message,headers={})=>{
+  const r=await req(e,'/api/assistant/route','POST',{protocol:57,message,generatedSource:'9'.repeat(32)},cookie,headers);
+  assert.equal(r.status,200);return r.json();
+ };
+ const plan=await decide('faz ele se mecher',thread);
+ assert.equal(plan.steps[0].kind,'video');
+ assert.equal(plan.steps[0].generatedSource,image);
+ assert.equal(plan.steps[0].confirm_reference,undefined);
+ assert.equal((await decide('faz ele se mecher')).action,'clarify');
+ assert.equal((await decide('um gato andando de moto',thread)).action,'clarify');
+ assert.equal((await decide('agr ele sorrino',thread)).steps[0].generatedSource,image);
+ assert.equal((await req(e,'/api/history','DELETE',undefined,cookie,thread)).status,200);
+ assert.equal((await decide('faz ele se mecher',thread)).action,'clarify');
+ assert.equal(calls.length,0);
+});

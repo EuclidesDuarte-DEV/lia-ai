@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 import json
 import os
 import shutil
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 PUBLIC = Path(__file__).resolve().parents[2] / "public"
 HOST = "https://lia.test"
@@ -14,6 +14,7 @@ enabled = False
 adapted = False
 route_calls=[]
 free_requests=[]
+photo_requests=[]
 
 def intercept(route):
     global adapted
@@ -32,6 +33,16 @@ def intercept(route):
                 route.fulfill(path=str(file))
         else:
             route.fulfill(status=404,body="")
+        return
+    if path == "/api/workspace/image":
+        photo_requests.append(req.post_data_json)
+        route.fulfill(status=429,json={"detail":"Cota de foto simulada"})
+        return
+    if path == "/api/workspace/image/"+"a"*32+"/file":
+        route.fulfill(content_type="image/png",body=b"mock photo")
+        return
+    if path == "/api/workspace/upload":
+        route.fulfill(json={"id":"b"*32})
         return
     if path == "/api/workspace/video/free":
         free_requests.append(req.post_data_json)
@@ -52,6 +63,15 @@ def intercept(route):
     if path == "/api/assistant/route":
         message=req.post_data_json["message"]
         route_calls.append(message)
+        if message=="um gato andando de moto":
+            route.fulfill(json={"action":"clarify","question":"Você quer uma foto ou um vídeo dessa cena?","choice":message})
+            return
+        if message=="Crie uma foto de um gato andando de moto":
+            route.fulfill(json={"action":"image","engine":"leve"})
+            return
+        if message=="faz ele se mecher":
+            route.fulfill(json={"action":"workflow","steps":[{"kind":"video","generatedSource":"a"*32,"prompt":"Anime a imagem. Faz ele se mexer."}]})
+            return
         if message=="Crie um vídeo":
             route.fulfill(json={"action":"clarify","question":"O que deve aparecer no vídeo?","draft":"Crie um vídeo de "})
             return
@@ -133,6 +153,29 @@ with sync_playwright() as driver:
     page.get_by_text("O que deve aparecer no vídeo?",exact=True).wait_for()
     assert page.locator("#userInput").input_value()=="Crie um vídeo de "
     assert len(calls)==3 and route_calls[-1]=="Crie um vídeo"
+    # Clicking a format only fills the composer. A new image requires a deliberate send.
+    page.set_viewport_size({"width":390,"height":844})
+    def send(text):
+        page.locator("#userInput").fill(text)
+        page.locator("#sendButton").click()
+    send("um gato andando de moto")
+    photo=page.get_by_role("button",name="Foto",exact=True)
+    expect(photo).to_be_in_viewport(ratio=0.98)
+    capture("choice-mobile")
+    photo.click()
+    assert page.locator("#userInput").input_value()=="Crie uma foto de um gato andando de moto"
+    assert not free_requests and not photo_requests
+    page.locator("#sendButton").click()
+    page.get_by_text("Cota de foto simulada",exact=False).first.wait_for()
+    assert len(photo_requests)==1
+    assert photo_requests[-1]["prompt"]=="Crie uma foto de um gato andando de moto"
+    send("faz ele se mecher")
+    page.get_by_role("button",name="Autorizar foto nesta sessão",exact=True).wait_for()
+    assert not free_requests
+    page.get_by_role("button",name="Cancelar",exact=True).click()
+    page.get_by_text("Geração cancelada.",exact=False).first.wait_for()
+    assert not free_requests
+    print("OK: scene choice, explicit submission, prior image permission and cancellation")
     page.goto(HOST+"/neural",wait_until="domcontentloaded")
     page.locator("#lia-adapt").check()
     page.locator("#lia-save-learning").click()

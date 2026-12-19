@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const required = [
  'public/assistente.html','public/neural.html','public/portal-assets/index.html',
- 'public/static/js/lia-cinema.mjs','public/static/css/lia-cinema.css','public/static/img/lia-cinema.webp',
+ 'public/static/js/lia-natural-media.mjs','public/static/js/lia-cinema.mjs','public/static/css/lia-cinema.css','public/static/img/lia-cinema.webp',
  'public/portal-assets/contato.html','public/portal-assets/projetos.html','public/portal-assets/servicos.html',
  'public/portal-assets/app.js','public/portal-assets/styles.css','public/portal-assets/lia-access.css','public/portal-assets/lia-access.js',
  'public/static/GUIA_VIDEO_LOCAL.html','public/static/css/app.css','public/static/css/chat-responsivo.css','public/static/css/lia-v19.css',

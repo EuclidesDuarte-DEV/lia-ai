@@ -87,5 +87,57 @@ replace("aspect:/(paisagem|panorama|horizontal|quadrad)/i.test(message)?'quadrad
 replace('createRequestedVideo(subjectPlan.prompt,result,imageIdAtSend,referencePermission)', 'createRequestedVideo(subjectPlan.prompt,result,imageIdAtSend,referencePermission,{aspect:decision.aspect})');
 replace('let aspect=plan.aspect;', 'let aspect=overrides.aspect||plan.aspect;');
 js+='\n'+readFileSync('tools/workflow-client.js','utf8');
+// Keep a clarification in the current page only. The next message consumes it.
+// The tool router, not the last text typed in the composer, owns visual context.
+replace("let lastImageRequest='',lastVisualId=null;", "import {normalizeVisualRequest,finishVisualQuestion} from './lia-natural-media.mjs?v=61';\nlet pendingVisual=null,lastVisualId=null,hasGeneratedPhoto=false;");
+replace("lastImageRequest=''; lastVisualId=null;", "pendingVisual=null; lastVisualId=null; hasGeneratedPhoto=false;");
+replace("const useMemory=!selectedFileIds.length&&usesPreviousPhoto(typed);",String.raw`const understood=normalizeVisualRequest(typed,{attached:!!sentSelection});
+  const useMemory=!selectedFileIds.length&&usesPreviousPhoto(understood);`);
+replace('const activePhoto=automaticVideoOptions(typed).textOnly?', 'const activePhoto=automaticVideoOptions(understood).textOnly?');
+replace('if(!activePhoto&&requiresAttachedPhoto(typed)&&','if(!activePhoto&&requiresAttachedPhoto(typed)&&!hasGeneratedPhoto&&');
+replace("if(!lastVisualId&&/^[a-f0-9]{32}$/.test(d.reference_id||''))lastVisualId=d.reference_id;", "hasGeneratedPhoto=Boolean(d.generated_image);if(!lastVisualId&&d.last_visual!=='image'&&/^[a-f0-9]{32}$/.test(d.reference_id||''))lastVisualId=d.reference_id;");
+replace('function appendResult(node, url, kind, filename) {','function appendResult(node, url, kind, filename, restoring=false) {');
+replace("appendResult(previous,'/api/workspace/image/'+d.generated_image+'/file','image','LIA.jpg')","appendResult(previous,'/api/workspace/image/'+d.generated_image+'/file','image','LIA.jpg',true)");
+replace('if(kind==="image")reuseGenerated(node,url);', 'if(kind==="image"){hasGeneratedPhoto=true;if(!restoring&&!selectedImageId)lastVisualId=null;reuseGenerated(node,url);}');
+replace(/const expandedImage = [\s\S]*?lastImageRequest='';/,String.raw`const toolMessage=(!hasImage&&!hasDocuments&&pendingVisual?.thread===location.search)
+    ?finishVisualQuestion(pendingVisual,message):message;
+    pendingVisual=null;
+    dom.chat.querySelectorAll('.lia-scene-options').forEach(el=>el.remove());`);
+replace("makeSentMessage(message,imageIdAtSend);makeMessage('assistant',decision.question);",String.raw`makeSentMessage(message,imageIdAtSend);
+   const answer=makeMessage('assistant',decision.question);
+   if(!imageIdAtSend&&!docsAtSend.length&&(decision.choice||decision.visualDraft||decision.personal)){
+    pendingVisual={choice:decision.choice,draft:decision.draft,personal:decision.personal,thread:location.search};
+    if(decision.choice){
+     const row=document.createElement('div');row.className='lia-scene-options';
+     for(const [kind,label] of [['foto','Foto'],['vídeo','Vídeo']]){
+      const button=document.createElement('button');button.type='button';button.textContent=label;
+      button.onclick=()=>{
+       if(!pendingVisual||pendingVisual.thread!==location.search)return;
+       if(dom.input.value.trim()&&dom.input.value.trim()!==message.trim()){
+        answer.textContent='Seu rascunho está no campo de mensagem. Envie ou limpe o texto para escolher.';return;
+       }
+       dom.input.value=finishVisualQuestion(pendingVisual,kind);
+       pendingVisual=null;row.remove();dom.input.dispatchEvent(new Event('input',{bubbles:true}));dom.input.focus();
+      };
+      row.append(button);
+     }
+     answer.parentElement.append(row);dom.chat.scrollTop=dom.chat.scrollHeight;
+    }
+   }`);
+replace("   await runWorkflow(decision,message,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos);return true;",String.raw`   const generated=decision.steps?.length===1&&decision.steps[0].generatedSource;
+   if(generated&&!imageIdAtSend&&!docsAtSend.length&&/^[a-f0-9]{32}$/.test(generated)){
+    // Load only the output resolved by the Worker. A generated image also
+    // needs fresh permission before video can send it to a public provider.
+    let photo;
+    try{photo=await useGeneratedPhoto('/api/workspace/image/'+generated+'/file');}
+    catch{makeMessage('assistant','Não consegui recuperar a imagem desta conversa. Use “Usar esta imagem” ou anexe o arquivo.');return true;}
+    if(routeTurn!==state.activeTurn)return true;
+    if(!/^[a-f0-9]{32}$/.test(photo.id||'')){makeMessage('assistant','A imagem anterior não está disponível. Anexe a foto novamente.');return true;}
+    await runWorkflow(decision,message,[],photo.id,[],false,[]);return true;
+   }
+   await runWorkflow(decision,message,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos);return true;`);
+replace("const edit=step.kind==='edit';", "const edit=step.kind==='edit';if(step.fromDescription)note('Vou usar a descrição da cena anterior. A aparência pode variar.');");
+replace('if(!referenceVideoRequest(message,!!imageIdAtSend)&&!imageIdAtSend', 'if(normalizeVisualRequest(message)===message&&!referenceVideoRequest(message,!!imageIdAtSend)&&!imageIdAtSend');
+
 writeFileSync(file,js);
 writeFileSync(page,html);

@@ -1,3 +1,4 @@
+import {normalizeVisualRequest} from './lia-natural-media.mjs?v=61';
 import {requiresAttachedPhoto,cameraOnlyRequest} from './lia-video-project.mjs';
 
 export const ideas=[
@@ -8,7 +9,7 @@ export const ideas=[
 const cameraText={auto:'',fixed:'Câmera fixa.',follow:'A câmera acompanha o movimento suavemente.',push:'A câmera se aproxima lentamente durante a ação.'};
 const namesCamera=text=>/\b(?:c[aâ]mera|zoom|dolly|travelling|tracking shot|plano fixo)\b/i.test(text);
 export function studioRequest(data){
- const text=data.scene.trim();
+ const text=normalizeVisualRequest(data.scene,{scene:true});
  if(text.length<8||!/\p{L}/u.test(text))return {error:'Descreva o que aparece e o que acontece na cena.'};
  if(requiresAttachedPhoto(text)||cameraOnlyRequest(text))return {error:'Para animar uma foto, anexe a imagem e envie o pedido pelo chat.'};
  const duration=Number(data.duration);
