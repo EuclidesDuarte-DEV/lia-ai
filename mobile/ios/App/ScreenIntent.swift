@@ -37,6 +37,19 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 @MainActor enum ScreenQuestion {
  static var busy=false
  static var voiceSession:UUID?
+ static var voiceBroadcast:String?
+ static func liveBroadcastID()->String? {
+  guard let d=UserDefaults(suiteName:group),live(d),let id=d.string(forKey:"broadcastID"),UUID(uuidString:id) != nil else{return nil}
+  return id
+ }
+ static func finishVoice(_ id:UUID){
+  guard voiceSession==id else{return}
+  if let segment=voiceBroadcast,let d=UserDefaults(suiteName:group),segment==d.string(forKey:"broadcastID"){
+   d.set(true,forKey:"stopBroadcast")
+   d.removeObject(forKey:"intentCapture")
+  }
+  voiceSession=nil;voiceBroadcast=nil
+ }
  static let group="group.dev.liaai.mobile"
  static let origin="https://lia-ai.educamaisdigital.workers.dev"
  static func live(_ d:UserDefaults?)->Bool{guard let d,!d.bool(forKey:"stopBroadcast"),d.bool(forKey:"broadcastActive") else{return false};let age=Date().timeIntervalSince1970-d.double(forKey:"broadcastHeartbeat");return age>=0 && age<15}
@@ -45,12 +58,19 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
   let question=input.trimmingCharacters(in:.whitespacesAndNewlines)
   guard !question.isEmpty,question.count<=2000 else{return "Informe uma pergunta de até 2.000 caracteres."}
   let consentKey=notification && !visual ? "liaNotificationChat" : "liaSiriScreenConsent"
+  let thread=UserDefaults.standard.string(forKey:"liaActiveThread")
+  let segment=visual ? liveBroadcastID() : nil
   func authorized()->Bool {
-   if let voice {return !visual && !notification && voiceSession==voice}
+   guard !Task.isCancelled,thread==UserDefaults.standard.string(forKey:"liaActiveThread") else{return false}
+   if visual && (segment==nil || segment != liveBroadcastID()){return false}
+   if let voice {
+    guard !notification,voiceSession==voice else{return false}
+    return visual ? voiceBroadcast==segment : voiceBroadcast==nil
+   }
    return UserDefaults.standard.bool(forKey:consentKey)
   }
+  if visual && segment==nil{return "Inicie a transmissão ReplayKit na LIA primeiro."}
   guard !(notification && visual),authorized() else{return "Abra a LIA e autorize este modo de conversa."}
-  let thread=UserDefaults.standard.string(forKey:"liaActiveThread")
   busy=true
   defer{busy=false}
   let d=UserDefaults(suiteName:group)
@@ -60,9 +80,11 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
   var captured:Data?
   if visual {
    guard let d,let file,live(d) else{return "Inicie a transmissão ReplayKit na LIA primeiro."}
-   d.set(["id":id,"at":Date().timeIntervalSince1970+2.0],forKey:"intentCapture")
+   guard let segment,authorized() else{return "Transmissão encerrada."}
+   let delay:TimeInterval = voice==nil ? 2.0 : 0.2
+   d.set(["id":id,"segment":segment,"at":Date().timeIntervalSince1970+delay],forKey:"intentCapture")
    for _ in 0..<32 {
-    if Task.isCancelled || !live(d){return "O compartilhamento foi interrompido."}
+    if !authorized() || !live(d){return "O compartilhamento foi interrompido."}
     if let bytes=try? Data(contentsOf:file),bytes.count<=285000,bytes.count>4{captured=bytes;break}
     try? await Task.sleep(nanoseconds:250_000_000)
    }

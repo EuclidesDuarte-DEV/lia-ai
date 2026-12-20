@@ -300,4 +300,7 @@ with sync_playwright() as driver:
     from modes import exercise_modes
     exercise_modes(page, HOST, calls, capture, sample_png)
     assert not problems,problems
+    from character import exercise_character
+    exercise_character(page, HOST, calls, capture)
+    assert not problems,problems
     browser.close()

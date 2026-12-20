@@ -2,6 +2,9 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
+from deployed import wait_for_production
+
+wait_for_production()
 
 TITLE = "LIA companion test panel"
 class Source(BaseHTTPRequestHandler):
@@ -25,9 +28,19 @@ with sync_playwright() as p:
     source.goto("http://127.0.0.1:" + str(server.server_port))
     page = context.new_page()
     page.goto("https://lia-ai.educamaisdigital.workers.dev/conversar", wait_until="domcontentloaded")
-    companion = page.locator(".lia-screen-tools > .lia-companion-button").first
-    companion.click(timeout=45000)
-    page.wait_for_function("document.querySelector('.lia-screen-tools > button')?.dataset.active==='true'", timeout=45000)
+    companion = page.locator(".lia-primary-accompany")
+    if page.evaluate("Boolean(window.documentPictureInPicture)"):
+        with context.expect_page(timeout=45000) as opened:
+            companion.click(timeout=45000)
+        floating = opened.value
+        floating.locator(".lia-character").wait_for()
+        assert not page.evaluate("document.querySelector('.lia-primary-accompany').dataset.active==='true'")
+        floating.locator(".lia-float-screen > button").click()
+    else:
+        companion.click(timeout=45000)
+        page.locator("#liaDock [data-action=more]").click()
+        page.locator("#liaDock [data-action=capture]").click()
+    page.wait_for_function("document.querySelector('.lia-primary-accompany')?.dataset.active==='true'", timeout=45000)
     # The native desktop window remains an actual HTML composer.
     if page.evaluate("Boolean(window.documentPictureInPicture)"):
         if companion.inner_text().startswith("Concluir"):
@@ -88,7 +101,7 @@ with sync_playwright() as p:
         if companion.inner_text().startswith("Concluir"):
             companion.click()
         companion.click()
-        page.wait_for_function("document.querySelector('.lia-screen-tools > button')?.dataset.active==='false'")
+        page.wait_for_function("document.querySelector('.lia-primary-accompany')?.dataset.active==='false'")
         print("Acompanhamento encerrado pelo botão da LIA.", flush=True)
         browser.close()
 server.server_close()

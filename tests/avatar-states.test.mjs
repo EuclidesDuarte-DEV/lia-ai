@@ -93,3 +93,15 @@ test('V63 presence varies silent listening expressions only across turns',async 
   a.setMode('thinking');await Promise.resolve();
  }
 });
+
+test('the interactive avatar and Document PiP follow playback independently of the videos',async t=>{
+ const a=avatar(t),dock=[],window=[];
+ const stop=a.mirror({update:(...state)=>window.push(state)});
+ a.useCharacter({update:(...state)=>dock.push(state)});
+ a.setMode('listening');assert.deepEqual(dock.at(-1),['listening',false]);
+ a.setMode('speaking');a.setVoice(true);assert.deepEqual(window.at(-1),['speaking',true]);
+ assert.ok([...a.clips.values()].every(c=>c.paused));
+ stop();a.setMode('idle');assert.deepEqual(dock.at(-1),['idle',false]);
+ assert.deepEqual(window.at(-1),['speaking',true]);
+ a.useCharacter(null);await Promise.resolve();assert.match(a.root.dataset.avatarSrc,/lia-parada/);
+});

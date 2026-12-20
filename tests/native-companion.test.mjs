@@ -38,9 +38,26 @@ test('iOS notification reply is opt-in, authenticated, text-only and reuses the 
 test('mobile explicit capture buttons request system permission even when the dock is open',()=>{
  const ui=read('tools/screen-ui.mjs');
  assert.match(ui,/async function requestMobileCapture\(simple=true,explicit=false\)/);
- assert.match(ui,/if\(!explicit && dock\?\.active\(\)/);
+ assert.match(ui,/if\(!explicit\)\{[\s\S]*?dock\.show\(\);syncMode\(\);return;/);
  assert.match(ui,/panelToggle\.onclick=\(\)=>requestMobileCapture\(true,true\)/);
  assert.match(ui,/basicButton\.onclick=\(\)=>requestMobileCapture\(false,true\)/);
  assert.match(ui,/panelToggle\.disabled=starting\|\|finishPending\|\|\(!cap\.ok&&!live\)/);
  assert.match(ui,/const capturePromise=screenShare\.start\(navigator\.mediaDevices,\{wholeDisplay:true,simple\}\);dock\.show\(\)/);
+});
+
+test('hands-free iOS screen access requires the selected session, a live broadcast and a wake word',()=>{
+ const app=read('mobile/ios/App/LIAApp.swift'),mic=read('mobile/ios/App/HandsFree.swift');
+ const intent=read('mobile/ios/App/ScreenIntent.swift'),capture=read('mobile/ios/Broadcast/SampleHandler.swift');
+ assert.ok(app.includes('if liveCapture {Button("Ligar voz com tela"){voice.start(withScreen:true)}}'));
+ assert.ok(mic.includes('func start(withScreen requested:Bool=false)'));
+ assert.ok(mic.includes('switch VoiceCommand.parse(text)'));
+ assert.ok(mic.includes('ScreenQuestion.run(question,visual:withScreen,voice:call)'));
+ assert.ok(mic.includes('ScreenQuestion.finishVoice(call)'));
+ assert.ok(intent.includes('guard !notification,voiceSession==voice'));
+ assert.ok(intent.includes('voiceBroadcast==segment : voiceBroadcast==nil'));
+ assert.ok(intent.includes('segment != liveBroadcastID()'));
+ assert.ok(intent.includes('!Task.isCancelled,authorized(),!visual || live(d)'));
+ assert.ok(capture.includes('request["segment"] as? String==segment'));
+ assert.ok(capture.includes('broadcastPaused(){endSegment()}'));
+ assert.ok(capture.includes('broadcastResumed(){beginSegment()}'));
 });

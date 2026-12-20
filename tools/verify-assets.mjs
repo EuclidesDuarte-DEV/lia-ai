@@ -2,6 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const required = [
+ 'public/static/js/lia-voice-guide.mjs','public/static/js/lia-character.mjs','public/static/js/lia-companion.mjs','public/static/css/lia-companion.css',
  'public/static/js/lia-modes.mjs','public/static/js/lia-guidance.mjs','public/static/js/lia-guide-session.mjs',
  'public/static/js/lia-local-ui.mjs','public/static/js/lia-local.mjs','public/static/css/lia-modes.css',
  'public/assistente.html','public/neural.html','public/portal-assets/index.html',

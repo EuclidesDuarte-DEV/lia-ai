@@ -19,8 +19,9 @@ struct CompanionView: View {
  @AppStorage("liaNotificationChat") private var notificationChat = false
  @State private var broadcastStatus = "Tela não autorizada"
  @State private var liveCapture = false
+ @State private var offeredBroadcast:String?
  private let heartbeatTimer=Timer.publish(every:1,on:.main,in:.common).autoconnect()
- @State private var status = "Inicie a transmissão autorizada; nenhuma imagem é enviada automaticamente."
+ @State private var status = "Para falar sobre a tela, autorize a transmissão e escolha Ligar voz com tela no avatar."
  var body: some View {
   VStack(spacing: 8) {
    HStack { Text("LIA AI Mobile").bold(); Spacer(); Text("Ativar acompanhamento").font(.caption); BroadcastPicker().frame(width: 48,height: 44).accessibilityLabel("Autorizar captura do sistema") }
@@ -38,10 +39,11 @@ struct CompanionView: View {
        if voice.running {voice.end()} else {askVoice=true}
       }.buttonStyle(.borderedProminent).tint(voice.running ? .red : .purple)
       .alert("Conversar fora do app?",isPresented:$askVoice){
+       if liveCapture {Button("Ligar voz com tela"){voice.start(withScreen:true)}}
        Button("Ligar microfone"){voice.start()}
        Button("Cancelar",role:.cancel){}
       } message:{
-       Text("O microfone continua ligado em segundo plano. A fala é reconhecida localmente. Comece com “LIA” para enviar o texto à conversa atual. A resposta será lida em voz alta. Diga “LIA, encerrar” enquanto ela ouve ou toque em Encerrar voz. A tela não é compartilhada.")
+       Text("O microfone continua ligado em outros apps. O iPhone reconhece a fala localmente. Diga “LIA” e a pergunta para enviar o texto à conversa e ouvir a resposta. Diga “LIA, encerrar” para parar. " + (liveCapture ? "Em Voz com tela, cada pergunta também envia uma imagem da tela atual. Evite dados privados. Ligar microfone envia só texto." : "Para usar a tela, autorize a transmissão primeiro."))
       }
       if avatar.supported {
        Button(avatar.active ? "Recolher vídeo" : "Flutuar na Tela de Início") { avatar.toggle() }
@@ -104,7 +106,7 @@ struct CompanionView: View {
    }
    }.frame(maxHeight:showAvatar ? 145 : 320)
    WebHost(bridge:bridge).frame(minHeight:90)
-  }.padding(8).onReceive(heartbeatTimer){_ in refreshCapture();if showAvatar{if voice.running {avatar.update(voice.phase)} else {bridge.refreshAvatarPhase();avatar.update(bridge.phase)}}}.onAppear{refreshCapture()}
+  }.padding(8).onReceive(heartbeatTimer){_ in refreshCapture();voice.checkScreen();if showAvatar{if voice.running {avatar.update(voice.phase)} else {bridge.refreshAvatarPhase();avatar.update(bridge.phase)}}}.onAppear{refreshCapture()}
   .onChange(of:avatar.active){active in
    if !active && UIApplication.shared.applicationState != .active {voice.end()}
   }
@@ -112,7 +114,10 @@ struct CompanionView: View {
   .onOpenURL { url in
    if url.scheme=="liaai" && url.host=="avatar" {showAvatar=true}
    else if url.scheme=="liaai" && url.host=="retomar" {bridge.resumeChat()}
-   else {bridge.openCompanion(url)}
+   else if url.scheme=="liaai" && url.host=="acompanhar" {
+    if URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.contains(where:{$0.name=="voz" && $0.value=="1"})==true {showAvatar=true}
+    bridge.openCompanion(url)
+   }
   }
  }
  private func stopCall(){
@@ -120,7 +125,27 @@ struct CompanionView: View {
   if notificationChat || !bannerMessage.isEmpty {CompanionNotifications.disable();notificationChat=false}
   bannerMessage="";avatar.finish()
  }
- private func refreshCapture(){guard let d=UserDefaults(suiteName:group),FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:group) != nil else{liveCapture=false;broadcastStatus="App Group indisponível. Verifique a assinatura.";return};let age=Date().timeIntervalSince1970-d.double(forKey:"broadcastHeartbeat");liveCapture=d.bool(forKey:"broadcastActive") && age>=0 && age<15;broadcastStatus=liveCapture ? "Tela autorizada · capture somente ao perguntar" : "Tela não autorizada ou transmissão pausada"}
+ private func refreshCapture(){
+  guard UserDefaults(suiteName:group) != nil,FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:group) != nil else{
+   liveCapture=false;broadcastStatus="App Group indisponível. Verifique a assinatura.";return
+  }
+  guard let id=ScreenQuestion.liveBroadcastID() else{
+   liveCapture=false;broadcastStatus="Tela não autorizada ou transmissão pausada";return
+  }
+  liveCapture=true
+  broadcastStatus=voice.withScreen ? "Voz e tela · uma imagem por pergunta" : "Tela autorizada · escolha Falar em outros apps no avatar"
+  // Offer once on returning from the system picker. Only the alert button
+  // authorizes voice, and a resumed transmission has a new identifier.
+  guard offeredBroadcast != id,UIApplication.shared.applicationState == .active else{return}
+  offeredBroadcast=id
+  guard !voice.running else{return}
+  showAvatar=true
+  Task { @MainActor in
+   await Task.yield()
+   if showAvatar && !voice.running && ScreenQuestion.liveBroadcastID()==id {askVoice=true}
+  }
+ }
+
 }
 struct BroadcastPicker:UIViewRepresentable {
  func makeUIView(context:Context)->RPSystemBroadcastPickerView {let p=RPSystemBroadcastPickerView();p.preferredExtension="dev.liaai.mobile.broadcast";p.showsMicrophoneButton=false;return p}

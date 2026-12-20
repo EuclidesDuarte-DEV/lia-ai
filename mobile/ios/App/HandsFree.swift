@@ -22,6 +22,7 @@ private final class InputGate: @unchecked Sendable {
 
 @MainActor final class HandsFree:NSObject,ObservableObject,AVSpeechSynthesizerDelegate {
  @Published private(set) var running=false
+ @Published private(set) var withScreen=false
  @Published private(set) var phase="idle"
  @Published private(set) var status="Diga “LIA” antes de cada pergunta."
  @Published private(set) var reply=""
@@ -54,11 +55,20 @@ private final class InputGate: @unchecked Sendable {
    })
   }
  }
- func start(){
+ @discardableResult func checkScreen()->Bool {
+  if withScreen && (ScreenQuestion.voiceSession != call || ScreenQuestion.voiceBroadcast==nil || ScreenQuestion.voiceBroadcast != ScreenQuestion.liveBroadcastID()){
+   end("Tela interrompida. Autorize outra transmissão para continuar.")
+   return false
+  }
+  return true
+ }
+ func start(withScreen requested:Bool=false){
   guard !running,UIApplication.shared.applicationState == .active else{return}
   guard let recognizer,recognizer.isAvailable,recognizer.supportsOnDeviceRecognition else{
    status="Reconhecimento local pt-BR indisponível. Use o chat por notificação.";return
   }
+  let selected=requested ? ScreenQuestion.liveBroadcastID() : nil
+  guard !requested || selected != nil else{status="Autorize a transmissão da tela no iPhone primeiro.";return}
   epoch+=1
   let ticket=epoch
   running=true;phase="idle";reply="";status="Autorize a fala e o microfone…"
@@ -78,6 +88,7 @@ private final class InputGate: @unchecked Sendable {
    guard granted,UIApplication.shared.applicationState != .background,UIApplication.shared.isProtectedDataAvailable else{
     end("Inicie no app com o microfone autorizado.");return
    }
+   guard !requested || selected==ScreenQuestion.liveBroadcastID() else{end("A transmissão mudou. Autorize novamente.");return}
    do{
     try audio.setCategory(.playAndRecord,mode:.default,options:[.defaultToSpeaker,.allowBluetooth])
     try audio.setActive(true)
@@ -90,6 +101,7 @@ private final class InputGate: @unchecked Sendable {
     observeSession()
     speaker.delegate=self
     call=UUID();ScreenQuestion.voiceSession=call
+    ScreenQuestion.voiceBroadcast=selected;withScreen=requested
     until=Date().addingTimeInterval(180);retries=0
     listen()
    }catch{end("Não consegui iniciar o áudio. Verifique o microfone e tente de novo.")}
@@ -102,7 +114,7 @@ private final class InputGate: @unchecked Sendable {
  }
  private func listen(){
   clearRecognition()
-  guard running else{return}
+  guard running,checkScreen() else{return}
   guard Date()<until else{end("A chamada foi encerrada por inatividade.");return}
   guard let recognizer,recognizer.isAvailable,recognizer.supportsOnDeviceRecognition,engine.isRunning else{
    end("A escuta local foi interrompida.");return
@@ -111,7 +123,7 @@ private final class InputGate: @unchecked Sendable {
   request.requiresOnDeviceRecognition=true;request.shouldReportPartialResults=true
   request.contextualStrings=["Lia","Lia encerrar"]
   let generation=round
-  status="Ouvindo · diga “LIA” e a pergunta, ou “LIA, encerrar”.";phase="listening"
+  status=(withScreen ? "Voz e tela · " : "Ouvindo · ")+"diga “LIA” e a pergunta, ou “LIA, encerrar”.";phase="listening"
   speech=recognizer.recognitionTask(with:request){[weak self] result,error in
    let text=result?.bestTranscription.formattedString ?? ""
    let final=result?.isFinal == true
@@ -153,12 +165,14 @@ private final class InputGate: @unchecked Sendable {
   case .ignore: restart()
   case .stop: end("Conversa por voz encerrada.")
   case .ask(let question):
+   guard checkScreen() else{return}
    guard activeThread==UserDefaults.standard.string(forKey:"liaActiveThread") else{end("Conversa alterada. Inicie a chamada novamente.");return}
    phase="thinking";status="Consultando a LIA…";reply=""
    let ticket=epoch
    turn=Task { @MainActor in
-    let answer=await ScreenQuestion.run(question,visual:false,voice:call)
-    guard running,ticket==epoch,!Task.isCancelled else{return}
+    guard running,ticket==epoch,!Task.isCancelled,checkScreen() else{return}
+    let answer=await ScreenQuestion.run(question,visual:withScreen,voice:call)
+    guard running,ticket==epoch,!Task.isCancelled,checkScreen() else{return}
     guard activeThread==UserDefaults.standard.string(forKey:"liaActiveThread") else{end("Conversa alterada.");return}
     reply=answer
     let phrase=AVSpeechUtterance(string:answer.replacingOccurrences(of:"**",with:""))
@@ -182,7 +196,7 @@ private final class InputGate: @unchecked Sendable {
  func end(_ reason:String="Microfone desligado."){
   guard running else{return}
   running=false;epoch+=1
-  if ScreenQuestion.voiceSession==call{ScreenQuestion.voiceSession=nil}
+  ScreenQuestion.finishVoice(call);withScreen=false
   turn?.cancel();turn=nil;clearRecognition()
   observers.forEach{NotificationCenter.default.removeObserver($0)};observers=[]
   engine.stop()

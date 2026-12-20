@@ -2,10 +2,10 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const app='public/static/js/app.js',page='public/assistente.html';
 let js=readFileSync(app,'utf8'),html=readFileSync(page,'utf8');
 function replace(before,after){if(!js.includes(before))throw Error('Screen integration hook: '+before);js=js.replace(before,after);}
-js="import {installVision} from './lia-live.mjs?v=24';\nimport {outsideTab} from './lia-away.mjs?v=23';\nimport {installCompanion,watchMicrophone} from './lia-companion.mjs?v=25c';\nimport {universalCapabilities,universalSummary} from './lia-universal.mjs?v=21';\nimport {createPiPConversation} from './lia-pip-conversation.mjs?v=21';\nimport {screenWatch} from './lia-screen-watch.mjs?v=22';\nimport {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP,mobileCompanionPhase,companionMediaControls} from './lia-screen.mjs?v=23';\nimport {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';\n"+js;
-replace("lia-floating.mjs?v=avatar1","lia-floating.mjs?v=reading22");
+js="import {installVision} from './lia-live.mjs?v=24';\nimport {outsideTab} from './lia-away.mjs?v=23';\nimport {installCompanion,watchMicrophone} from './lia-companion.mjs?v=64';\nimport {universalCapabilities,universalSummary} from './lia-universal.mjs?v=21';\nimport {createPiPConversation} from './lia-pip-conversation.mjs?v=21';\nimport {screenWatch} from './lia-screen-watch.mjs?v=22';\nimport {createScreenShare,screenQuestion,screenshotFrame,mobileAvatarPiP,mobileCompanionPhase,companionMediaControls} from './lia-screen.mjs?v=23';\nimport {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';\n"+js;
+replace("lia-floating.mjs?v=avatar1","lia-floating.mjs?v=64");
 replace("async function sendMessage(input,inlineVideoGrant=null) {","async function sendMessage(input,inlineVideoGrant=null) {\n  if(mobileScreenshot&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads&&String(input).trim()){return askSharedScreen(String(input).trim(),mobileScreenshot);}\n  if(screenQuestion(input,{sharing:screenShare.active()})&&!selectedImageId&&!selectedFileIds.length&&!pendingUploads){if(!screenShare.active()){if(dock?.active()){readout('Sem captura ativa. Use Opções para compartilhar a tela ou escolher um print.');return;}if(!floatingLia){mobileScreenHint();return;}readout('Ative o acompanhamento para a LIA ver sua tela.');return;}return askSharedScreen(String(input).trim());}");
-replace("const floatingLia=setupFloatingLia({","const screenStatusNodes=[];\nlet screenStatus={active:false,pending:false,message:'A LIA analisa a tela somente quando você pergunta.'},screenRequest=null,screenCapturePending=false,updateWatch=()=>{},mobileSyncMode=()=>{},dock=null,away=null,stopMobile=()=>{};\nconst screenShare=createScreenShare({notify:status=>{screenStatus=status;updateWatch(status);if((!status.active||status.paused)&&screenRequest)screenRequest.abort();syncScreenControls();mobileSyncMode();dock?.sync();}});\nconst screenControls={\n stop:()=>screenShare.stop(),\n active:()=>screenShare.active(),\n toggle:media=>void toggleCompanion(media),\n ask:text=>{if(!screenShare.active()){readout('Ative o acompanhamento primeiro.');return false;}if(state.busy||screenCapturePending){readout('Aguarde a resposta atual.');return false;}void askSharedScreen(text);return true;},\n bind:(button,status)=>{screenStatusNodes.push({button,status});syncScreenControls();}\n};\nasync function toggleCompanion(media){\n if(screenStatus.pending){screenShare.stop();return;}\n if(screenShare.active()){\n  if(floatingLia&&!floatingLia.isOpen()){await floatingLia.open();syncScreenControls();return;}\n  screenShare.stop();floatingLia?.close();syncScreenControls();return;\n }\n const setting=$('liaAutoFloat');\n if(setting){setting.checked=true;setting.dispatchEvent(new Event('change'));}\n // Capture must be requested in the trusted click before awaiting the chooser.\n const ok=await screenShare.start(media);\n if(ok&&floatingLia&&!floatingLia.isOpen()&&navigator.userActivation?.isActive)await floatingLia.open();\n syncScreenControls();\n}\nfunction syncScreenControls(){\n for(let i=screenStatusNodes.length-1;i>=0;i--){\n  const {button,status}=screenStatusNodes[i];\n  if(!button.isConnected&&button.ownerDocument!==document&&button.ownerDocument?.defaultView?.closed){screenStatusNodes.splice(i,1);continue;}\n  const open=typeof floatingLia!=='undefined'&&floatingLia?.isOpen();\n  button.textContent=screenStatus.pending?'Cancelar':screenStatus.active?(open||!floatingLia?'Encerrar acompanhamento':'Concluir acompanhamento'):'Ativar acompanhamento';\n  button.dataset.active=String(screenStatus.active);button.setAttribute('aria-pressed',String(screenStatus.active));\n  status.textContent=screenStatus.message+(screenStatus.active&&floatingLia&&!open?' · Clique para abrir a LIA flutuante.':'');\n }\n}\nconst floatingLia=setupFloatingLia({\n screenControls,answerSource:dom.chat,");
+replace("const floatingLia=setupFloatingLia({","const screenStatusNodes=[];\nlet screenStatus={active:false,pending:false,message:'A LIA analisa a tela somente quando você pergunta.'},screenRequest=null,screenCapturePending=false,updateWatch=()=>{},mobileSyncMode=()=>{},dock=null,away=null,stopMobile=()=>{};\nconst screenShare=createScreenShare({notify:status=>{screenStatus=status;updateWatch(status);if((!status.active||status.paused)&&screenRequest)screenRequest.abort();syncScreenControls();mobileSyncMode();dock?.sync();}});\nconst screenControls={\n character:node=>avatar.mirror(node),\n guide:media=>dock?.guideFromWindow(media),\n guiding:()=>dock?.guiding(),\n stop:()=>screenShare.stop(),\n active:()=>screenShare.active(),\n toggle:media=>void toggleCompanion(media),\n ask:text=>{if(!screenShare.active()){readout('Ative o acompanhamento primeiro.');return false;}if(state.busy||screenCapturePending){readout('Aguarde a resposta atual.');return false;}void askSharedScreen(text);return true;},\n bind:(button,status)=>{screenStatusNodes.push({button,status});syncScreenControls();}\n};\nasync function toggleCompanion(media){\n if(screenStatus.pending){screenShare.stop();return;}\n if(screenShare.active()){\n  if(floatingLia&&!floatingLia.isOpen()){await floatingLia.open();syncScreenControls();return;}\n  screenShare.stop();floatingLia?.close();syncScreenControls();return;\n }\n const setting=$('liaAutoFloat');\n if(setting){setting.checked=true;setting.dispatchEvent(new Event('change'));}\n // Capture must be requested in the trusted click before awaiting the chooser.\n const ok=await screenShare.start(media);\n if(ok&&floatingLia&&!floatingLia.isOpen()&&navigator.userActivation?.isActive)await floatingLia.open();\n syncScreenControls();\n}\nfunction syncScreenControls(){\n for(let i=screenStatusNodes.length-1;i>=0;i--){\n  const {button,status}=screenStatusNodes[i];\n  if(!button.isConnected&&button.ownerDocument!==document&&button.ownerDocument?.defaultView?.closed){screenStatusNodes.splice(i,1);continue;}\n  const open=typeof floatingLia!=='undefined'&&floatingLia?.isOpen();\n  button.textContent=screenStatus.pending?'Cancelar':screenStatus.active?(open||!floatingLia?'Encerrar acompanhamento':'Concluir acompanhamento'):'Ativar acompanhamento';\n  button.dataset.active=String(screenStatus.active);button.setAttribute('aria-pressed',String(screenStatus.active));\n  status.textContent=screenStatus.message+(screenStatus.active&&floatingLia&&!open?' · Clique para abrir a LIA flutuante.':'');\n }\n}\nconst floatingLia=setupFloatingLia({\n screenControls,answerSource:dom.chat,");
 // Recognition runs inside the original gesture. Watch permission changes in
 // parallel because some engines omit onerror when the mic is already denied.
 replace("state.voiceWanted = true;", `state.voiceWanted = true;
@@ -75,12 +75,12 @@ if(conversationUpdates)conversationUpdates.onmessage=event=>{if(event.data==='ch
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(historySyncQueued||dock?.active()))void receiveTurns();});
 window.addEventListener('pagehide',event=>{if(!event.persisted)conversationUpdates?.close();});
 
-async function askSharedScreen(question,manualFrame=null){
+async function askSharedScreen(question,manualFrame=null,allowed=()=>true){
  if(state.busy||screenCapturePending){readout('Aguarde a resposta atual ou toque em Interromper.');return;}
  if((!screenShare.active()&&!manualFrame)||!question)return;
  let frame=manualFrame;
  if(!frame){screenCapturePending=true;try{frame=await screenShare.freshFrame();}catch(error){readout(error.message);return;}finally{screenCapturePending=false;}}
- if((!manualFrame&&!screenShare.active())||state.busy)return;
+ if((!manualFrame&&!screenShare.active())||state.busy||!allowed())return;
  if(manualFrame)clearMobileScreenshot();
  abortCurrent();
  const turn=state.activeTurn,controller=new AbortController();screenRequest=controller;state.controller=controller;state.busy=true;
@@ -101,6 +101,7 @@ async function askSharedScreen(question,manualFrame=null){
  }catch(error){if(!controller.signal.aborted&&turn===state.activeTurn)updateMessage(answer,'Não consegui analisar a tela: '+error.message);}
  finally{frame=null;if(screenRequest===controller)screenRequest=null;if(turn===state.activeTurn){state.busy=false;endSpeech();}}
 }
+let shortcutOptions;
 const screenBar=document.createElement('div');screenBar.className='lia-screen-tools';
 const universalInfo=document.createElement('details'),universalTitle=document.createElement('summary'),universalStatus=document.createElement('p');
 universalInfo.className='lia-device-options';universalTitle.textContent='Opções';
@@ -112,7 +113,11 @@ universalInfo.className='lia-device-options';universalTitle.textContent='Opçõe
  technicalDetails.append(technicalTitle,universalStatus);universalInfo.append(universalTitle,technicalHeading,privacyHelp,technicalDetails);
  screenBar.append(universalInfo);
 const refreshUniversal=()=>{universalStatus.textContent=universalSummary(universalCapabilities()).join(' ');};refreshUniversal();universalInfo.addEventListener('toggle',()=>{if(universalInfo.open)refreshUniversal();});technicalDetails.addEventListener('toggle',()=>{if(technicalDetails.open)refreshUniversal();});
-const companion=document.createElement('button');companion.type='button';companion.className='lia-companion-button';companion.onclick=()=>screenControls.toggle();
+const companion=document.createElement('button');companion.type='button';companion.className='lia-companion-button';companion.onclick=async()=>{
+ if(!floatingLia||screenShare.active()||screenStatus.pending)return screenControls.toggle();
+ if(floatingLia.isOpen()){floatingLia.close();return;}
+ if(!await floatingLia.open())dock.show();
+};
 const screenNotice=document.createElement('p');screenNotice.setAttribute('role','status');
 screenBar.append(companion,screenNotice);dom.composer.after(screenBar);screenControls.bind(companion,screenNotice);
 if(!floatingLia){
@@ -158,19 +163,17 @@ if(!floatingLia){
  function syncMode(){
   const live=screenShare.active(),cap=screenShare.availability();
   const phase=mobileCompanionPhase({starting,live,pipSupported:!!mini?.supported(),pipActive:!!mini?.active()});
-  launcher.textContent=phase==='authorizing'?'Autorizando…':phase==='finish'?'Concluir acompanhamento':phase==='stop'?'Encerrar acompanhamento':'Ativar acompanhamento';
-  if((!cap.ok&&mini?.active())||composedPiP?.active())launcher.textContent='Encerrar acompanhamento';
-  // VoiceOver must distinguish the exterior switch from the dock's ×.
-  if(launcher.textContent==='Encerrar acompanhamento')launcher.setAttribute('aria-label','Encerrar acompanhamento pela página');
-  else launcher.removeAttribute('aria-label');
+  launcher.setAttribute('aria-expanded',String(!!dock?.visible()));
+  launcher.textContent=dock?.active()?'Retomar conversa':'Ativar acompanhamento';
   launcher.disabled=starting||finishPending;launcher.dataset.active=String(live);launcher.setAttribute('aria-pressed',String(live));
-  modeStatus.textContent=starting?'Autorize a captura no seletor do sistema.':live?screenStatus.message:screenStatus.code?screenStatus.message:cap.ok?'Tela não compartilhada. Toque para autorizar.':mini?.supported()?'O avatar pode sair da aba em vídeo. O chat fica aqui. Sem captura de tela.':'Chat nesta página. Use um print para pedir ajuda com outra tela.';
+  modeStatus.textContent=starting?'Autorize a captura no seletor do sistema.':live?screenStatus.message:screenStatus.code?screenStatus.message:'';
+  modeStatus.hidden=!modeStatus.textContent&&!mini?.active()&&!composedPiP?.active();
   if(!live&&mini?.active())modeStatus.textContent+=' Avatar flutuante: somente vídeo. Não concede visão de tela.';
   if(!live&&composedPiP?.active())modeStatus.textContent+=' Avatar com respostas: texto somente para leitura. Não concede visão de tela.';
   if(!live&&['TAB_ONLY','WINDOW_ONLY'].includes(screenStatus.code))modeStatus.textContent+=' Selecione Tela inteira no seletor do sistema; se não aparecer, a captura completa não está disponível neste navegador.';
-  if(phase==='finish')modeStatus.textContent+=' Toque em Concluir acompanhamento para abrir o avatar flutuante.';
+
   if(live&&mini?.active())modeStatus.textContent+=' Avatar flutuante ativo. A voz fora da aba depende do navegador e do sistema.';
-  if(panelToggle){panelToggle.textContent=phase==='authorizing'?'Autorizando…':phase==='finish'?'Concluir acompanhamento':live?'Parar compartilhamento':cap.ok?'Compartilhar tela inteira':'Captura indisponível neste navegador';panelToggle.disabled=starting||finishPending||(!cap.ok&&!live);panelToggle.setAttribute('aria-pressed',String(live));panelStatus.textContent=modeStatus.textContent;}
+  if(panelToggle){panelToggle.textContent=phase==='authorizing'?'Autorizando…':phase==='finish'?'Abrir vídeo PiP':live?'Parar compartilhamento':cap.ok?'Compartilhar tela inteira':'Captura indisponível neste navegador';panelToggle.disabled=starting||finishPending||(!cap.ok&&!live);panelToggle.setAttribute('aria-pressed',String(live));panelStatus.textContent=modeStatus.textContent;}
   if(stopButton)stopButton.hidden=!live;
   if(basicButton)basicButton.hidden=!cap.ok||live||starting;
  }
@@ -178,8 +181,10 @@ if(!floatingLia){
  async function stopMobileCapture(){screenShare.stop();disableMicrophone();abortCurrent();mediaControl?.stop();clearMobileScreenshot();if(composed?.active())await stopComposedMode();await away?.stop();syncMode();}
  async function requestMobileCapture(simple=true,explicit=false){
   if(starting||finishPending)return;
-  if(!explicit && dock?.active() && !screenShare.active() && !mini?.active() && !composedPiP?.active()){
-   dock.show();return;
+  if(!explicit){
+   if(composed?.active())void stopComposedMode();
+   if(mini?.active()||away?.phase()==='opening')void away.stop();
+   dock.show();syncMode();return;
   }
   if(composedPiP?.active()){await stopMobileCapture();return;}
   if(screenShare.active()){
@@ -195,9 +200,6 @@ if(!floatingLia){
   if(!screenShare.supported()){
    if(mini?.active()){if(dock.active())dock.close();else await stopMobileCapture();return;}
    dock.show();
-   // The system window must be requested directly by this tap, before a
-   // different activation-consuming API. Do not open a mic or ask for a frame.
-   if(away?.available()&&!composed?.active())away.open();
    syncMode();return;
   }
   starting=true;
@@ -230,27 +232,38 @@ if(!floatingLia){
  const nativeHelp=make('p','lia-mobile-limit','No iPhone, instale o aplicativo nativo e use Ativar chat fora da LIA para digitar ou ditar pela Central de Notificações. Para visão da tela, autorize Siri e Atalhos e ReplayKit e diga “Perguntar sobre a tela com LIA AI”. No Android, use os controles nativos de conversa e captura. A mesma conta deve ter acesso à conversa.');
  const nativeActions=make('div','lia-mobile-native-actions');nativeActions.append(nativeLink,nativeHelp);
  const shortcuts=make('details','lia-mobile-options'),shortcutSummary=make('summary','','Conversar fora do navegador sem instalar a LIA');
- const shortcutInfo=make('p','lia-mobile-limit','No iPhone, use o app Atalhos do sistema. Gere uma chave exclusiva de 24 horas vinculada a esta conversa. Ela permite conversar e enviar um print escolhido; não autoriza captura contínua. Não compartilhe a chave.');
+ const shortcutInfo=make('p','lia-mobile-limit','Entre na sua conta. A chave vale por até 24 horas nesta conversa, substitui a anterior e permite fazer perguntas e enviar prints. Ela é privada. Nunca a coloque em um link nem compartilhe o atalho.');
  const shortcutCreate=make('button','','Gerar chave para Atalhos'),shortcutRevoke=make('button','','Revogar chave');
  shortcutCreate.type=shortcutRevoke.type='button';
  const shortcutToken=make('input');shortcutToken.type='password';shortcutToken.readOnly=true;shortcutToken.hidden=true;shortcutToken.setAttribute('aria-label','Chave temporária para Atalhos');
  const shortcutCopy=make('button','','Copiar chave');shortcutCopy.type='button';shortcutCopy.hidden=true;
  const shortcutStatus=make('p','lia-mobile-mode-status');shortcutStatus.setAttribute('role','status');
- const shortcutGuide=make('p','lia-mobile-limit','No Atalhos, crie “Conversar com LIA”: Pedir Entrada (Texto) → Obter Conteúdo de URL: '+location.origin+'/api/companion/ask, método POST, cabeçalho Authorization: Bearer CHAVE, corpo JSON: question = Entrada Fornecida → Obter valor response do dicionário → Mostrar Resultado (ou Falar Texto). Execute pela Siri ou pelos Atalhos. Para renovar, substitua a chave. Não exporte o atalho com a chave.');
+ const shortcutGuide=make('div','lia-shortcut-guide');
+ const shortcutAddress=location.origin+'/api/companion/ask';
+ const addressCopy=make('button','','Copiar endereço da LIA');
+ addressCopy.type='button';
+ addressCopy.onclick=async()=>{try{await navigator.clipboard.writeText(shortcutAddress);shortcutStatus.textContent='Endereço copiado.';}catch{shortcutStatus.textContent=shortcutAddress;}};
+ shortcutGuide.append(
+  make('p','','1. Crie um atalho no iPhone com “Pedir Entrada” do tipo Texto. O teclado aparece quando você executar o atalho.'),
+  make('p','','2. Em “Obter Conteúdo de URL”, use POST para '+shortcutAddress+'. No cabeçalho Authorization, coloque Bearer, um espaço e a chave. No corpo JSON, adicione question do tipo Texto e selecione a entrada fornecida.'),
+  addressCopy,
+  make('p','','3. Use “Obter Valor do Dicionário” com a chave response e depois “Mostrar Resultado” ou “Falar Texto”.'),
+  make('p','','4. Na Central de Controle, toque em +, Adicionar um Controle e Atalho. Selecione o atalho criado. A pergunta vai para esta conversa quando você confirmar o texto.')
+ );
  const shortcutsLink=make('a','','Abrir Atalhos do iPhone');shortcutsLink.href='shortcuts://';
- const clearShortcut=()=>{shortcutToken.value='';shortcutToken.hidden=shortcutCopy.hidden=true;};
+ const clearShortcut=()=>{shortcutToken.type='password';shortcutToken.value='';shortcutToken.hidden=shortcutCopy.hidden=true;};
  let shortcutBusy=false;
  shortcutCreate.onclick=async()=>{if(shortcutBusy)return;shortcutBusy=true;clearShortcut();shortcutStatus.textContent='Gerando autorização…';try{const res=await fetchOk('/api/companion/link',{method:'POST',headers:{'content-type':'application/json','x-lia-conversation':new URL(location.href).searchParams.get('chat')||''},body:'{}'});const data=await res.json();if(!/^[a-f0-9]{64}$/.test(data.token))throw Error('Chave não recebida');shortcutToken.value=data.token;shortcutToken.hidden=shortcutCopy.hidden=false;shortcutStatus.textContent='Autorização criada. Copie a chave somente para seu Atalho.';}catch(error){shortcutStatus.textContent=error.message;}finally{shortcutBusy=false;}};
- shortcutCopy.onclick=async()=>{try{await navigator.clipboard.writeText(shortcutToken.value);shortcutStatus.textContent='Chave copiada. Cole somente no seu Atalho.';}catch{shortcutToken.type='text';shortcutToken.select();shortcutStatus.textContent='Copie manualmente a chave.';}};
+ shortcutCopy.onclick=async()=>{try{await navigator.clipboard.writeText(shortcutToken.value);shortcutStatus.textContent='Chave copiada. Cole somente no seu Atalho.';}catch{shortcutToken.select();shortcutStatus.textContent='Copie manualmente a chave.';}};
  shortcutRevoke.onclick=async()=>{if(shortcutBusy)return;shortcutBusy=true;try{await fetchOk('/api/companion/link',{method:'DELETE'});clearShortcut();shortcutStatus.textContent='Autorização revogada.';}catch(error){shortcutStatus.textContent=error.message;}finally{shortcutBusy=false;}};
  window.addEventListener('pagehide',clearShortcut);
  shortcuts.append(shortcutSummary,shortcutInfo,shortcutCreate,shortcutToken,shortcutCopy,shortcutRevoke,shortcutStatus,shortcutGuide,shortcutsLink);
- nativeActions.prepend(shortcuts);
+ nativeActions.prepend(shortcuts);shortcutOptions=shortcuts;
  const permissionRow=make('div','lia-mobile-permission-row');panelToggle=make('button','','Compartilhar tela inteira');panelToggle.type='button';panelToggle.onclick=()=>requestMobileCapture(true,true);
  basicButton=make('button','','Tentar preferência de tela inteira');basicButton.type='button';basicButton.onclick=()=>requestMobileCapture(false,true);tools.append(basicButton);
  panelStatus=make('p','lia-mobile-mode-status');panelStatus.setAttribute('role','status');stopButton=make('button','lia-mobile-stop','Parar tela');stopButton.type='button';stopButton.hidden=true;stopButton.onclick=()=>void stopMobileCapture();permissionRow.append(panelToggle,stopButton,panelStatus);
  if(!floatingLia){
-  const avatarVideo=make('video','lia-mobile-pip-preview');miniVideo=avatarVideo;avatarVideo.src='/static/videos/lia-parada.mp4';avatarVideo.poster='/static/img/lia-lovable-poster.jpg';avatarVideo.muted=true;avatarVideo.loop=true;avatarVideo.playsInline=true;avatarVideo.preload='auto';avatarVideo.setAttribute('playsinline','');avatarVideo.setAttribute('muted','');
+  const avatarVideo=make('video','lia-mobile-pip-preview');miniVideo=avatarVideo;avatarVideo.src='/static/videos/lia-parada.mp4';avatarVideo.poster='/static/img/lia-lovable-poster.jpg';avatarVideo.muted=true;avatarVideo.loop=true;avatarVideo.playsInline=true;avatarVideo.preload='metadata';avatarVideo.setAttribute('playsinline','');avatarVideo.setAttribute('muted','');
   avatarVideo.setAttribute('aria-label','Vídeo flutuante opcional, sem visão da tela');
   mini=mobileAvatarPiP(avatarVideo);const miniButton=make('button','','Abrir avatar flutuante');miniButton.type='button';
   const miniStatus=make('p','lia-mobile-limit','O vídeo acompanha o estado do avatar enquanto o navegador mantém a página ativa.');
@@ -320,7 +333,7 @@ if(!floatingLia){
   function mirrorMini(){
    // Never replace an MP4 source under a system PiP presentation.
    // Some mobile browsers dismiss the window if its track is replaced.
-   if(mini.active()||(!composed?.active()&&!avatarVideo.controls))return;
+   if(mini.active()||(!composed?.active()&&away?.phase()!=='manual'))return;
    const source=portrait.dataset.avatarSrc;
    if(!source||!/^\/static\/videos\/lia-[a-z0-9-]+\.mp4$/.test(source)||avatarVideo.getAttribute('src')===source)return;
    avatarVideo.src=source;void avatarVideo.play().catch(()=>{miniStatus.textContent='O sistema pausou o vídeo flutuante.';});
@@ -340,7 +353,7 @@ if(!floatingLia){
  panel.append(response,tools,form);panel.insertBefore(permissionRow,tools);tools.append(nativeActions);mobileTools.hidden=false;tools.open=false;syncMode();
  let source=null,last='';
  const sync=()=>{
-  launcher.setAttribute('aria-expanded',String(!!dock?.active()||document.body.dataset.avatar==='open'));
+  launcher.setAttribute('aria-expanded',String(!!dock?.visible()));
   const current=latestAnswer(dom.chat),text=current?.text||'Olá! Converse comigo ou envie um print para receber orientação.';
   if(text!==last||source!==current?.source){const top=answerText.scrollTop,keep=source===current?.source;renderAnswer(document,answerText,text);answerText.scrollTop=keep?top:0;source=current?.source;last=text;}
   panel.dataset.reading=String(!!current?.text);send.disabled=state.busy||pendingUploads>0||screenCapturePending;talk.textContent=state.voiceWanted?'Parar voz':'Falar';talk.setAttribute('aria-pressed',String(!!state.voiceWanted));nativeActions.hidden=screenShare.active();
@@ -369,7 +382,10 @@ const visionDialog=installVision({
  }
 });
 dock=installCompanion({
- openVision:visionDialog.open,
+ avatar,floating:floatingLia,shortcutOptions,openVision:visionDialog.open,
+ onChange:()=>mobileSyncMode(),
+ stopVoice:disableMicrophone,
+ askFrame:(question,allowed)=>askSharedScreen(question,null,allowed),
  dom,state,screen:screenShare,status:()=>screenStatus,away,
  onStop:()=>{
   visionDialog.close();
@@ -424,5 +440,5 @@ cleanTechnicalReadout();
 window.addEventListener('pagehide',()=>screenShare.stop(),{once:true});
 `;
 html=html.replace('focus50-avatar2','focus50-avatar2-mobile25d-creative56').replaceAll('28-focus2-avatar2','28-focus2-avatar2-mobile25d');
-html=html.replace('</head>','<link rel="stylesheet" href="/static/css/lia-companion.css?v=25b"><link rel="stylesheet" href="/static/css/lia-live.css?v=24"><link rel="manifest" href="/lia.webmanifest"><link rel="apple-touch-icon" href="/static/lia-home-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LIA AI"></head>');
+html=html.replace('</head>','<link rel="stylesheet" href="/static/css/lia-companion.css?v=64"><link rel="stylesheet" href="/static/css/lia-live.css?v=24"><link rel="manifest" href="/lia.webmanifest"><link rel="apple-touch-icon" href="/static/lia-home-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LIA AI"></head>');
 writeFileSync(app,js);writeFileSync(page,html);

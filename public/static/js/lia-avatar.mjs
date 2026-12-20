@@ -92,7 +92,28 @@ export class LiaAvatar {
     if(phase==='idle'||phase==='listening'){clearTimeout(this.voiceTimer);this.voiceTimer=null;this.vocal=false;}
     this.render();
   }
+  // Use the same speech clock as the original portrait, but suspend its
+  // looping decoders while the interactive character owns the presentation.
+  useCharacter(character){
+    if(this.character===character)return;
+    this.character=character;
+    ++this.serial;clearTimeout(this.fadeTimer);
+    this.frameClip?.cancelVideoFrameCallback?.(this.frameHandle);
+    this.pending=this.shown=this.active=null;
+    for(const clip of this.allClips())this.park(clip);
+    this.render();
+  }
+  mirror(character){
+    this.mirrorCharacter=character;
+    character.update(this.phase,!!(this.vocal||this.neuralPlaying));
+    return ()=>{if(this.mirrorCharacter===character)this.mirrorCharacter=null;};
+  }
   render(){
+    this.mirrorCharacter?.update(this.phase,!!(this.vocal||this.neuralPlaying));
+    if(this.character){
+      this.character.update(this.phase,!!(this.vocal||this.neuralPlaying));
+      return;
+    }
     const listening=this.expressive?['listening','attentive','engaged'][this.expression]||'listening':'listening';
     const resting=this.phase==='thinking'?this.thought:this.phase==='listening'?listening:'idle';
     this.display(this.neuralPlaying?'neural':this.vocal?'speaking':resting);

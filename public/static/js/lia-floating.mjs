@@ -1,9 +1,10 @@
+import {createCharacter} from './lia-character.mjs?v=64';
 import {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';
 // Native auto-PiP on tab switch, subject to browser eligibility and permission.
 export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false,autoEnabled=()=>true,micLabel,stopButton,onMic,onStop,onClose,onSend,readout,stateLabel,screenControls=null,answerSource=null}){
  if(!button||!notice||!portrait)return null;
  const api=window.documentPictureInPicture;
- let releaseAvatar=null;
+ let releaseAvatar=null,refresh=null;
  let pip=null,opening=false,observer=null,closed=true,automatic=false,dismissed=false;
  const autoSetting=window.document?.getElementById?.('liaAutoFloat');
  // A user's dismissal persists for this tab, including reloads, until explicit reopening.
@@ -12,7 +13,7 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
  const tell=t=>{notice.textContent=t;};
  const waiting='Troque de aba com a opção automática ativada. O navegador precisa autorizar Picture-in-Picture. Se não abrir sozinho, use Ativar acompanhamento.';
  if(!api?.requestWindow){button.disabled=true;tell('Janela flutuante indisponível neste navegador. Use Chrome ou Edge para computador.');return null;}
- function finish(explicit=false,returned=false){if(closed)return;const returning=automatic&&!explicit&&(returned||window.document?.visibilityState==='visible');closed=true;automatic=false;pip=null;releaseAvatar?.();releaseAvatar=null;observer?.disconnect();observer=null;button.textContent='Abrir LIA flutuante';button.setAttribute('aria-pressed','false');if(!returning){rememberDismissal(true);screenControls?.stop();onClose();tell('Janela fechada. Escuta e áudio interrompidos.');}else tell('Você voltou à aba da LIA. A conversa continua.');}
+ function finish(explicit=false,returned=false){if(closed)return;const returning=automatic&&!explicit&&(returned||window.document?.visibilityState==='visible');closed=true;automatic=false;pip=null;refresh=null;releaseAvatar?.();releaseAvatar=null;observer?.disconnect();observer=null;button.textContent='Abrir LIA flutuante';button.setAttribute('aria-pressed','false');if(!returning){rememberDismissal(true);screenControls?.stop();onClose();tell('Janela fechada. Escuta e áudio interrompidos.');}else tell('Você voltou à aba da LIA. A conversa continua.');}
  function openFloating(fromTab=false){
   if(pip&&!pip.closed)return Promise.resolve(true);if(opening)return Promise.resolve(false);opening=true;automatic=fromTab;
   let request;
@@ -21,34 +22,38 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
    pip=win;closed=false;
    win.addEventListener('pagehide',()=>finish(),{once:true});
    const d=win.document;d.title='LIA AI — Flutuante';d.documentElement.lang='pt-BR';
-   const css=d.createElement('link');css.rel='stylesheet';css.href=new URL('/static/css/lia-floating.css?v=reading3',location.origin).href;d.head.append(css);d.body.className='lia-floating';
+   // Some PiP surfaces cannot load resources from about:blank. Copy from
+   // the opener into the destination realm, with a link fallback for old engines.
+   async function sheet(name){
+    const href=new URL('/static/css/lia-'+name+'.css?v=64',location.origin).href;
+    try{
+     if(!win.CSSStyleSheet||!('adoptedStyleSheets' in d))throw Error();
+     const res=await fetch(href,{mode:'same-origin'});
+     if(!res.ok)throw Error();
+     const source=await res.text();
+     if(win!==pip)return;
+     const style=new win.CSSStyleSheet();style.replaceSync(source);
+     d.adoptedStyleSheets=[...d.adoptedStyleSheets,style];
+    }catch{
+     if(win!==pip)return;
+     const css=d.createElement('link');css.rel='stylesheet';css.href=href;d.head.append(css);
+    }
+   }
+   void sheet('floating');d.body.className='lia-floating';
    const make=(tag,text,cls)=>{const el=d.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;};
    const root=make('main','','lia-float-root'),head=make('header','','lia-float-head');
    const close=make('button','×');close.type='button';close.setAttribute('aria-label','Fechar LIA flutuante');close.onclick=()=>{finish(true);win.close();};head.append(make('strong','LIA AI'),close);
-   const image=make('img','','lia-float-avatar');image.src=portrait.querySelector('img.poster')?.src||new URL('/static/img/lia-lovable-poster.jpg',location.origin).href;image.alt='Avatar original da LIA';
    const stage=make('div','','lia-float-stage');
-   stage.append(image);
-   const clips=new Map();
-   let visibleSource='';
-   function syncAvatar(){
-    const source=portrait.dataset?.avatarSrc || '';
-    if(source===visibleSource)return;
-    visibleSource=source;
-    for(const clip of clips.values()){clip.hidden=true;clip.pause();}
-    if(!source)return;
-    let clip=clips.get(source);
-    if(!clip){
-     clip=make('video','','lia-float-clip');clip.muted=true;clip.playsInline=true;
-     clip.setAttribute('aria-hidden','true');clip.hidden=true;
-     clips.set(source,clip);stage.append(clip);clip.src=source;
-    }
-    clip.loop=portrait.dataset.avatarState!=='neural';
-    const primary=portrait.querySelector('video.is-visible');
-    const matchTime=()=>{if(primary?.currentSrc===clip.currentSrc && Number.isFinite(primary.currentTime))clip.currentTime=primary.currentTime;};
-    if(clip.readyState>=1)matchTime();else clip.addEventListener('loadedmetadata',matchTime,{once:true});
-    clip.play().then(()=>{if(visibleSource===source)clip.hidden=false;}).catch(()=>{});
+   if(screenControls?.character){
+    void sheet('companion');
+    const avatar=createCharacter(d);
+    stage.append(avatar.node);
+    releaseAvatar=screenControls.character(avatar);
+   }else{
+    const image=make('img','','lia-float-avatar');
+    image.src=portrait.querySelector('img.poster')?.src||new URL('/static/img/lia-lovable-poster.jpg',location.origin).href;
+    image.alt='Avatar original da LIA';stage.append(image);
    }
-   releaseAvatar=()=>{visibleSource='';for(const clip of clips.values()){clip.pause();clip.removeAttribute('src');clip.load();}clips.clear();};
    const state=make('p','','lia-float-state');state.setAttribute('role','status');
    const controls=make('div','','lia-float-buttons'),mic=make('button'),stop=make('button','Interromper');mic.type=stop.type='button';mic.onclick=onMic;stop.onclick=onStop;controls.append(mic,stop);
    const feedback=make('section','','lia-float-feedback');feedback.setAttribute('aria-label','Resposta da LIA');feedback.setAttribute('tabindex','0');
@@ -57,17 +62,38 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
    let lastSource=null,lastText='';
    const form=make('form','','lia-float-form'),input=make('input'),send=make('button','Enviar');input.placeholder='Fale ou digite…';input.maxLength=1500;input.setAttribute('aria-label','Mensagem para a LIA');send.type='submit';form.append(input,send);form.onsubmit=ev=>{ev.preventDefault();const text=input.value.trim();if(text&&onSend(text)!==false)input.value='';};
    const screenPanel=screenControls?make('div','','lia-float-screen'):null;
+   let guideButton,consent;
    if(screenPanel){
     const share=make('button','Ativar acompanhamento'),status=make('p');
     share.type='button';status.setAttribute('role','status');share.onclick=()=>screenControls.toggle(win.navigator?.mediaDevices);
     screenControls.bind(share,status);screenPanel.append(share,status);
+    if(screenControls.guide){
+     guideButton=make('button','Voz + tela','lia-float-guide');
+     guideButton.type='button';controls.append(guideButton);
+     consent=make('div','','lia-float-consent');consent.hidden=true;
+     const accept=make('button','Autorizar voz com tela');
+     accept.type='button';
+     consent.append(make('p','Diga “LIA” e a pergunta para enviar o texto e uma imagem atual da área compartilhada. Evite dados privados. O navegador pode processar a voz online. Diga “LIA, encerrar” para parar.'),accept);
+     screenPanel.append(consent);
+     guideButton.onclick=()=>{
+      if(screenControls.guiding()){screenControls.guide();return;}
+      consent.hidden=!consent.hidden;
+     };
+     accept.onclick=()=>{consent.hidden=true;screenControls.guide(win.navigator?.mediaDevices);};
+     mic.onclick=()=>{consent.hidden=true;if(screenControls.guiding())screenControls.guide();else onMic();};
+    }
     form.onsubmit=ev=>{ev.preventDefault();const text=input.value.trim();if(!text)return;
      const sent=onSend(text);
      if(sent!==false)input.value='';
     };
    }
    const sync=()=>{
-    syncAvatar();
+    if(guideButton){
+     const guiding=screenControls.guiding();
+     guideButton.disabled=!guiding&&isVoiceActive();
+     guideButton.textContent=guiding?'Encerrar voz e tela':'Voz + tela';
+     if(guiding||isVoiceActive())consent.hidden=true;
+    }
     mic.textContent=/iniciar conversa|iniciar escuta/i.test(micLabel.textContent)?'Conversar':micLabel.textContent;
     stop.disabled=stopButton.disabled;
     const answer=latestAnswer(answerSource),info=readout.textContent||'';
@@ -84,10 +110,10 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
     root.dataset.reading=String(!!answer?.text);
     expand.hidden=!answer?.text;
     if(screenControls){input.placeholder=screenControls.active()?'Pergunte sobre a tela…':'Fale ou digite…';send.title=screenControls.active()?'Enviar mensagem. Peça para ver a tela para incluir uma captura.':'Enviar mensagem';}
-    state.textContent=stateLabel?.textContent||'LIA pronta';
+    state.textContent=screenControls?.guiding?.()?'Voz + tela · diga “LIA” e a pergunta':stateLabel?.textContent||'LIA pronta';
    };
    observer=new MutationObserver(sync);for(const el of [micLabel,readout,stateLabel].filter(Boolean))observer.observe(el,{childList:true,subtree:true,characterData:true});observer.observe(stopButton,{attributes:true,attributeFilter:['disabled']});if(answerSource)observer.observe(answerSource,{childList:true,subtree:true,characterData:true});
-   observer.observe(portrait,{attributes:true,attributeFilter:['data-avatar-src']});
+   refresh=sync;
    root.append(head,stage,state,controls,feedback);feedback.append(expand);if(screenPanel)root.append(screenPanel);root.append(form);d.body.append(root);sync();button.textContent='LIA flutuante aberta';button.setAttribute('aria-pressed','true');tell('Janela aberta. Troque de aba normalmente. Feche pelo X para encerrar a escuta.');return true;
   }).catch(error=>{automatic=false;if(pip){try{pip.close();}catch{}finish();}tell('Não foi possível abrir a janela: '+(error?.name||'erro')+'. Clique em Abrir LIA flutuante.');return false;}).finally(()=>{opening=false;});
  }
@@ -105,5 +131,5 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
  autoSetting?.addEventListener('change',()=>{if(autoSetting.checked){rememberDismissal(false);tell(waiting);}else tell('Abertura automática desativada. A abertura manual continua disponível.');});
  window.document?.addEventListener?.('visibilitychange',()=>{if(window.document.visibilityState==='visible'&&automatic&&pip){const win=pip;finish(false,true);win.close();}});
  window.addEventListener('pagehide',()=>{if(pip){try{pip.close();}catch{}finish();}},{once:true});
- return {open:()=>{rememberDismissal(false);return openFloating(false);},close:()=>{if(pip){const win=pip;finish(true);win.close();}},onTabSwitch,isOpen:()=>!!pip&&!pip.closed};
+ return {refresh:()=>refresh?.(),open:()=>{rememberDismissal(false);return openFloating(false);},close:()=>{if(pip){const win=pip;finish(true);win.close();}},onTabSwitch,isOpen:()=>!!pip&&!pip.closed};
 }

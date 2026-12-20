@@ -59,3 +59,11 @@ html,body.lia-floating{height:100%;overflow:hidden!important}
 @media(max-width:340px){.lia-float-root{padding:7px;gap:5px}.lia-float-answer-text{font-size:13px}.lia-float-screen p{flex:1 1 100%}.lia-float-buttons button,.lia-float-form button{padding:6px 8px}}
 @media(max-height:390px){.lia-float-root{gap:5px;padding:6px}.lia-float-root[data-reading=true] .lia-float-stage{flex-basis:70px;min-height:50px}.lia-float-feedback{min-height:64px;padding:6px}.lia-float-screen p{font-size:10px}}
 @media(max-height:300px){.lia-float-root[data-reading=true] .lia-float-stage{display:none}.lia-float-root{overflow:auto}.lia-float-feedback{min-height:110px}}
+
+.lia-float-stage .lia-character{position:absolute;inset:0;background:radial-gradient(circle,#f5edff,#dee0ff)}
+.lia-float-root .lia-float-guide{background:#6740cd}
+.lia-float-consent{flex:1 0 100%;padding:8px;box-sizing:border-box;background:#29243d;border-radius:10px}
+.lia-float-consent p{font-size:12px;line-height:1.35;margin:0 0 6px}
+.lia-float-consent button{width:100%}
+.lia-float-screen:has(.lia-float-consent:not([hidden]))>:is(p,button){display:none}
+.lia-float-root:has(.lia-float-consent:not([hidden])) .lia-float-stage{min-height:42px;flex-basis:82px}
