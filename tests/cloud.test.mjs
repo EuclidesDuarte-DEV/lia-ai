@@ -643,12 +643,12 @@ test('LTX requests respect frame rounding without silently shortening the reques
  }
 });
 
-test('the reported short soccer prompt uses the official LTX-2.5 Space and stores its playable MP4',async()=>{
+test('an original short soccer prompt uses the official LTX-2.5 Space and stores its playable MP4',async()=>{
  const {e}=fixture(),cookie=await login(e);
  e.LIA_PUBLIC_TOOLS='true';
  e.AI.run=async()=>assert.fail('a brief soccer request must not wait for the prompt planner');
  const {automaticVideoOptions,scenePrompt}=await import('../public/static/js/lia-video-project.mjs');
- const prompt='faça um video do neymar driblando';
+ const prompt='faça um video de um jogador driblando';
  assert.equal(automaticVideoOptions(prompt).seconds,5);
  assert.equal(automaticVideoOptions(prompt,{hasReference:true}).seconds,5);
  assert.equal(automaticVideoOptions(prompt+' por 6 segundos').seconds,6);
@@ -661,8 +661,8 @@ test('the reported short soccer prompt uses the official LTX-2.5 Space and store
    assert.equal(new URL(url).origin,host);
    if(url.endsWith('/gradio_api/call/run')){
     const {data}=JSON.parse(options.body);
-    assert.match(data[0],/Neymar Jr\./);
-    assert.match(data[0],/pushes the football/);
+    assert.match(data[0],/jogador driblando/);
+    assert.match(data[0],/rolls the ball/);
     assert.deepEqual(data.slice(1),[null,512,832,5,42,'conv',false,true,false]);
     return Response.json({event_id:'sportsTest123'});
    }
@@ -1367,7 +1367,7 @@ test('frame-first video rejects incompatible or unverified opening image before 
 test('historical references inform an original scene without sending their pixels to the editor; content refusals stop',async()=>{
  const {e,sql}=fixture(),a=await login(e);e.LIA_PUBLIC_TOOLS='true';
  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
- for(const [id,label] of [['a'.repeat(32),'esses são os Vingadores'],['b'.repeat(32),'esse é o Doutor Destino']]){
+ for(const [id,label] of [['a'.repeat(32),'esses são os guardiões rubros'],['b'.repeat(32),'esse é o mago verde']]){
   sql.prepare('INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?)').run(id,'legacy-owner',label+'.png','image','data:image/png;base64,'+png,Math.floor(Date.now()/1000));
   assert.equal((await req(e,'/api/assistant/route','POST',{message:label,has_image:true,reference_id:id},a)).status,200);
  }
@@ -1391,7 +1391,7 @@ test('historical references inform an original scene without sending their pixel
  };
  const original=globalThis.fetch;globalThis.fetch=async()=>{external++;throw Error('GPU must not run');};
  try{
-  const response=await req(e,'/api/workspace/video/free','POST',{prompt:'Crie um vídeo dos Vingadores contra Doutor Destino.',confirm_external:true,confirm_context_reference:true,prepare_scene:true},a);
+  const response=await req(e,'/api/workspace/video/free','POST',{prompt:'Crie um vídeo dos guardiões rubros contra mago verde.',confirm_external:true,confirm_context_reference:true,prepare_scene:true},a);
   assert.equal(response.status,422);
   const data=await response.json();
   assert.equal(data.code,'FRAME_CONTENT');assert.equal(data.video_started,false);
@@ -1858,4 +1858,77 @@ test('V61.1 only matching reviewed motion enters the active conversation, and re
  assert.equal((await review()).verdict,'match');
  assert.equal(meta().video,prompt);assert.equal(meta().lastVisual,'video');
  assert.equal(meta().confirmedClip,id);assert.equal(meta().pendingClip,undefined);
+});
+
+test('V62 no named clip without references, through studio, history or direct API, before video usage',async()=>{
+ const {e,sql}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const saved=globalThis.fetch;let external=0;
+ try{
+  globalThis.fetch=async()=>{external++;throw Error('unexpected fetch')};
+  for(const prompt of ['vídeo de CR7 e Messi','faça um video do neymar driblando','Sonic e Kratos correndo','vídeo do personagem Xalor do jogo Areias']){
+   const response=await req(e,'/api/workspace/video/free','POST',{prompt,studio_text_only:true,confirm_external:true,confirm_context_reference:true,prepare_scene:true,allow_text_only:true},cookie);
+   assert.equal(response.status,422,prompt);
+   assert.equal((await response.json()).code,'CAST_REFERENCE_REQUIRED');
+  }
+  assert.equal(external,0);
+  assert.equal(sql.prepare('SELECT count(*) n FROM lia3_outputs').get().n,0);
+ }finally{globalThis.fetch=saved;}
+});
+
+test('V62 two assigned originals feed a preview first, only a separately approved scene can reach the provider',async()=>{
+ const {sql,e}=fixture(),cookie=await login(e);e.LIA_PUBLIC_TOOLS='true';
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+ const upload=async n=>{
+  const form=new FormData();
+  form.set('file',new File([Buffer.from(png,'base64'),Uint8Array.of(n)],'personagem.png',{type:'image/png'}));
+  const r=await worker.fetch(new Request(base+'/api/workspace/upload',{method:'POST',headers:{cookie},body:form}),e);
+  return (await r.json()).id;
+ };
+ const a=await upload(1),b=await upload(2);
+ const prompt='Crie um vídeo do personagem Zari e da personagem Tura correndo na praia';
+ const cast={prompt,reference_ids:[a,b],names:['Zari','Tura'],confirm_sources:true,aspect:'landscape'};
+ const preview=(props={})=>req(e,'/api/workspace/video/cast','POST',{...cast,...props},cookie);
+ const file=(props={},headers={})=>req(e,'/api/workspace/video/free','POST',{prompt,duration_seconds:4,aspect:'landscape',confirm_reference:true,confirm_external:true,confirm_cast:true,...props},cookie,headers);
+ const saved=globalThis.fetch;let frames=0,requests=0;const seen=[];
+ try{
+  globalThis.fetch=async(url,init)=>{
+   requests++;
+   if(url.endsWith('/upload')){
+    const blob=init.body.get('files');seen.push(Buffer.from(await blob.arrayBuffer()).toString('base64'));
+    return Response.json(['/tmp/gradio/video/demo.png']);
+   }
+   if(url.endsWith('/call/run'))return Response.json({event_id:'demoCastTest123'});
+   if(url.endsWith('/demoCastTest123'))return new Response('event: complete\ndata: '+JSON.stringify([{url:'https://lightricks-ltx-2-5.hf.space/gradio_api/file=/tmp/gradio/demo/clip.mp4'}])+'\n\n');
+   throw Error('unexpected');
+  };
+  e.AI.run=async(model,args)=>{
+   if(!model.includes('flux-2-klein'))return {response:'{}'};
+   frames++;
+   const form=await new Response(args.multipart.body,{headers:{'content-type':args.multipart.contentType}}).formData();
+   assert.match(form.get('prompt'),/Image 0 is a visual reference for Zari/);
+   assert.match(form.get('prompt'),/Image 1 is a visual reference for Tura/);
+   for(const index of [0,1])assert.equal(new Uint8Array(await form.get('input_image_'+index).arrayBuffer()).at(-1),index+1);
+   return {image:png};
+  };
+  assert.equal((await preview({confirm_sources:false})).status,422);
+  assert.equal((await preview({reference_ids:[a,a]})).status,422);
+  assert.equal((await preview({names:['Tura','Zari']})).status,422);
+  assert.equal((await preview({reference_ids:[a,'f'.repeat(32)]})).status,404);
+  assert.equal((await file({reference_id:a})).status,422);
+  assert.equal(requests+frames,0);
+  const result=await(await preview()).json();
+  assert.equal(result.video_started,false,JSON.stringify(result));assert.equal(requests,0);assert.equal(frames,1);
+  const reference_id=result.id;
+  const thread=(await(await req(e,'/api/conversations','POST',{},cookie)).json()).id;
+  assert.equal((await file({reference_id},{'x-lia-conversation':thread})).status,422);
+  for(const prop of [{confirm_cast:false},{confirm_reference:false},{prompt:prompt+' de noite'},{aspect:'portrait'}])
+   assert.equal((await file({reference_id,...prop})).status,422);
+  assert.equal(requests,0);
+  const ok=await file({reference_id}),body=await ok.json();
+  assert.equal(ok.status,200,JSON.stringify(body));assert.equal(body.reference_used,true);
+  assert.equal(requests,3);assert.deepEqual(seen,[png]);
+  await req(e,'/api/history','DELETE',undefined,cookie);
+  assert.equal((await file({reference_id})).status,422);
+  assert.equal(sql.prepare("SELECT count(*) n FROM lia3_meta WHERE key LIKE 'cast-preview:%'").get().n,0);
+ }finally{globalThis.fetch=saved;}
 });

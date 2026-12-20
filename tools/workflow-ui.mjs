@@ -90,7 +90,7 @@ js+='\n'+readFileSync('tools/workflow-client.js','utf8');
 // Keep a clarification in the current page only. The next message consumes it.
 // The tool router, not the last text typed in the composer, owns visual context.
 replace("let lastImageRequest='',lastVisualId=null;", "import {normalizeVisualRequest,finishVisualQuestion} from './lia-natural-media.mjs?v=61';\nlet pendingVisual=null,lastVisualId=null,hasGeneratedPhoto=false;");
-replace("lastImageRequest=''; lastVisualId=null;", "pendingVisual=null; lastVisualId=null; hasGeneratedPhoto=false;");
+replace("lastImageRequest=''; lastVisualId=null;", "pendingVisual=null; pendingCastInfo=null; lastVisualId=null; hasGeneratedPhoto=false;");
 replace("const useMemory=!selectedFileIds.length&&usesPreviousPhoto(typed);",String.raw`const understood=normalizeVisualRequest(typed,{attached:!!sentSelection});
   const useMemory=!selectedFileIds.length&&usesPreviousPhoto(understood);`);
 replace('const activePhoto=automaticVideoOptions(typed).textOnly?', 'const activePhoto=automaticVideoOptions(understood).textOnly?');
@@ -138,6 +138,23 @@ replace("   await runWorkflow(decision,message,docsAtSend,imageIdAtSend,fileName
    await runWorkflow(decision,message,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos);return true;`);
 replace("const edit=step.kind==='edit';", "const edit=step.kind==='edit';if(step.fromDescription)note('Vou usar a descrição da cena anterior. A aparência pode variar.');");
 replace('if(!referenceVideoRequest(message,!!imageIdAtSend)&&!imageIdAtSend', 'if(normalizeVisualRequest(message)===message&&!referenceVideoRequest(message,!!imageIdAtSend)&&!imageIdAtSend');
+
+js+='\n'+readFileSync('tools/cast-ui.js','utf8');
+replace('tryChatTool(toolMessage,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos)', 'tryChatTool(toolMessage,docsAtSend,imageIdAtSend,fileNames,referencePermission,extraPhotos,!!sentSelection)');
+replace('fileNames,referencePermission=false,extraPhotos=[]) {','fileNames,referencePermission=false,extraPhotos=[],explicitSelection=false) {');
+replace("    const r = await fetchOk('/api/assistant/route',", "    if(!docsAtSend.length&&pendingCastInfo?.thread===location.search)decision=continueCast(pendingCastInfo.cast,message);pendingCastInfo=null;\n    if(!decision){const r = await fetchOk('/api/assistant/route',");
+replace("    decision = await r.json();", "    decision = await r.json();}");
+replace("  if(decision.action==='clarify'){",String.raw`  if(decision.action==='cast'||decision.action==='cast-info'){
+   makeSentMessage(message);
+   const reply=makeMessage('assistant',decision.answer||'Preparando o elenco…');
+   if(decision.action==='cast-info')pendingCastInfo={thread:location.search,cast:decision.cast};
+   if(dom.input.value.trim()===message.trim()){dom.input.value='';dom.input.dispatchEvent(new Event('input',{bubbles:true}));}
+   if(decision.action==='cast')showCastPanel(reply,decision,explicitSelection?[...extraPhotos,imageIdAtSend].filter(Boolean):[]);
+   else if(explicitSelection&&imageIdAtSend&&!selectedImageId){selectedImageId=imageIdAtSend;referencePhotos=extraPhotos;currentPhotoUrl='/api/workspace/attachment/'+imageIdAtSend+'/image';refreshChips();}
+   return true;
+  }
+  if(decision.action==='clarify'){`);
+replace("const answer=makeMessage('assistant',decision.question);","const answer=makeMessage('assistant',decision.question);if(decision.options)castChoices(answer,decision);");
 
 writeFileSync(file,js);
 writeFileSync(page,html);

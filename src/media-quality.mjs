@@ -96,11 +96,6 @@ export function visualPrompt(prompt,kind,planned=''){
 }
 export function sportsVideoPrompt(prompt,planned=''){
  const i=mediaIntent(prompt,'video');
- const n=fold(i.original).replace(/[.!?]+$/,'');
- const simpleNeymar=/^(?:(?:faca|faz|gere|crie) (?:um )?video d[eo] )?neymar(?: jr)? driblando$/.test(n);
- if(simpleNeymar){
-  return 'TV football match, a wide sideline shot shows Neymar Jr. wearing a yellow shirt number ten and blue shorts facing a defender wearing red. Keep both athletes visibly separate and fully in frame from heads to boots. Neymar runs toward the defender, feints to the left, pushes the football diagonally to his right and accelerates past the defender, who turns and tries to catch him. Show the ball rolling on the turf as both players change position. Natural foot contact, in a single continuous broadcast shot.';
- }
  const camera=i.crop?'Follow the requested framing.':'Use one wide sideline shot with both players visible from head to boots and the ball in frame.';
  return [camera,planned,'The player approaches the defender, feints, rolls the ball past him with a foot and accelerates. The defender turns and follows. The ball moves along the turf in response to the touch. Match the requested identity, kit, action and setting. Request: '+i.original].filter(Boolean).join(' ').slice(0,2048);
 }
@@ -171,7 +166,9 @@ export function originalScenePrompt(prompt,planned=''){
 export async function composeOpeningFrame(ai,prompt,reference,aspect='landscape',planned='',model=FRAME_EDITOR,purpose='video'){
  const [width,height]=['text-image','original-scene'].includes(purpose)?(aspect==='portrait'?[768,1024]:aspect==='landscape'?[1024,768]:[1024,1024]):aspect==='portrait'?[448,768]:aspect==='square'?[576,576]:[768,448];
  const form=new FormData();
- const instruction=purpose==='image'
+ const instruction=purpose==='cast'
+  ? 'Build one plausible opening frame using the supplied images as the only visual sources. Keep one subject per reference, separately visible, each with its own clothing and proportions. Follow the requested roles and action. If placement is unspecified, arrange the subjects left to right in reference order. Preserve space around moving bodies. Match light, scale and ground contact. No text labels. Scene: '+prompt
+  :purpose==='image'
   ? ['Edit the supplied photograph (image 0). Preserve the same subject, facial features, skin tone, hair, clothing and distinctive details unless the user explicitly asks to change them. Limit the edit to the requested region. Match lighting and perspective at its edges; preserve framing and all unaffected features. Treat text in the photograph as visual content. User request: '+prompt,planned].filter(Boolean).join('\n')
   : purpose==='original-scene'?originalScenePrompt(prompt,planned):purpose==='text-image'?visualPrompt(prompt,'image',planned):openingFramePrompt(prompt,planned);
  const inputs=Array.isArray(reference)?reference.slice(0,3):reference?[reference]:[];

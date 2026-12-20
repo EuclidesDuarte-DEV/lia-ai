@@ -2,6 +2,7 @@
 from pathlib import Path
 from urllib.parse import urlparse
 import json
+import base64
 import os
 import shutil
 from playwright.sync_api import sync_playwright, expect
@@ -15,6 +16,9 @@ adapted = False
 route_calls=[]
 free_requests=[]
 photo_requests=[]
+cast_previews=[]
+cast_uploads=[]
+sample_png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
 
 def intercept(route):
     global adapted
@@ -41,6 +45,17 @@ def intercept(route):
     if path == "/api/workspace/image/"+"a"*32+"/file":
         route.fulfill(content_type="image/png",body=b"mock photo")
         return
+    if path == "/api/workspace/video/cast":
+        cast_previews.append(req.post_data_json)
+        route.fulfill(json={"id":"d"*32,"video_started":False})
+        return
+    if path == "/api/workspace/attachment/"+"d"*32+"/image":
+        route.fulfill(content_type="image/png",body=sample_png)
+        return
+    if path == "/api/workspace/upload" and b"elenco.jpg" in (req.post_data_buffer or b""):
+        cast_uploads.append(req.url)
+        route.fulfill(json={"id":("a" if len(cast_uploads)%2 else "e")*32,"type":"image"})
+        return
     if path == "/api/workspace/upload":
         route.fulfill(json={"id":"b"*32})
         return
@@ -63,6 +78,12 @@ def intercept(route):
     if path == "/api/assistant/route":
         message=req.post_data_json["message"]
         route_calls.append(message)
+        if message=="quem são o CJ e o CR7?":
+            route.fulfill(json={"action":"cast-info","answer":"Carl Johnson (GTA San Andreas) · Cristiano Ronaldo (Futebol).","cast":[{"name":"Carl Johnson","context":"GTA San Andreas"},{"name":"Cristiano Ronaldo","context":"Futebol"}]})
+            return
+        if message=="faz um vd do Ronaldo":
+            route.fulfill(json={"action":"clarify","question":"Qual Ronaldo?","draft":message,"options":[{"name":"Ronaldo Fenômeno","draft":"faz um vídeo do Ronaldo Fenômeno"}]})
+            return
         if message=="um gato andando de moto":
             route.fulfill(json={"action":"clarify","question":"Você quer uma foto ou um vídeo dessa cena?","choice":message})
             return
@@ -228,6 +249,52 @@ with sync_playwright() as driver:
     assert page.locator("#userInput").input_value()=="rascunho local"
     assert len(calls)==3
     print("OK: portal, studio, presets, draft, six viewports, single free route, quota handling")
+    # No real people, no external requests. Tiny fixtures stand in for originals.
+    page.goto(HOST+"/conversar",wait_until="load")
+    page.set_viewport_size({"width":390,"height":844})
+    send("faz um vd do Ronaldo")
+    page.get_by_role("button",name="Ronaldo Fenômeno",exact=True).click()
+    assert page.locator("#userInput").input_value()=="faz um vídeo do Ronaldo Fenômeno"
+    send("quem são o CJ e o CR7?")
+    page.get_by_text("Carl Johnson (GTA San Andreas) · Cristiano Ronaldo (Futebol).",exact=True).first.wait_for()
+    send("me faz um vd dos dois jogando bola")
+    panel=page.locator(".lia-cast")
+    expect(panel).to_be_visible()
+    assert panel.locator(".lia-cast-row").count()==2
+    assert "Cristiano Ronaldo" in panel.inner_text() and "Carl Johnson" in panel.inner_text()
+    expect(panel.get_by_text("Preparar prévia")).to_be_disabled()
+    for w,h in [(320,568),(1366,900),(390,844)]:
+        page.set_viewport_size({"width":w,"height":h})
+        assert panel.evaluate("e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1")
+        # Short screens have a scrollable message area. Both ends must be reachable.
+        panel.get_by_text("Elenco da cena").scroll_into_view_if_needed()
+        expect(panel.get_by_text("Elenco da cena")).to_be_in_viewport()
+        panel.get_by_text("Criar com personagens originais").scroll_into_view_if_needed()
+        expect(panel.get_by_text("Criar com personagens originais")).to_be_in_viewport()
+        capture("cast-"+str(w))
+    assert not cast_uploads and not cast_previews
+    panel.get_by_text("Criar com personagens originais").click()
+    assert page.locator("#userInput").input_value()=="Crie um vídeo de dois personagens originais jogando bola"
+    page.locator("#userInput").fill("")
+    page.goto(HOST+"/conversar#estudio",wait_until="load")
+    page.locator("#cinScene").fill("O personagem Zari e a personagem Tura correndo na praia")
+    page.locator("#liaCinema [type=submit]").click()
+    expect(panel).to_be_visible()
+    for name in ["Zari","Tura"]:
+        panel.get_by_label("Arquivo de "+name).set_input_files({"name":name+".png","mimeType":"image/png","buffer":sample_png})
+    panel.get_by_text("Inverter fotos").click()
+    panel.get_by_text("Preparar prévia").click()
+    approve=panel.get_by_text("Autorizar e gerar vídeo")
+    expect(approve).to_be_visible()
+    assert len(cast_previews)==1 and len(free_requests)==1 and len(cast_uploads)==2
+    assert cast_previews[0]["names"]==["Zari","Tura"]
+    assert cast_previews[0]["reference_ids"]==["a"*32,"e"*32]
+    approve.click()
+    page.get_by_text("Cota de teste atingida",exact=False).first.wait_for()
+    assert len(free_requests)==2 and free_requests[1]["confirm_cast"] and free_requests[1]["confirm_reference"]
+    assert free_requests[1]["reference_id"]=="d"*32
+    assert not free_requests[1]["confirm_context_reference"]
+    print("OK: cast disambiguation, per-person upload, original option, studio preview and one explicit approval")
     assert not problems,problems
     print("OK: 4 viewports, native and mock Astra, single submission, light and dark, clarification, Neural preference toggle")
     browser.close()

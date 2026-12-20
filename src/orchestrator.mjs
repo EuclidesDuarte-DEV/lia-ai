@@ -1,3 +1,4 @@
+import {castDecision} from '../public/static/js/lia-cast.mjs';
 // V57. Proposals contain only actions and verbatim spans, never URLs, IDs or permissions.
 import {visualBrief,choice} from './visual-brief.mjs';
 import {normalizeVisualRequest} from '../public/static/js/lia-natural-media.mjs';
@@ -181,7 +182,15 @@ export function assemble(request,options={}){
 }
 export async function planTools(e,d,legacy,allowModel){
  const message=normalizeVisualRequest(d.message,{attached:!!d.has_image});
+ const casting=!d.has_documents&&castDecision(message);
+ if(casting)return casting;
  const plan=await resolveTools(e,{...d,message},legacy,allowModel);
+ for(const op of plan.steps||[plan]){
+  if((op.kind||op.action)==='video'){
+   const named=castDecision(op.prompt||message,{forceVideo:true});
+   if(named)return named;
+  }
+ }
  if(!d.has_image&&!d.has_documents&&plan.action==='workflow'){
   for(const step of plan.steps){
    if(!['image','video'].includes(step.kind)||step.generatedSource||step.fromImage)continue;

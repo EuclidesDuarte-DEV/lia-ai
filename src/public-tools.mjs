@@ -1,8 +1,9 @@
+import {castDecision} from '../public/static/js/lia-cast.mjs';
 import {recordSources,putMeta,readMeta} from './artifacts.mjs';
 import {automaticCreativeResearch,creativeReferences,describeCreativeReferences,reviewCreative} from './creative-intelligence.mjs';
 import {understandVideo,plannedVisualText} from './video-understanding.mjs';
 import {saveTurn,conversationContext,recentTurns,conversationKey} from './conversations.mjs';
-import {reservePlan,SHARED_IMAGE_LIMIT,availableImages} from './accounts.mjs';
+import {reservePlan,SHARED_IMAGE_LIMIT,availableImages,planStatus} from './accounts.mjs';
 import {enqueueOwnedVideo,ownedVideoState,ownedVideoFile,ownedVideoConfigured,OWNED_VIDEO_MODEL} from './owned-video.mjs';
 import {visualPrompt,sportsVideoPrompt,planMedia,normalizeMediaRequest,mediaIntent,referenceSceneNeeds,referenceComposition,wantsDetailedPhoto} from './media-quality.mjs';
 import {imageType,referenceDimensions,renderOpeningFrame} from './video-frame.mjs';
@@ -103,8 +104,7 @@ export async function publicUpload(e,f,name){
   const bytes=new Uint8Array(await f.arrayBuffer()),type=imageType(bytes);if(!type)return err(422,'Foto inválida. Envie PNG ou JPEG.');
   kind='image';content='data:image/'+type+';base64,'+to64(bytes);
   // Uploads are storage, not GPU inference. Reuse identical bytes within this account.
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(e.account.id+'\n'+content));
-  key=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);
+  key=await uploadKey(e,content);
   const existing=await DB(e,"SELECT id FROM lia3_files WHERE user_id=? AND kind='image' AND (id=? OR body=?) LIMIT 1",e.account.id,key,content).first();
   if(existing)return json({id:existing.id,name,type:kind,size:f.size,reused:true,note:'Foto já armazenada na sua conta; sem novo consumo de anexo.'});
   if(!await quota(e,'upload-photo-v35',40,200))return json({ok:false,code:'IMAGE_UPLOAD_LIMIT',detail:'Limite diário de novas fotos atingido. Reutilize uma foto já enviada ou tente após a renovação diária.'},429);
@@ -138,6 +138,12 @@ function frameError(frame,{scene=false}={}){
    const explanation=scene&&code==='FRAME_CONTENT'?'O provedor recusou a criação da cena original por suas regras de conteúdo. Não houve geração de vídeo. Revise o pedido ou escolha outra cena.':scene?detail+' Nenhuma GPU de vídeo foi acionada.':detail;
    return json({ok:false,code,detail:explanation+' Suas referências continuam no chat.',attempts:frame.attempts,...(scene?{stage:'opening_scene',reference_mode:'description',video_started:false}:{})},status);
 }
+// Original uploads have a content-derived ID. Generated frames have random IDs.
+async function uploadKey(e,content){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(e.account.id+'\n'+content));
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);
+}
+async function uploadedPhoto(e,id,content){return id===await uploadKey(e,content);}
 async function requestedPhotos(e,ids){
  if(!Array.isArray(ids)||ids.length>3)return null;
  const found=[];
@@ -242,6 +248,8 @@ export async function publicTools(r,e,p,m){
   const original=await DB(e,"SELECT id FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",sourceId,e.account.id).first();
   if(!original)return err(404,'Foto não encontrada nesta conta.');
   if(!needsOpeningFrame(prompt))return json({ok:false,code:'FRAME_NOT_REQUIRED',detail:'Este pedido é de animação direta. A foto original não precisa ser editada. Atualize a página para continuar com o motor de vídeo.'},409);
+  const named=castDecision(prompt,{forceVideo:true});
+  if(named&&(named.cast?.length!==1||!await uploadedPhoto(e,sourceId,original.body)))return err(422,'Use o painel de elenco para associar cada referência.');
   const bytes=new Uint8Array(await file.arrayBuffer()),type=imageType(bytes);
   const dimensions=type&&referenceDimensions(bytes,type);
   if(!dimensions?.width||!dimensions?.height||dimensions.width>=512||dimensions.height>=512)return json({ok:false,code:'FRAME_REFERENCE_DIMENSIONS',detail:'O editor precisa de uma referência JPEG ou PNG com até 511 pixels em cada lado. Reanexe a foto para preparar a versão reduzida.'},422);
@@ -271,12 +279,52 @@ export async function publicTools(r,e,p,m){
  }
  if(p==='/api/workspace/image/status'&&m==='GET')return json({ready:ready(e),model:MODEL,unlimited_internal:unlimitedImages(e),provider_quota_applies:true,hint:ready(e)?(unlimitedImages(e)?'Sem limite diário interno nesta conta. Cotas e disponibilidade do Workers AI continuam aplicáveis.':'Gerador em nuvem configurado; cotas por plano e capacidade compartilhada.'):'Gerador ainda indisponível.'});
  if(p==='/api/workspace/video/status'&&m==='GET')return json({ready:ready(e)||hasOwnVideo(e),animation:true,generative:hasOwnVideo(e)||ready(e)&&e.LIA_FREE_VIDEO_DISABLED!=='true',owned_video:hasOwnVideo(e),free_provider:FREE_VIDEO_MODEL,authenticated:!!videoToken(e),verification:'external availability not verified',paid_generative:videoEnabled(e)&&unlimitedImages(e),cost_usd:0,duration_seconds:DEFAULT_VIDEO_SECONDS,max_duration_seconds:MAX_VIDEO_SECONDS,min_duration_seconds:MIN_VIDEO_SECONDS,quality_modes:['fast','quality','hd'],max_project_seconds:MAX_PROJECT_SECONDS,image_to_video:true,reference_notice:'A foto será enviada a um Space público do Hugging Face e pode ficar temporariamente acessível fora da LIA. Use apenas imagens autorizadas e não sensíveis.',unlimited_internal:unlimitedImages(e),provider_quota_applies:true,can_connect_free_account:canConnectVideoToken(e),short_text_provider:e.LIA_SPORTS_VIDEO_DISABLED==='true'?null:MODERN_VIDEO_MODEL,short_reference_provider:e.LIA_SPORTS_VIDEO_DISABLED==='true'?null:MODERN_VIDEO_MODEL,hint:hasOwnVideo(e)?'Pedidos de texto usam a GPU própria da LIA.':'Vídeo em GPU pública compartilhada. O provedor aplica sua própria cota.'});
+ if(p==='/api/workspace/video/cast'&&m==='POST'){
+  if(!ready(e)||e.LIA_FREE_VIDEO_DISABLED==='true')return err(503,'A prévia de vídeo está indisponível.');
+  const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
+  const plan=castDecision(prompt,{forceVideo:true}),ids=d.reference_ids;
+  if(plan?.action!=='cast'||!Array.isArray(ids)||ids.length!==plan.cast.length||new Set(ids).size!==ids.length||
+     !Array.isArray(d.names)||d.names.length!==ids.length||d.names.some((n,i)=>n!==plan.cast[i].name))
+    return err(422,plan?.question||'Associe uma imagem diferente a cada participante, na ordem indicada.');
+  if(d.confirm_sources!==true)return err(422,'Confirme que as fotos correspondem aos nomes e que você pode usá-las.');
+  const photos=await requestedPhotos(e,ids);
+  if(!photos||photos.length!==ids.length)return err(404,'Uma das referências não está disponível nesta conta.');
+  const inputs=[];
+  for(const [i,photo] of photos.entries()){
+   if(!await uploadedPhoto(e,photo.id,photo.photo))return err(422,'Anexe a imagem de referência diretamente do dispositivo.');
+   const [header,payload]=photo.photo.split(','),bytes=decode(payload),type=imageType(bytes);
+   const size=type&&referenceDimensions(bytes,type);
+   if(!size?.width||!size.height||Math.max(size.width,size.height)>511||bytes.length>250000)
+    return err(422,'Envie uma imagem válida por participante usando o painel da cena.');
+   inputs.push({bytes,mime:header.slice(5,-7),label:plan.cast[i].name});
+  }
+  const aspect=['portrait','landscape','square'].includes(d.aspect)?d.aspect:'landscape';
+  const status=await planStatus(r,e,e.account);
+  if(status?.remaining?.videos===0)return err(429,'A cota de vídeo acabou por hoje. As referências continuam no painel.');
+  let key=ids[0];
+  if(inputs.length>1){
+   if(!await quota(e,'video-opening-frame',4,12))return err(429,'A cota de preparação de cenas acabou por hoje.');
+   const frame=await renderOpeningFrame(e.AI,plan.prompt,inputs,aspect,'',{purpose:'cast',signal:r.signal});
+   if(!frame.model)return frameError(frame);
+   key=id();
+   await DB(e,'INSERT INTO lia3_files(id,user_id,name,kind,body,created_at) VALUES(?,?,?,?,?,?)',key,e.account.id,'LIA_elenco.'+(frame.format==='jpeg'?'jpg':'png'),'image','data:image/'+frame.format+';base64,'+frame.payload,now()).run();
+  }
+  // A preview is never a grant to send media to an external service.
+  const preview={id:key,prompt:plan.prompt,names:d.names,aspect,created:now()};
+  await putMeta(e,'cast-preview',preview);
+  return json({id:key,aspect,names:d.names,composed:inputs.length>1,video_started:false});
+ }
  if(p==='/api/workspace/video/free'&&m==='POST'){
   const personalToken=suppliedVideoToken(r);
   if(personalToken!==null){const blocked=blockedVideoToken(e,personalToken);if(blocked)return blocked;}
   const token=personalToken||videoToken(e);
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(prompt.length<8||prompt.length>6000)return err(422,'Descreva o vídeo com 8 a 6000 caracteres.');
+  const casting=castDecision(prompt,{forceVideo:true});
+  const requiresCast=casting?.action==='cast';
+  if(casting&&!requiresCast)return json({code:'CAST_CLARIFY',detail:casting.question||'Especifique os participantes da cena.',video_started:false},422);
+  if(requiresCast&&(!d.reference_id||d.confirm_reference!==true||d.confirm_external!==true||d.allow_text_only===true))
+   return json({code:'CAST_REFERENCE_REQUIRED',detail:'Envie uma referência visual para cada participante pelo painel de elenco.',video_started:false},422);
   if(!d.reference_id&&d.allow_text_only!==true&&requiresAttachedPhoto(prompt))return json({ok:false,code:'REFERENCE_REQUIRED',detail:'Este pedido precisa de uma foto. Anexe ou reutilize uma imagem antes de gerar.'},422);
   let reference=null,referenceReason=null,referenceData=null;
   if(d.reference_id!==undefined&&d.reference_id!==null&&d.reference_id!==''){
@@ -284,6 +332,12 @@ export async function publicTools(r,e,p,m){
    if(!/^[a-f0-9]{32}$/.test(d.reference_id))return err(422,'Referência inválida.');
    const photo=await DB(e,"SELECT body FROM lia3_files WHERE id=? AND user_id=? AND kind='image'",d.reference_id,e.account.id).first();
    if(!photo)return err(404,'Foto de referência não encontrada nesta conta.');
+   if(requiresCast){
+    const preview=await readMeta(e,'cast-preview');
+    const approved=d.confirm_cast===true&&preview.id===d.reference_id&&preview.prompt===casting.prompt&&preview.aspect===d.aspect&&now()-preview.created<900;
+    const single=casting.cast.length===1&&d.confirm_cast!==true&&await uploadedPhoto(e,d.reference_id,photo.body);
+    if(!approved&&!single)return json({code:'CAST_PREVIEW_REQUIRED',detail:'Confira os participantes e autorize a prévia desta cena antes de gerar.',video_started:false},422);
+   }
    try{const match=photo.body.match(/^data:image\/(jpeg|png);base64,(.+)$/);if(!match)throw Error();const bytes=decode(match[2]),type=imageType(bytes);if(type!==match[1]||bytes.length>1200000)throw Error();reference={bytes,mime:'image/'+type};referenceData=photo.body;}catch{return err(422,'Foto de referência inválida.');}
   }
   // Historical images stay inside this account; their use in external generation requires consent.
@@ -302,7 +356,7 @@ export async function publicTools(r,e,p,m){
   const sceneCount=Number.isInteger(d.scene_count)&&d.scene_count>=1&&d.scene_count<=Math.ceil(MAX_PROJECT_SECONDS/MAX_VIDEO_SECONDS)?d.scene_count:1;
   const sceneIndex=Number.isInteger(d.scene_index)&&d.scene_index>=0&&d.scene_index<sceneCount?d.scene_index:0;
   const sportsText=mediaIntent(prompt,'video').soccer;
-  const useResearch=d.studio_text_only!==true||wantsWebResearch(prompt);
+  const useResearch=!requiresCast&&(d.studio_text_only!==true||wantsWebResearch(prompt));
   const shortLimit=sportsText?SPORTS_VIDEO_SECONDS:SHORT_TEXT_VIDEO_SECONDS;
   const duration=d.duration_seconds===undefined?(reference?SPORTS_VIDEO_SECONDS:shortLimit):d.duration_seconds;
   const quality=['fast','quality','hd'].includes(d.quality)?d.quality:'quality',aspect=['landscape','portrait','square'].includes(d.aspect)?d.aspect:'landscape';
@@ -442,6 +496,7 @@ export async function publicTools(r,e,p,m){
   if(!videoEnabled(e)||!unlimitedImages(e))return err(403,'Vídeo generativo pago não autorizado.');
   const d=await readJson(r),prompt=typeof d.prompt==='string'?d.prompt.trim():'';
   if(d.confirm_paid!==true||prompt.length<8||prompt.length>1500)return err(422,'Confirme o custo e descreva o vídeo.');
+  if(castDecision(prompt,{forceVideo:true}))return err(422,'Use o painel de elenco e anexe as referências antes de animar.');
   if(!await quota(e,'paid-video',1,1))return err(429,'Limite de segurança do vídeo pago atingido.');
   try{return json({status:'done',kind:'generative_video',format:'mp4',url:await generatePaidVideo(e,prompt),provider:VIDEO_MODEL,expires:'URL temporária; baixe logo após gerar.'});}catch{return err(502,'Motor generativo não concluiu o vídeo. Consulte a cobrança antes de repetir.');}
  }

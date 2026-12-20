@@ -7,7 +7,7 @@ function swap(source,hook,value){
  if(source===replaced)throw Error('Missing studio hook '+hook);
  return replaced;
 }
-const css='<link rel="stylesheet" href="/static/css/lia-cinema.css?v=61"></head>';
+const css='<link rel="stylesheet" href="/static/css/lia-cinema.css?v=62"></head>';
 const svg=body=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
 const film=svg('<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 4v16M18 4v16M2 9h4m-4 6h4m12-6h4m-4 6h4"/><path d="m10.5 9 4 3-4 3z" fill="currentColor" stroke="none"/>');
 const arrow=svg('<path d="M5 19 19 5M5 5h14v14"/>');
@@ -31,7 +31,7 @@ const dialog=[
  '<p role="status"></p><button type="submit">'+film+' Gerar vídeo</button>',
  '</form></div></dialog>'
 ].join('');
-let html=swap(read(page),'creative59','creative61-1');
+let html=swap(read(page),'creative59','creative62');
 html=swap(html,'</head>',css);
 html=swap(html,'<nav class="lia-nav">','<nav class="lia-nav"><button type="button" data-open-cinema aria-haspopup="dialog">'+film+'<span>Estúdio de vídeo</span></button>');
 html=swap(html,'<span class="sparkle">✧</span>',mark);
