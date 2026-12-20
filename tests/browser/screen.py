@@ -29,7 +29,8 @@ with sync_playwright() as p:
     page = context.new_page()
     page.goto("https://lia-ai.educamaisdigital.workers.dev/conversar", wait_until="domcontentloaded")
     companion = page.locator(".lia-primary-accompany")
-    if page.evaluate("Boolean(window.documentPictureInPicture)"):
+    has_window=page.evaluate("Boolean(window.documentPictureInPicture)")
+    if has_window:
         with context.expect_page(timeout=45000) as opened:
             companion.click(timeout=45000)
         floating = opened.value
@@ -40,9 +41,12 @@ with sync_playwright() as p:
         companion.click(timeout=45000)
         page.locator("#liaDock [data-action=more]").click()
         page.locator("#liaDock [data-action=capture]").click()
-    page.wait_for_function("document.querySelector('.lia-primary-accompany')?.dataset.active==='true'", timeout=45000)
+    if has_window:
+        page.wait_for_function("document.querySelector('.lia-primary-accompany')?.dataset.active==='true'", timeout=45000)
+    else:
+        page.wait_for_function("document.querySelector('#liaDock')?.dataset.live==='true'", timeout=45000)
     # The native desktop window remains an actual HTML composer.
-    if page.evaluate("Boolean(window.documentPictureInPicture)"):
+    if has_window:
         if companion.inner_text().startswith("Concluir"):
             companion.click()
         page.wait_for_function("!!window.documentPictureInPicture.window?.document.querySelector('.lia-float-form input')",timeout=12000)
@@ -98,10 +102,14 @@ with sync_playwright() as p:
         assert "laranja" in answer and "57" in answer, "Modelo não reconheceu a nova placa"
         print("Worker identificou a cor e o número depois da mudança de aba.", flush=True)
     finally:
-        if companion.inner_text().startswith("Concluir"):
+        if has_window:
+            if companion.inner_text().startswith("Concluir"):
+                companion.click()
             companion.click()
-        companion.click()
-        page.wait_for_function("document.querySelector('.lia-primary-accompany')?.dataset.active==='false'")
+            page.wait_for_function("document.querySelector('.lia-primary-accompany')?.dataset.active==='false'")
+        else:
+            page.locator("#liaDock [data-action=close]").click()
+            page.locator("#liaDock").wait_for(state="hidden")
         print("Acompanhamento encerrado pelo botão da LIA.", flush=True)
         browser.close()
 server.server_close()

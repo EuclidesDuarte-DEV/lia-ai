@@ -3,6 +3,9 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 from io import BytesIO
 from PIL import Image
+from deployed import wait_for_production
+
+wait_for_production()
 
 with sync_playwright() as playwright:
     for engine in [playwright.webkit, playwright.firefox]:
@@ -45,6 +48,13 @@ with sync_playwright() as playwright:
             assert not any('/screen/ask' in u or '/live/token' in u for u in posts)
             panel.locator('[data-action="min"]').click()
             page.locator('.lia-dock-reopen').click()
+            panel.wait_for(state="visible")
+            panel.locator('[data-action="write"]').click()
+            assert panel.locator("textarea").evaluate("e=>document.activeElement===e")
+            panel.locator("textarea").fill("Meu rascunho")
+            panel.locator('[data-action="min"]').click()
+            page.locator('.lia-dock-reopen').click()
+            assert panel.locator("textarea").input_value()=="Meu rascunho"
             # Several real, sandboxed sites share exactly one chat and one draft.
             panel.locator('[data-action="sites"]').click()
             sites=page.locator('.lia-browse')

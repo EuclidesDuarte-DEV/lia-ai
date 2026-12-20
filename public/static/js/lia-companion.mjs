@@ -165,13 +165,16 @@ export function installCompanion({dom, state, avatar, away, floating, onChange, 
   field.style.height='auto';
   field.style.height=Math.min(94,Math.max(38,field.scrollHeight))+'px';
  }
- function typeHere(){
+ function prepareTyping(){
   setTools(false);
   if(away&&(away.active()||['opening','manual'].includes(away.phase())))void away.stop();
-  field.focus({preventScroll:true});layout();
+ }
+ function typeHere(){
+  if(document.activeElement!==field)field.focus({preventScroll:true});
+  else prepareTyping();
  }
  write.onclick=typeHere;
- field.onfocus=()=>{panel.dataset.typing='true';typeHere();};
+ field.onfocus=()=>{panel.dataset.typing='true';prepareTyping();layout();};
  field.onblur=()=>{delete panel.dataset.typing;layout();};
  field.oninput=resizeField;
  field.onkeydown=e=>{
@@ -203,7 +206,6 @@ export function installCompanion({dom, state, avatar, away, floating, onChange, 
  restore.onpointerdown=e=>{
   if(e.button!==0)return;
   dragged=false;
-  restore.setPointerCapture(e.pointerId);
   const rect=restore.getBoundingClientRect();
   chipDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top};
  };
@@ -211,12 +213,20 @@ export function installCompanion({dom, state, avatar, away, floating, onChange, 
   if(chipDrag?.id!==e.pointerId)return;
   const dx=e.clientX-chipDrag.x,dy=e.clientY-chipDrag.y;
   if(!dragged&&Math.hypot(dx,dy)<6)return;
+  if(!dragged)restore.setPointerCapture(e.pointerId);
   dragged=true;
   chipPosition={x:chipDrag.left+dx-(viewport?.offsetLeft||0),y:chipDrag.top+dy-(viewport?.offsetTop||0)};
   positionChip();
  };
- restore.onlostpointercapture=()=>{chipDrag=null;};
- restore.onclick=e=>{if(!dragged||e.detail===0){show();typeHere();}dragged=false;};
+ restore.onpointerup=restore.onpointercancel=restore.onlostpointercapture=()=>{chipDrag=null;};
+ restore.onpointerleave=()=>{if(!dragged)chipDrag=null;};
+ restore.onclick=e=>{
+  if(!dragged||e.detail===0){
+   show();
+   if(field.value)typeHere();
+  }
+  dragged=false;
+ };
  function layout(){
   if(panel.hidden){positionChip();return;}
   const w=viewport?.width||innerWidth,h=viewport?.height||innerHeight;

@@ -34,7 +34,7 @@ with sync_playwright() as p:
         lia.bring_to_front()
         lia.goto("https://lia-ai.educamaisdigital.workers.dev/conversar",wait_until="domcontentloaded")
         lia.wait_for_function("document.querySelector('.lia-mobile-pip-source')?.readyState>=1",timeout=35000)
-        lia.get_by_role("button",name="Ativar acompanhamento",exact=True).first.click()
+        lia.locator(".lia-primary-accompany").click()
         lia.locator("#liaDock textarea").wait_for()
         lia.locator("#liaDock .lia-character").first.wait_for()
         assert lia.evaluate("!document.pictureInPictureElement")

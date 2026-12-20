@@ -229,3 +229,4 @@ body:has(#liaDock:not([hidden]),.lia-dock-reopen:not([hidden])) .lia-mobile-prev
 #liaDock :is(.lia-voice-guide,.lia-listen-only,.lia-native-voice) p{margin:0 0 9px}
 #liaDock .lia-listen-only button[data-action=listen],#liaDock .lia-voice-guide button[data-action=guide],#liaDock .lia-native-voice a{display:block;text-align:center;color:white;background:#5739c7;padding:11px;border-radius:12px;font-size:14px;width:100%;font-weight:650}
 #liaDock .lia-native-voice{margin-bottom:8px}
+.lia-dock-reopen>*{pointer-events:none}
