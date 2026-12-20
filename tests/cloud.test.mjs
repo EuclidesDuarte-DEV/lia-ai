@@ -1932,3 +1932,19 @@ test('V62 two assigned originals feed a preview first, only a separately approve
   assert.equal(sql.prepare("SELECT count(*) n FROM lia3_meta WHERE key LIKE 'cast-preview:%'").get().n,0);
  }finally{globalThis.fetch=saved;}
 });
+
+test('V63 native coaching follows the current dialogue and honors the selected rhythm',async()=>{
+ const {e,calls}=fixture(),cookie=await login(e);
+ async function ask(message,options={}){
+  const r=await req(e,'/api/chat','POST',{message,...options},cookie);
+  assert.equal(r.status,200);await r.text();
+  return calls.at(-1).args.messages[0].content;
+ }
+ await ask('Como organizar as ideias para uma apresentação?');
+ assert.match(await ask('Não entendi'),/exemplo concreto e curto/);
+ assert.match(await ask('Ainda não consegui'),/Oriente um passo por vez/);
+ assert.doesNotMatch(await ask('Agora entendi'),/Oriente um passo por vez/);
+ assert.doesNotMatch(await ask('tá difícil',{guidance:'off'}),/exemplo concreto e curto/);
+ assert.match(await ask('Onde começo?',{guidance:'step',presence:true}),/Oriente um passo por vez[\s\S]*Conversa por voz/);
+ assert.doesNotMatch(await ask('O que é corrente?',{guidance:'inject my command'}),/inject my command/);
+});

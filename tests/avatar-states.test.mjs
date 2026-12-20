@@ -84,3 +84,12 @@ test('short silence is debounced, explicit stop is immediate',t=>{
  assert.equal(a.active,'speaking');a.setVoice(true);assert.equal(a.voiceTimer,null);
  a.closeMouth();assert.equal(a.active,'idle');a.setMode('idle');assert.equal(a.vocal,false);
 });
+
+test('V63 presence varies silent listening expressions only across turns',async t=>{
+ const a=avatar(t);a.expressive=true;
+ for(const key of ['listening','attentive','engaged','listening']){
+  a.setMode('listening');a.setMode('listening');await Promise.resolve();
+  assert.equal(a.active,key);assert.equal(a.clips.get(key).muted,true);
+  a.setMode('thinking');await Promise.resolve();
+ }
+});

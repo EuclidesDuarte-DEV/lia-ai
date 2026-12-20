@@ -2,6 +2,8 @@ import { readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const required = [
+ 'public/static/js/lia-modes.mjs','public/static/js/lia-guidance.mjs','public/static/js/lia-guide-session.mjs',
+ 'public/static/js/lia-local-ui.mjs','public/static/js/lia-local.mjs','public/static/css/lia-modes.css',
  'public/assistente.html','public/neural.html','public/portal-assets/index.html',
  'public/static/js/lia-cast.mjs','public/static/js/lia-natural-media.mjs','public/static/js/lia-cinema.mjs','public/static/css/lia-cinema.css','public/static/img/lia-cinema.webp',
  'public/portal-assets/contato.html','public/portal-assets/projetos.html','public/portal-assets/servicos.html',

@@ -2,6 +2,7 @@ import { mouthOpenAt } from './mouth-sync.mjs';
 
 const files = {
   idle: 'lia-parada.mp4', listening: 'lia-ouvindo.mp4', speaking: 'lia-falando.mp4',
+  attentive:'lia-ouvindo-b.mp4',engaged:'lia-ouvindo-c.mp4',
   thinking: 'lia-pensando-mudo.mp4', reflecting: 'lia-pensando-v2.mp4'
 };
 
@@ -83,13 +84,17 @@ export class LiaAvatar {
     this.startClip(clip,key);
   }
   setMode(phase){
+    if(phase==='listening'&&this.phase!=='listening'&&this.expressive){
+      this.expression=((this.expression??-1)+1)%3;
+    }
     if(phase==='thinking'&&!['thinking','speaking'].includes(this.phase))this.thought=this.thought==='thinking'?'reflecting':'thinking';
     this.phase=phase;
     if(phase==='idle'||phase==='listening'){clearTimeout(this.voiceTimer);this.voiceTimer=null;this.vocal=false;}
     this.render();
   }
   render(){
-    const resting=this.phase==='thinking'?this.thought:this.phase==='listening'?'listening':'idle';
+    const listening=this.expressive?['listening','attentive','engaged'][this.expression]||'listening':'listening';
+    const resting=this.phase==='thinking'?this.thought:this.phase==='listening'?listening:'idle';
     this.display(this.neuralPlaying?'neural':this.vocal?'speaking':resting);
   }
   setVoice(active,immediate=false){

@@ -43,6 +43,7 @@ execFileSync(process.execPath,['tools/avatar-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/screen-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/workflow-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/studio-ui.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['tools/modes-ui.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-companion.mjs'],{stdio:'inherit'});
 execFileSync('python3',['-c',`
 from pathlib import Path

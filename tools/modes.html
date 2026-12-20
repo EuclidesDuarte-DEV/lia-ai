@@ -1,0 +1,105 @@
+<dialog id="liaModes" aria-labelledby="modeTitle">
+ <header>
+  <button type="button" data-back hidden aria-label="Voltar aos modos">←</button>
+  <div><small>LIA AI</small><h2 id="modeTitle" tabindex="-1">Modos da LIA</h2></div>
+  <button type="button" data-close aria-label="Fechar modos">×</button>
+ </header>
+ <div class="mode-body">
+  <div data-menu></div>
+  <section data-pane="vision" hidden>
+   <p>Qual é seu objetivo? Vou mostrar o próximo passo usando o que estiver visível.</p>
+   <label>Quero aprender a<textarea id="guideGoal" rows="3" maxlength="580" placeholder="Colocar uma imagem no meu documento"></textarea></label>
+   <div class="mode-actions">
+    <button id="guideShare" class="mode-primary">Escolher tela</button>
+    <button id="guideFile">Escolher print</button>
+    <input id="guidePrint" hidden type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif">
+   </div>
+   <p id="guideSupport"></p>
+   <img id="guidePreview" alt="Prévia da área a analisar" hidden>
+   <div id="guideConfirm" hidden>
+    <p>Oculte dados pessoais, senhas e pagamentos. Cada análise envia uma imagem e seu objetivo à LIA e consome cota. O guia fica fora do histórico de conversas.</p>
+    <label class="mode-check"><input type="checkbox" id="guideAuto"> Acompanhar mudanças por até 3 minutos, inclusive em outra aba. Até 3 imagens com intervalo mínimo de 15 segundos.</label>
+    <label class="mode-check"><input type="checkbox" id="guideRead"> Ler cada dica em voz alta com uma voz local em português, se disponível. Desligue o microfone para ouvir.</label>
+    <button id="guideAuthorize" class="mode-primary">Autorizar análise</button>
+   </div>
+   <p id="guideState" role="status"></p>
+   <button id="guideEnd" hidden>Encerrar guia</button>
+   <div id="guideResult" class="mode-note" hidden></div>
+  </section>
+  <section data-pane="studio" hidden>
+   <p>Comece com uma ideia simples. Escolha a direção visual e revise a cena antes de gerar.</p>
+   <label>1. Sua ideia<textarea id="studioIdea" rows="3" maxlength="850" placeholder="Uma onda chegando às pedras ao amanhecer"></textarea></label>
+   <div class="mode-row">
+    <label>2. Estilo<select id="studioLook"><option value="free">Como descrevi</option><option value="cinema">Cinema</option><option value="documentary">Documental</option><option value="art">Ilustração</option></select></label>
+    <label>Formato<select id="studioRatio"><option value="landscape">Horizontal</option><option value="portrait">Vertical</option><option value="square">Quadrado</option></select></label>
+   </div>
+   <button id="buildShots" class="mode-primary">Preparar cena</button>
+   <div id="studioBoard" hidden>
+    <label>3. Escolha o enquadramento<select id="studioShot"><option value="base">Cena completa</option><option value="0">Abertura · plano aberto</option><option value="1">Ação · plano médio</option><option value="2">Final · detalhe</option></select></label>
+    <label>Revise a descrição<textarea id="studioDraft" rows="4" maxlength="1150"></textarea></label>
+    <div class="mode-actions"><button id="studioVideo" class="mode-primary">Dirigir vídeo</button><button id="studioPhoto">Preparar foto no chat</button><button id="studioSave">Baixar roteiro de planos</button></div>
+    <p>O vídeo abre no estúdio para definir câmera e duração. Para a foto, revise e envie no chat. A geração depende da disponibilidade e da cota do motor.</p>
+   </div>
+  </section>
+  <section data-pane="presence" hidden>
+   <div class="mode-portrait"><img alt="Avatar da LIA" src="/static/img/lia-lovable-poster.jpg"><div><strong>Conversa por voz</strong><p>A LIA muda a expressão ao ouvir, pensar e responder. Fale no seu ritmo.</p></div></div>
+   <label>Pausa para terminar a frase<select id="presencePace"><option value="700">Curta · 0,7 s</option><option value="1200" selected>Natural · 1,2 s</option><option value="2000">Com calma · 2 s</option></select></label>
+   <label class="mode-check"><input id="presenceTurns" type="checkbox" checked> Pausar a escuta enquanto a LIA responde</label>
+   <p>O navegador pode processar a fala online. Frases reconhecidas são enviadas ao chat automaticamente. O microfone desliga ao sair da aba. Diga “LIA, parar conversa” durante a escuta para encerrar.</p>
+   <div class="mode-actions"><button id="presenceStart" class="mode-primary">Conversar com microfone</button><button id="presenceShow">Ver avatar</button></div>
+   <p id="presenceInfo" role="status"></p>
+  </section>
+  <section data-pane="gamer" hidden>
+   <p>Treine uma jogada ou compare ajustes. Você mantém o controle do jogo.</p>
+   <label>Jogo<input id="gameName" maxlength="60" list="gameIdeas" placeholder="REMATCH, MTA ou outro jogo"></label>
+   <datalist id="gameIdeas"><option value="REMATCH"></option><option value="MTA San Andreas"></option></datalist>
+   <div class="mode-row">
+    <label>Foco<select id="gameFocus"><option value="tactics">Estratégia</option><option value="settings">Configurações</option><option value="fps">Desempenho e FPS</option></select></label>
+    <label>Equipamento opcional<input id="gameRig" maxlength="95" placeholder="Ex. GTX 1650"></label>
+   </div>
+   <label>O que acontece?<textarea id="gameProblem" rows="2" maxlength="230" placeholder="Perco a bola quando recebo de costas"></textarea></label>
+   <div id="gameBenchmark" hidden>
+    <div class="mode-row">
+     <label>FPS antes<input id="gameBefore" type="number" min="1" max="999" placeholder="Ex. 45"></label>
+     <label>FPS depois<input id="gameAfter" type="number" min="1" max="999" placeholder="Ex. 60"></label>
+    </div>
+    <p id="gameDelta" role="status"></p>
+   </div>
+   <div id="gameTip" class="mode-note" hidden></div>
+   <div class="mode-actions"><button id="gameChat" class="mode-primary">Preparar pergunta no chat</button><button id="gameGuide">Usar com Vision</button></div>
+   <p>Posso analisar uma tela autorizada ou um print. Não meço FPS nem altero configurações do jogo.</p>
+  </section>
+  <section data-pane="local" hidden>
+   <p>Execute uma tarefa neste dispositivo. Os arquivos ficam no navegador e os originais são preservados.</p>
+   <label>Tarefa<select id="localTask"><option value="files">Organizar cópias por tipo</option><option value="json">Validar e formatar JSON</option><option value="project">Criar projeto web inicial</option></select></label>
+   <div id="localFiles">
+    <button id="localPick" class="mode-primary">Escolher arquivos</button>
+    <input id="localSelection" type="file" multiple hidden>
+    <p>Selecione até 120 arquivos, no máximo 64 MB. Confira os nomes e as pastas antes de criar as cópias.</p>
+   </div>
+   <div id="localJson" hidden>
+    <label>JSON de entrada<textarea id="localCode" rows="5" spellcheck="false" maxlength="80000" placeholder='{"nome":"LIA"}'></textarea></label>
+    <button id="localFormat">Validar e formatar</button>
+    <pre id="localFormatted" hidden></pre>
+   </div>
+   <div id="localProject" hidden>
+    <p>Crie uma página responsiva com HTML, CSS e JavaScript. Extraia o ZIP e abra index.html para testar.</p>
+   </div>
+   <div id="localReview" hidden>
+    <strong id="localCount"></strong>
+    <ul id="localList"></ul>
+    <div class="mode-actions"><button id="localZip" class="mode-primary">Baixar ZIP organizado</button><button id="localCopy">Escolher destino e copiar</button><button id="localDiscard">Descartar</button></div>
+    <p id="localNotice"></p>
+   </div>
+   <p id="localState" role="status"></p>
+  </section>
+  <section data-pane="adaptive" hidden>
+   <p>A LIA ajusta a explicação pelas suas palavras. Você pode escolher um ritmo a qualquer momento.</p>
+   <label>Jeito de explicar<select id="adaptChoice"><option value="auto">Adaptar automaticamente</option><option value="example">Exemplo prático</option><option value="step">Um passo por vez</option><option value="off">Desativar adaptação</option></select></label>
+   <div id="adaptNote" class="mode-note"></div>
+   <p>Vale para a LIA nesta página e para as dicas do Vision. O modo automático usa o contexto desta conversa. As preferências entre conversas continuam no painel Neural.</p>
+   <div class="mode-actions"><button id="adaptApply" class="mode-primary">Aplicar e voltar</button><button id="adaptAgain">Preparar pedido de ajuda</button></div>
+  </section>
+  <p id="modeProblem" role="alert"></p>
+ </div>
+</dialog>

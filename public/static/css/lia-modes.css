@@ -1,0 +1,76 @@
+.lia-interface .lia-premium-accompany > .lia-mode-open.lia-companion-button,
+.lia-interface .lia-nav .lia-mode-open{display:inline-flex;order:-3;gap:7px;align-items:center;color:var(--accent);background:var(--soft);font-weight:650;border:1px solid transparent}
+.lia-interface .lia-mode-open svg{width:18px;height:18px;flex-shrink:0}
+.lia-interface .lia-nav .lia-mode-open{gap:11px;padding:10px;margin-bottom:4px}
+.lia-interface .lia-premium-accompany.lia-guiding>:is(details:not(.lia-device-options),p){display:none!important}
+.lia-interface .lia-mode-open:is(:hover,:focus-visible){border-color:var(--accent)}
+.lia-interface .message[data-guidance] .speaker:after{content:" · " attr(data-guidance);text-transform:none;letter-spacing:0;color:var(--accent)}
+#liaModes{box-sizing:border-box;max-width:calc(100vw - 24px);width:664px;max-height:min(86dvh,780px);padding:0;overflow:hidden;border:1px solid var(--line);border-radius:24px;color:var(--ink);background:var(--panel);box-shadow:0 22px 84px #17142b40;line-height:1.5;margin:auto}
+#liaModes[open]{display:flex;flex-direction:column}
+#liaModes::backdrop{background:#1511247a;backdrop-filter:blur(5px)}
+#liaModes [hidden],#liaModeStatus[hidden],#liaModeStatus [hidden]{display:none!important}
+#liaModes header{display:flex;align-items:center;justify-content:flex-start;gap:14px;padding:22px 26px 16px;border:0;border-bottom:1px solid var(--line);flex:none;background:var(--panel)}
+#liaModes header small{font-weight:750;font-size:11px;color:var(--accent);letter-spacing:.16em}
+#liaModes h2{margin:2px 0;font-size:23px;font-weight:660;line-height:1.15;letter-spacing:-.035em;color:var(--ink);outline:0}
+#liaModes .mode-body{padding:22px 26px 26px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#liaModes :is(button,select,input,textarea),#liaModeStatus button{font:inherit;font-size:14px;background:var(--page);border:1px solid var(--line);border-radius:12px;padding:11px 13px;color:var(--ink);min-width:0;max-width:100%;box-shadow:none;line-height:1.42}
+#liaModes :is(button,select),#liaModeStatus button{cursor:pointer;font-weight:580}
+#liaModes button:hover:not(:disabled),#liaModeStatus button:hover{border-color:var(--accent);color:var(--accent)}
+#liaModes button:disabled{cursor:default;opacity:.56}
+#liaModes header button{padding:0;width:38px;height:38px;font-size:22px;border:0;flex:none}
+#liaModes [data-close]{margin-left:auto}
+#liaModes [data-menu]{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#liaModes button.mode-tile{display:flex;gap:14px;align-items:flex-start;text-align:left;padding:19px 16px;min-height:123px;background:var(--panel);border-radius:17px;transition:background-color .18s}
+#liaModes button.mode-tile:hover{background:var(--page)}
+#liaModes .mode-tile strong{font-size:16px;font-weight:670;letter-spacing:-.02em}
+#liaModes .mode-tile span{display:block;color:var(--muted);font-size:13px;font-weight:420;margin-top:5px;line-height:1.5}
+#liaModes .mode-tile i{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:13px;background:#ede6ff;color:#6842c4}
+#liaModes [data-mode=vision] i{background:#e0f4ff;color:#07638c}
+#liaModes [data-mode=gamer] i{background:#e0f6f0;color:#116f59}
+#liaModes [data-mode=presence] i{background:#feeedc;color:#a8550b}
+#liaModes [data-mode=adaptive] i{background:#ffebf4;color:#b52e63}
+#liaModes [data-mode=local] i{background:#e8eeff;color:#4055b1}
+#liaModes section,#liaModes section>div:not([class]){display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+#liaModes p{margin:0;font-size:14px;line-height:1.56;color:var(--muted);overflow-wrap:anywhere}
+#liaModes :is(p:empty,div:empty){display:none}
+#liaModes #modeProblem:not(:empty){margin-top:14px;color:var(--ink);padding:10px;border-left:3px solid #d28e45}
+#liaModes label{display:grid;gap:7px;min-width:0;font-size:13px;color:var(--ink);font-weight:600}
+#liaModes label :is(input,select,textarea){font-size:16px;width:100%;font-weight:400;resize:vertical}
+#liaModes label.mode-check{display:flex;align-items:flex-start;gap:11px;font-weight:480;cursor:pointer}
+#liaModes input[type=checkbox]{width:18px;height:18px;flex:none;margin:1px;accent-color:var(--accent)}
+#liaModes button.mode-primary{background:#6642c9;color:white;border-color:#6642c9}
+#liaModes button.mode-primary:hover:not(:disabled){background:#5231af;color:white}
+#liaModes .mode-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#liaModes .mode-actions{display:flex;flex-wrap:wrap;gap:8px}
+#liaModes .mode-actions button{flex:auto}
+#liaModes :is(.mode-note,.mode-portrait,pre,ul){padding:16px;color:var(--ink);font-size:14px;border-radius:16px;background:var(--soft);overflow-wrap:anywhere;white-space:pre-wrap}
+#liaModes .mode-portrait{display:flex;gap:18px;align-items:center}
+#liaModes .mode-portrait img{width:76px;height:96px;object-fit:cover;object-position:center 24%;border-radius:12px}
+#liaModes pre,#liaModes ul{overflow:auto;max-height:20dvh;margin:0;background:var(--page);font-size:13px;list-style:none}
+#liaModes #guidePreview{max-width:100%;max-height:28dvh;border-radius:12px;justify-self:center}
+#liaModeStatus{display:flex;align-items:center;gap:5px;align-self:center;width:calc(100% - 24px);max-width:820px;flex:none;padding:5px;margin:4px 0;border-radius:14px;background:var(--soft)}
+#liaModeStatus button{padding:7px 9px;font-size:12px;flex:none}
+#liaModeStatus .mode-guide-text{white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;max-height:13dvh;overflow:auto;flex:1;background:none;border:none}
+@media(max-width:600px){
+ #liaModes{width:100%;max-width:calc(100vw - 16px);max-height:92dvh;border-radius:21px}
+ #liaModes header{padding:14px 16px}
+ #liaModes h2{font-size:20px}
+ #liaModes .mode-body{padding:12px 13px 18px}
+ #liaModes [data-menu]{grid-template-columns:1fr;gap:8px}
+ #liaModes button.mode-tile{min-height:0;padding:12px 13px;gap:13px;align-items:center;border-radius:14px}
+ #liaModes .mode-tile strong{font-size:15px}
+ #liaModes .mode-tile span{font-size:12.5px;margin-top:1px;line-height:1.38}
+ #liaModes .mode-row{grid-template-columns:minmax(0,1fr)}
+ #liaModeStatus{width:100%}
+ .lia-interface .lia-premium-accompany > .lia-mode-open.lia-companion-button{gap:4px}
+}
+@media(max-width:430px){
+ .lia-interface .lia-premium-accompany > .lia-mode-open.lia-companion-button{padding:6px 9px}
+ .lia-interface .lia-premium-accompany > .lia-mode-open svg{display:none}
+ .lia-interface .lia-premium-accompany>.lia-primary-accompany:before,.lia-interface .lia-premium-accompany>.lia-vision-action:before{display:none}
+}
+
+@media(max-width:380px){
+ .lia-interface .lia-premium-accompany>.lia-companion-button{padding-inline:5px}
+ .lia-interface .lia-premium-accompany>.lia-mode-open.lia-companion-button{padding-inline:6px}
+}

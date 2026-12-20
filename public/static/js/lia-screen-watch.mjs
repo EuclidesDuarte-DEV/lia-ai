@@ -93,5 +93,7 @@ export function screenWatch(parent, share, request) {
  stop.onclick=badge.onclick=()=>reset('Acompanhamento encerrado.');select.onchange=()=>reset();
  window.addEventListener('pagehide',()=>reset(),{once:true});
  reset();box.hidden=true;
- return next=>{const changed=status.surface!==next.surface;status=next;box.hidden=!status.active;notice.textContent=status.surface==='monitor'?'Tela inteira confirmada pelo navegador.': 'O navegador não confirmou tela inteira. Apenas a superfície autorizada pode ser analisada.';if(!status.active||status.paused||changed)reset();};
+ const update=next=>{const changed=status.surface!==next.surface;status=next;box.hidden=!status.active;notice.textContent=status.surface==='monitor'?'Tela inteira confirmada pelo navegador.': 'O navegador não confirmou tela inteira. Apenas a superfície autorizada pode ser analisada.';if(!status.active||status.paused||changed)reset();};
+ update.busy=()=>granted||!!shape;
+ return update;
 }

@@ -404,7 +404,7 @@ const visionTrigger=Array.from(screenBar.children).find(node=>node.tagName==='BU
 visionTrigger?.classList.add('lia-vision-action');
 const stopOrStart=Array.from(screenBar.children).find(node=>node.tagName==='BUTTON'&&node.classList.contains('lia-companion-button')&&!node.hidden&&node!==visionTrigger);
 stopOrStart?.classList.add('lia-primary-accompany');
-const idleStatus=(node)=>/^(A LIA analisa a tela somente quando você pergunta\\.|Chat nesta página\\. Use um print para pedir ajuda com outra tela\\.|Tela não compartilhada\\. Toque para autorizar\\.|O avatar pode sair da aba em vídeo\\. O chat fica aqui\\. Sem captura de tela\\.)$/.test(node.textContent.trim());
+const idleStatus=(node)=>/^(A LIA analisa a tela somente quando você pergunta\.|Chat nesta página\. Use um print para pedir ajuda com outra tela\.|Tela não compartilhada\. Toque para autorizar\.|O avatar pode sair da aba em vídeo\. O chat fica aqui\. Sem captura de tela\.)$/.test(node.textContent.trim());
 const refreshAccompany=()=>{
  for(const node of screenBar.querySelectorAll(':scope > p')){const value=String(idleStatus(node)&&!screenShare.active());if(node.dataset.idle!==value)node.dataset.idle=value;}
 };
