@@ -1,3 +1,4 @@
+import {sourceAccept} from './lia-code.mjs?v=65';
 // Local-only tasks. Never evaluate user code, traverse the disk or send file data.
 const groups={
  Imagens:'jpg jpeg png gif webp heic heif avif bmp tiff',
@@ -8,6 +9,7 @@ const groups={
  Codigo:'js ts jsx tsx mjs py java sql css json xml yaml yml c cpp rs go php html'
 };
 const folders=new Map(Object.entries(groups).flatMap(([key,s])=>s.split(' ').map(ext=>[ext,key])));
+for(const suffix of sourceAccept.split(','))if(!folders.has(suffix.slice(1)))folders.set(suffix.slice(1),'Codigo');
 export function organize(selection){
  const files=Array.from(selection),used=new Set();
  if(!files.length||files.length>120||files.reduce((n,f)=>n+f.size,0)>64*1024*1024)

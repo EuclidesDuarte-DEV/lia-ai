@@ -297,6 +297,9 @@ with sync_playwright() as driver:
     print("OK: cast disambiguation, per-person upload, original option, studio preview and one explicit approval")
     assert not problems,problems
     print("OK: 4 viewports, native and mock Astra, single submission, light and dark, clarification, Neural preference toggle")
+    from programming import exercise_programming
+    exercise_programming(page, HOST, calls, capture)
+    assert not problems,problems
     from modes import exercise_modes
     exercise_modes(page, HOST, calls, capture, sample_png)
     assert not problems,problems

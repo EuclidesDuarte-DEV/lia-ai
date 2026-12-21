@@ -1,3 +1,4 @@
+import {sourceFile} from '../public/static/js/lia-code.mjs';
 import {clean,terms} from './neural.mjs';
 const db=(e,sql,...args)=>e.DB.prepare(sql).bind(...args);
 export const conversationKey=(e,kind)=>kind+':'+e.account.id+(e.thread?':'+e.thread:'');
@@ -20,7 +21,8 @@ export function focusQuery(query,history=[]){
 export function boundedHistory(rows,max=36000){
  const kept=[];let used=0;
  for(const row of [...rows].reverse()){
-  const user=String(row.user??'').slice(0,6000),assistant=String(row.assistant??'').slice(0,8000);
+  const user=String(row.user??'').slice(0,6000),raw=String(row.assistant??'');
+  const assistant=raw.slice(0,!kept.length&&raw.includes('```')?24000:8000);
   const remaining=max-used-40;if(remaining<500)break;
   const u=user.slice(0,Math.min(6000,Math.floor(remaining*0.55))),answer=assistant.slice(0,remaining-u.length);
   kept.unshift({...row,user:u,assistant:answer});used+=u.length+answer.length+40;
@@ -61,11 +63,17 @@ export async function documentReferences(e,text,ids){
   await db(e,'INSERT INTO lia3_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key,JSON.stringify(ids)).run();
   return ids;
  }
- if(!/\b(?:resum[ao]|leia|analise|converta|edite|traduza|revise)\s+(?:o|a)\s+(?:pdf|word|documento|arquivo|planilha|relatorio|anexo)\b/.test(clean(text))&&!/\b(?:(?:nes[st][ea]|des[st][ea]|es[st][ea]|do|da|no|na|meu|minha|o mesmo|o ultimo) (?:arquivo|pdf|word|docx|documento|anexo|planilha|apresentacao|csv|xlsx|pptx|excel|txt)|(?:nes[st]e|des[st]e|do|no|o mesmo|o ultimo) texto|(?:arquivo|documento|pdf) (?:anexado|anterior|enviado)|(?:a |na )?pagina \d+)\b/.test(clean(text)))return [];
+ const reuseSource=!/\b(?:gere|crie|criar|escreva|novo|nova|outro|outra)\b/.test(clean(text))&&/\b(?:n?esse|n?este|meu|mesmo|ultimo|desse|deste)\s+(?:codigo|script|programa|fonte)\b|\b(?:codigo|script|programa)\s+(?:anexado|enviado|anterior)\b/.test(clean(text))&&!/```|\n/.test(text);
+ if(!reuseSource&&!/\b(?:resum[ao]|leia|analise|converta|edite|traduza|revise)\s+(?:o|a)\s+(?:pdf|word|documento|arquivo|planilha|relatorio|anexo)\b/.test(clean(text))&&!/\b(?:(?:nes[st][ea]|des[st][ea]|es[st][ea]|do|da|no|na|meu|minha|o mesmo|o ultimo) (?:arquivo|pdf|word|docx|documento|anexo|planilha|apresentacao|csv|xlsx|pptx|excel|txt)|(?:nes[st]e|des[st]e|do|no|o mesmo|o ultimo) texto|(?:arquivo|documento|pdf) (?:anexado|anterior|enviado)|(?:a |na )?pagina \d+)\b/.test(clean(text)))return [];
  const row=await db(e,'SELECT value FROM lia3_meta WHERE key=?',key).first();
  if(!row)return [];
  let saved;try{saved=JSON.parse(row.value);}catch{return [];}
  if(!Array.isArray(saved))return [];
- const valid=[];for(const id of saved.slice(0,3))if(typeof id==='string'&&await db(e,"SELECT id FROM lia3_files WHERE id=? AND user_id=? AND kind!='image'",id,e.account.id).first())valid.push(id);
+ const valid=[];
+ for(const id of saved.slice(0,3)){
+  if(typeof id!=='string')continue;
+  const file=await db(e,"SELECT id,name FROM lia3_files WHERE id=? AND user_id=? AND kind!='image'",id,e.account.id).first();
+  if(file&&(!reuseSource||sourceFile(file.name)))valid.push(id);
+ }
  return valid;
 }

@@ -14,7 +14,7 @@ let js=read(app);
 function hook(match,replacement){js=swap(js,match,replacement);}
 hook('lia-avatar.mjs?v=2','lia-avatar.mjs?v=64');
 hook('lia-screen-watch.mjs?v=22','lia-screen-watch.mjs?v=63');
-hook('const state = {',"import {installModes} from './lia-modes.mjs?v=63';\nlet modes;\nconst state = {");
+hook('const state = {',"import {installModes} from './lia-modes.mjs?v=65';\nlet modes;\nconst state = {");
 hook('screenStatus=status;updateWatch(status);','screenStatus=status;updateWatch(status);modes?.screen(status);');
 hook('{...chatOptions,message,visual_reading','{...chatOptions,...modes?.options(),message,visual_reading');
 hook("dom.input.value = ''; syncInlineVideoNotice(); state.busy = true;","if(chatOptions.provider==='lia')modes?.mark(answer,message);\n  dom.input.value = ''; syncInlineVideoNotice(); state.busy = true;");
@@ -33,5 +33,5 @@ hook("if(state.voiceWanted&&epoch===voiceEpoch)void sendMessage(finalText);",[
 hook('function ensureRecognition() {','function ensureRecognition() {\n  if((modes?.turnTaking()||dock?.active())&&state.busy)return;');
 hook('if(state.recognition!==recognition||!state.voiceWanted)return;voiceFailures=0;', 'if(state.recognition!==recognition||!state.voiceWanted||(state.busy&&(modes?.turnTaking()||dock?.active())))return;voiceFailures=0;');
 hook("state.voiceWanted = false; state.recognitionRunning = false;","state.voiceWanted = false; state.recognitionRunning = false; modes?.micOff();dock?.micOff();");
-js+='\nmodes=installModes({dom,state,avatar,screenBar,share:screenShare,status:()=>screenStatus,watch:()=>updateWatch.busy?.(),request:fetchOk,screenshotFrame,micOff:disableMicrophone,blocked:()=>!!(selectedImageId||selectedFileIds.length||pendingUploads||mobileScreenshot||failedAttachmentFiles.length)});\n';
+js+='\nmodes=installModes({dom,state,avatar,uploadFiles,screenBar,share:screenShare,status:()=>screenStatus,watch:()=>updateWatch.busy?.(),request:fetchOk,screenshotFrame,micOff:disableMicrophone,blocked:()=>!!(selectedImageId||selectedFileIds.length||pendingUploads||mobileScreenshot||failedAttachmentFiles.length)});\n';
 writeFileSync(app,js);

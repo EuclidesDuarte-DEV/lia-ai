@@ -136,7 +136,7 @@ async function runWorkflow(plan,message,docs,photo,names,consent,extra=[]){
 
 // Parse a narrow Markdown subset with DOM nodes. No raw HTML or executable URLs.
 function renderRichAnswer(node,text){
- const fragment=document.createDocumentFragment();
+ const fragment=document.createDocumentFragment(),pieces=[];
  function inline(parent,raw){
   for(const token of raw.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\(https:\/\/[^()\s]+\))/g)){
    const link=token.match(/^\[([^\]\n]+)\]\((https:\/\/[^()\s]+)\)$/);
@@ -151,10 +151,10 @@ function renderRichAnswer(node,text){
  const lines=text.split('\n');
  for(let i=0;i<lines.length;i++){
   const line=lines[i];
-  if(line.startsWith('```')){
-   const pre=document.createElement('pre'),code=document.createElement('code'),source=[];
-   while(++i<lines.length&&!lines[i].startsWith('```'))source.push(lines[i]);
-   code.textContent=source.join('\n');pre.append(code);fragment.append(pre);
+  if(/^\s*```/.test(line)){
+   const source=[];
+   while(++i<lines.length&&!/^\s*```\s*$/.test(lines[i]))source.push(lines[i]);
+   codeBlock(fragment,line.trim().slice(3),source.join('\n'),i<lines.length,pieces,data=>modes.editCode(data));
   }else if(line.includes('|')&&/^\s*\|?\s*:?-{3,}:?\s*\|[\s|:-]+$/.test(lines[i+1]||'')){
    const table=document.createElement('table'),wrap=document.createElement('span');wrap.className='lia-table';
    const row=(s,tag)=>{const tr=document.createElement('tr');for(const cell of s.trim().replace(/^\||\|$/g,'').split('|')){const el=document.createElement(tag);inline(el,cell.trim());tr.append(el);}table.append(tr);};
@@ -166,6 +166,7 @@ function renderRichAnswer(node,text){
   }else inline(fragment,line);
   if(i<lines.length-1)fragment.append('\n');
  }
+ codeBundle(fragment,pieces);
  node.replaceChildren(fragment);
 }
 

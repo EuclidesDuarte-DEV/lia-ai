@@ -1,0 +1,38 @@
+<section data-pane="programming" hidden>
+ <div class="dev-tabs" role="group" aria-label="Área de programação">
+  <button id="devCode" aria-pressed="true">Código</button>
+  <button id="devSql" aria-pressed="false">Banco SQLite</button>
+ </div>
+ <div id="devOptions" class="mode-row">
+  <label>Quero<select id="devTask">
+   <option value="build">Criar código</option><option value="fix">Corrigir um erro</option>
+   <option value="review">Revisar e melhorar</option><option value="test">Escrever testes</option>
+   <option value="teach">Aprender passo a passo</option>
+  </select></label>
+  <label>Linguagem<select id="devLang"><option value="">Automática</option></select></label>
+ </div>
+ <label id="devGoalLabel">Objetivo ou mensagem de erro<textarea id="devGoal" rows="2" maxlength="1200" placeholder="Ex. Quero uma API de produtos com estoque e busca por nome."></textarea></label>
+ <p id="devInfo" hidden>Cada execução começa em um banco vazio neste aparelho. Edite o SQL de exemplo ou cole o seu. Baixe o banco para guardar as alterações.</p>
+ <div class="dev-editor">
+  <div class="dev-bar">
+   <label for="devSource" id="devFilename">Código opcional</label>
+   <button id="devLoad">Abrir arquivo</button>
+   <input type="file" id="devFile" hidden>
+   <button id="devClear">Limpar</button>
+  </div>
+  <textarea id="devSource" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" rows="8" maxlength="60000" translate="no" placeholder="Cole o código aqui ou abra um arquivo."></textarea>
+  <div class="dev-foot"><span id="devLines"></span><span>Editor local</span></div>
+ </div>
+ <div class="mode-actions">
+  <button id="devRun" class="mode-primary">Verificar sintaxe</button>
+  <button id="devExample">Usar exemplo</button>
+  <button id="devSave" disabled>Baixar código</button>
+ </div>
+ <div id="devResult" class="dev-results" role="status" hidden></div>
+ <button id="devDatabase" class="mode-primary" hidden>Baixar banco .sqlite</button>
+ <div class="dev-send">
+  <p id="devPrivacy">Verificar aqui mantém o código no aparelho. Remova dados pessoais, senhas e chaves antes de enviar à LIA.</p>
+  <button id="devDraft" class="mode-primary">Preparar no chat</button>
+ </div>
+ <p id="devStatus" role="status"></p>
+</section>

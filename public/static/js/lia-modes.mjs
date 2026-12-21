@@ -1,9 +1,11 @@
+import {setupProgramming} from './lia-code-ui.mjs?v=65';
 import {guideSession} from './lia-guide-session.mjs?v=63';
 import {speakLocal} from './lia-browser-voice.mjs?v=voice45-avatar1';
 import {compareFPS,gamePlan,shotPlan,guidanceLevel} from './lia-guidance.mjs?v=63';
 import {setupLocal,downloadLocal} from './lia-local-ui.mjs?v=63';
 
 const modes=[
+ ['programming','Programação','Crie ou revise código e teste um banco SQLite.','M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18'],
  ['vision','Vision','Aprenda a usar um aplicativo com a tela compartilhada.','M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0'],
  ['studio','Studio','Transforme uma ideia em foto ou vídeo, plano a plano.','M3 9h18v11H3zM3 9 2 5l18-3 1 4zM7 5l3 3m3-4 3 3m-6 5 5 2.5-5 2.5z'],
  ['presence','Presença','Converse por voz com o avatar no seu ritmo.','M3 11v2m4-6v10m5-14v18m5-14v10m4-6v2'],
@@ -15,7 +17,7 @@ const icon=path=>'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="t
 const launcher=icon('M3 4h7v7H3zM3 15h7v6H3zM14 15h7v6h-7zM17.5 2v9M13 6.5h9');
 const adaptCopy={auto:'Diga “não entendi” para receber um exemplo. Se ainda estiver difícil, a LIA passa a orientar uma ação por vez. “Agora entendi” encerra a sequência.',example:'A LIA usa uma situação concreta para explicar a dúvida.',step:'A LIA explica uma ação, mostra como conferir o resultado e aguarda você dizer “feito”.',off:'A LIA segue seu pedido sem ajustar o ritmo automaticamente.'};
 
-export function installModes({dom,state,screenBar,share,status,watch,request,screenshotFrame,micOff,blocked,avatar}){
+export function installModes({dom,state,screenBar,share,status,watch,request,screenshotFrame,micOff,blocked,avatar,uploadFiles}){
  const by=id=>document.getElementById(id);
  const dialog=by('liaModes'),find=selector=>dialog.querySelector(selector),menu=find('[data-menu]'),back=find('[data-back]');
  const resetLocal=setupLocal(by),problem=by('modeProblem');
@@ -112,7 +114,13 @@ export function installModes({dom,state,screenBar,share,status,watch,request,scr
   if(auto&&guide.live())dialog.close();
  };
  by('guideEnd').onclick=end.onclick=()=>{guide.stop();support();};
+ const programming=setupProgramming({by,dialog,dom,blocked,uploadFiles,open(){
+  show('programming');
+  if(!dialog.open)dialog.showModal();
+  by('modeTitle').focus();
+ }});
  function leaving(){
+  if(pane==='programming')programming.stop();
   if(pane==='local')resetLocal();
   if(pane==='vision'&&!guide.live()){
    guide.stop();
@@ -224,13 +232,14 @@ export function installModes({dom,state,screenBar,share,status,watch,request,scr
  document.addEventListener('visibilitychange',stopIfHidden);
  function reset(){
   if(presence)micOff();
-  guide.stop();dismiss.click();resetLocal();guidance='auto';
+  guide.stop();dismiss.click();resetLocal();programming.reset();guidance='auto';
   if(dialog.open)dialog.close();
  }
  window.addEventListener('pagehide',reset);
  document.addEventListener('lia-conversation-cleared',reset);
  refresh();
  return {
+  editCode:programming.edit,
   screen:next=>{guide.onStatus(next);if(!guide.busy())support();},micOff:stopPresence,
   turnTaking:()=>presence&&by('presenceTurns').checked,
   voiceCommand(text){
