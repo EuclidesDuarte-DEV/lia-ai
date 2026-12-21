@@ -102,6 +102,17 @@ final class CompanionUITests: XCTestCase {
     // WebKit exposes aria-pressed as an accessibility switch.
     safari.descendants(matching:.any).matching(NSPredicate(format:"label == %@",title)).firstMatch
    }
+   func dismissSafariTip(){
+    #if targetEnvironment(simulator)
+    // First-launch Safari chrome can cover the web controls after the page has loaded.
+    let tip=safari.popovers.containing(.other,identifier:"TipView").firstMatch
+    let closeTip=tip.buttons["xmark.circle.fill"].firstMatch
+    if tip.exists && closeTip.exists && closeTip.isHittable {
+     closeTip.tap()
+     _=tip.waitForNonExistence(timeout:4)
+    }
+    #endif
+   }
    let start = control("Ativar acompanhamento")
    for step in 0..<8 {
     if start.waitForExistence(timeout: 5) { break }
@@ -124,6 +135,7 @@ final class CompanionUITests: XCTestCase {
    }
    let close = safari.buttons["Encerrar acompanhamento"].firstMatch
    for _ in 0..<3 {
+    dismissSafariTip()
     if close.exists { break }
     if start.isHittable { start.tap() }
     else { start.coordinate(withNormalizedOffset: CGVector(dx:0.5,dy:0.5)).tap() }
@@ -139,12 +151,31 @@ final class CompanionUITests: XCTestCase {
    XCTAssertTrue(control("Mensagem para a LIA").exists || safari.textViews["Fale ou digite…"].exists)
    print("Safari showed the compact chat, mic, options and message control.")
    let outside = control("Recolher vídeo")
-   print("Safari reported PiP on activation:", outside.waitForExistence(timeout: 5))
+   XCTAssertFalse(outside.exists, "Acompanhamento não deve abrir o vídeo do sistema sozinho.")
    record("safari")
+   #if targetEnvironment(simulator)
+   dismissSafariTip()
+   let write = control("Escrever para a LIA")
+   XCTAssertTrue(write.waitForExistence(timeout:8))
+   if write.exists {
+    write.tap()
+    let keyboard=safari.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitForExistence(timeout:8), "Toque no avatar deve abrir o teclado.")
+    if keyboard.exists {
+     safari.typeText("LIA 64")
+     let editor=control("Mensagem para a LIA")
+     let draft=NSPredicate(format:"value CONTAINS %@", "64")
+     let edited=XCTNSPredicateExpectation(predicate:draft,object:editor)
+     XCTAssertEqual(XCTWaiter.wait(for:[edited],timeout:5),.completed)
+     for _ in 0..<6 {safari.typeText(XCUIKeyboardKey.delete.rawValue)}
+    }
+   }
+   #endif
    XCUIDevice.shared.press(.home)
    Thread.sleep(forTimeInterval: 2)
    record("home")
    safari.activate()
+   dismissSafariTip()
    XCTAssertTrue(close.waitForExistence(timeout: 15))
    record("returned")
    #if targetEnvironment(simulator)

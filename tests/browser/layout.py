@@ -47,13 +47,21 @@ with sync_playwright() as playwright:
             assert not vision.locator('img').get_attribute('src')
             assert not any('/screen/ask' in u or '/live/token' in u for u in posts)
             panel.locator('[data-action="min"]').click()
-            page.locator('.lia-dock-reopen').click()
+            chip=page.locator('.lia-dock-reopen')
+            chip.wait_for(state="visible")
+            assert chip.evaluate("""chip=>{
+                const box=chip.getBoundingClientRect();
+                const input=document.querySelector('#userInput').getBoundingClientRect();
+                return box.top>=0 && box.bottom<=input.top && box.right<=innerWidth;
+            }"""), "The avatar must leave the main message field clear"
+            chip.click()
             panel.wait_for(state="visible")
             panel.locator('[data-action="write"]').click()
             assert panel.locator("textarea").evaluate("e=>document.activeElement===e")
             panel.locator("textarea").fill("Meu rascunho")
             panel.locator('[data-action="min"]').click()
-            page.locator('.lia-dock-reopen').click()
+            chip.tap()
+            panel.wait_for(state="visible")
             assert panel.locator("textarea").input_value()=="Meu rascunho"
             # Several real, sandboxed sites share exactly one chat and one draft.
             panel.locator('[data-action="sites"]').click()

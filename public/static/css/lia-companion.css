@@ -230,3 +230,11 @@ body:has(#liaDock:not([hidden]),.lia-dock-reopen:not([hidden])) .lia-mobile-prev
 #liaDock .lia-listen-only button[data-action=listen],#liaDock .lia-voice-guide button[data-action=guide],#liaDock .lia-native-voice a{display:block;text-align:center;color:white;background:#5739c7;padding:11px;border-radius:12px;font-size:14px;width:100%;font-weight:650}
 #liaDock .lia-native-voice{margin-bottom:8px}
 .lia-dock-reopen>*{pointer-events:none}
+/* On phones, use the space left by the collapsed call preview. This keeps
+   the message field, send button and browser toolbar clear after rotation. */
+@media (max-width:768px) and (min-height:430px){
+ .lia-dock:not([data-sites=true]):not([data-away=outside])+.lia-dock-reopen{
+  top:calc(62px + env(safe-area-inset-top,0px));bottom:auto;
+  right:max(12px,env(safe-area-inset-right,0px))
+ }
+}
