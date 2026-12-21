@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {createScreenShare,screenQuestion} from '../public/static/js/lia-screen.mjs';
+import {currentPageQuestion} from '../public/static/js/lia-screen-intent.mjs';
 function mock(){
  const track=new EventTarget();track.readyState='live';track.stop=()=>{track.readyState='ended';};track.getSettings=()=>({displaySurface:'browser'});
  const stream={getTracks:()=>[track],getVideoTracks:()=>[track]};
@@ -22,6 +23,57 @@ test('native stop and canceled chooser revoke access',async()=>{
 test('only explicit visual requests trigger a capture, never ordinary chat',()=>{
  assert.equal(screenQuestion('LIA, olhe minha tela e explique o erro'),true);assert.equal(screenQuestion('Onde clico nessa aba?'),true);
  assert.equal(screenQuestion('Olá, tudo bem?'),false);assert.equal(screenQuestion('Não olhe minha tela'),false);assert.equal(screenQuestion('Crie um vídeo de futebol'),false);
+});
+
+test('current page questions work in natural Brazilian Portuguese, including speech transcription',()=>{
+ for(const question of [
+  'Você consegue ver em qual página eu estou?', 'Lia, em que página estou agora?',
+  'Vc sabe em q pag eu to?', 'me fala em qual site estou', 'Qual site tô acessando?',
+  'Que site é esse?', 'Qual o nome desse site?', 'Qual a URL dessa página?',
+  'Que página é essa, Lia?', 'Tô em qual site?', 'Consegue entender a página que estou vendo?',
+  'Que aba tá aberta?', 'qual página vc tá vendo?', 'Qual a janela ativa?',
+  'Qual é o site que eu estou usando?', 'Você consegue ver o site que eu estou?',
+  'Qual app está aberto?', 'Onde estou no navegador?', 'Agora mudei de aba, percebeu?'
+ ]){
+  assert.equal(currentPageQuestion(question),true,question);
+  assert.equal(screenQuestion(question,{sharing:true}),true,question);
+  assert.equal(screenQuestion(question,{sharing:false}),true,question);
+ }
+ assert.equal(screenQuestion('Lia, olha minha tela e traduza esse texto'),true);
+});
+test('text, privacy requests and ambiguous locations do not send the shared screen',()=>{
+ for(const question of [
+  'Qual site você recomenda?', 'Onde estou?', 'O que é uma página HTML?',
+  'Como saber em qual página eu estou usando JavaScript?', 'Em qual página do livro está o capítulo?',
+  'Qual app estou desenvolvendo?', 'Qual é a capital de Mato Grosso?',
+  'Não quero que você veja minha tela. Qual site estou usando?',
+  'Sem olhar minha tela, em qual página estou?', 'Não envie a tela. Que site é esse?',
+  'Sem compartilhar minha tela, qual página está aberta?', 'Só por texto, qual site estou acessando?',
+  'Não mostre minha tela, qual é o site atual?'
+ ])assert.equal(screenQuestion(question,{sharing:true}),false,question);
+});
+
+test('a background question reads only the authorized track and closes even discarded frames',async t=>{
+ const x=mock(),old=globalThis.ImageCapture;
+ t.after(()=>{if(old===undefined)delete globalThis.ImageCapture;else globalThis.ImageCapture=old;});
+ let count=0,closed=0,drawn=0,release;
+ globalThis.ImageCapture=class{
+  constructor(track){assert.equal(track,x.track);}
+  grabFrame(){
+   count++;
+   return new Promise(resolve=>{release=()=>resolve({width:320,height:180,close(){closed++;}});});
+  }
+ };
+ x.doc.hidden=true;
+ await x.share.start();
+ x.doc.createElement=()=>({getContext:()=>({drawImage(bitmap){drawn++;assert.equal(bitmap.width,320);}}),toDataURL:()=> 'data:image/jpeg;base64,AAAA'});
+ assert.equal(count,0);
+ const frame=x.share.freshFrame();release();
+ assert.match(await frame,/^data:image\/jpeg/);
+ assert.deepEqual([count,closed,drawn,x.requests()],[1,1,1,1]);
+ const aborted=x.share.freshFrame();x.share.stop();release();
+ await assert.rejects(aborted,/Compartilhamento alterado/);
+ assert.deepEqual([count,closed,drawn],[2,2,1]);
 });
 test('materialized interface connects explicit PiP permission and screen controls',()=>{
  const js=readFileSync('public/static/js/app.js','utf8'),pip=readFileSync('public/static/js/lia-floating.mjs','utf8');

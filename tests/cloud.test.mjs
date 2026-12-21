@@ -1266,6 +1266,14 @@ test('screen analysis requires explicit authorization, validates pixels and neve
  const response=await req(e,path,'POST',data,cookie,headers);assert.equal(response.status,200);
  const result=await response.json();assert.equal(result.screen_analyzed,true);assert.equal(result.frame_stored,false);
  const last=calls.at(-1).args.messages;assert.equal(last[1].content[1].image_url.url,frame);assert.match(last[0].content,/AURORA/);assert.doesNotMatch(last[0].content,/VERDE/);
+ const question='Você consegue ver em qual página eu estou?';
+ const page=await req(e,path,'POST',{...data,question},cookie,headers);
+ assert.equal(page.status,200);
+ const current=calls.at(-1).args.messages;
+ assert.equal(current[1].content[0].text,question);
+ assert.equal(current[1].content[1].image_url.url,frame);
+ assert.match(current[0].content,/janela flutuante da LIA/);
+ assert.doesNotMatch(current[0].content,/AURORA|VERDE/);
  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia3_files').get().n,0);
  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lia3_outputs').get().n,0);
  assert.doesNotMatch(JSON.stringify(sql.prepare('SELECT * FROM lia3_turns').all()),/data:image/);

@@ -85,6 +85,20 @@ def exercise_character(page, host, calls, capture):
     assert calls[-1]["message"]=="vamos conversar" and not frames and page.evaluate("!shares")
     page.evaluate("fakeMic.phrase('Lia, encerrar')")
     expect(action("mic")).to_have_text("Falar")
+    field.fill("Em qual página eu estou?")
+    field.press("Control+Enter")
+    expect(dock.locator(".lia-dock-notice")).to_contain_text("Sem captura ativa")
+    assert not frames and page.evaluate("!shares")
+    # The user can still attach a single screenshot with no capture permission.
+    loc('.lia-mobile-screen input[type=file]').set_input_files({
+        "name":"teste.png","mimeType":"image/png","buffer":page.screenshot()
+    })
+    expect(dock.locator(".lia-dock-print img")).to_be_visible()
+    loc("#cloudVoiceToggle").evaluate("el=>el.checked=false")
+    field.press("Control+Enter")
+    expect(dock.locator(".reply").last).to_contain_text("Toque no botão 1")
+    assert len(frames)==1 and frames[0]["confirm_screen"] and page.evaluate("!shares")
+    frames.clear()
     field.fill("Continuo escrevendo")
     action("close").click()
     expect(loc("#userInput")).to_have_value("Continuo escrevendo")
@@ -138,7 +152,8 @@ def exercise_window(page, host, calls):
     frames=[]
     def answer(route):
         frames.append(route.request.post_data_json)
-        route.fulfill(json={"screen_analyzed":True,"response":"Você pode continuar."})
+        site.evaluate("document.querySelector('#cloudVoiceToggle').checked=false")
+        route.fulfill(json={"screen_analyzed":True,"response":"Você pode continuar. Quadro "+str(len(frames))})
     site.route("**/api/workspace/screen/ask",answer)
     with page.context.expect_page(timeout=7000) as opened:
         site.locator(".lia-primary-accompany").click()
@@ -175,7 +190,8 @@ def exercise_window(page, host, calls):
       navigator.mediaDevices.getDisplayMedia=async opts=>{
         const c=document.createElement("canvas");c.width=300;c.height=200;
         const ctx=c.getContext("2d");
-        window.tick=setInterval(()=>{ctx.fillStyle='#01c';ctx.fillRect(0,0,300,200)},65);
+        window.color='#01c';
+        window.tick=setInterval(()=>{ctx.fillStyle=color;ctx.fillRect(0,0,300,200)},65);
         return window.sel=c.captureStream(15);
       };
     }""")
@@ -197,7 +213,40 @@ def exercise_window(page, host, calls):
     expect(win.locator("input")).to_have_value("Rascunho")
     win.locator(".lia-float-guide").click()
     win.wait_for_function("sel.getTracks()[0].readyState==='ended'")
-    win.locator(".lia-float-head button").click()
+    # Reproduce a typed question in a separate PiP, without starting voice.
+    win.evaluate("clearInterval(tick)")
+    before=len(calls)
+    field=win.locator(".lia-float-form input")
+    reply=win.locator(".lia-float-answer-text")
+    field.fill("Em qual página eu estou?")
+    field.press("Enter")
+    expect(reply).to_contain_text("ative o acompanhamento")
+    assert len(frames)==1 and len(calls)==before
+    win.locator(".lia-float-screen > button").click()
+    expect(win.locator(".lia-float-screen > button")).to_have_attribute("data-active","true")
+    for n,q in enumerate(["Você consegue ver em qual página eu estou?", "agora em q site eu to?"],2):
+        win.evaluate("value=>window.color=value", "#035" if n==2 else "#f90")
+        win.wait_for_timeout(180)
+        field.fill(q)
+        field.press("Enter")
+        expect(reply).to_contain_text("Quadro "+str(n))
+        assert len(frames)==n and frames[-1]["question"]==q and frames[-1]["confirm_screen"]
+        assert len(calls)==before and frames[-1]["frame"]!=frames[-2]["frame"]
+    site.locator("#userInput").fill("Qual site você recomenda?")
+    site.locator("#sendButton").click()
+    expect(reply).to_contain_text("Resposta de teste")
+    assert len(frames)==3 and calls[-1]["message"]=="Qual site você recomenda?"
+    win.evaluate("clearInterval(tick)")
+    win.wait_for_timeout(300)
+    field.fill("Que site é esse?")
+    field.press("Enter")
+    expect(reply).to_contain_text("não entregou uma imagem nova")
+    assert len(frames)==3
+    print("OK typed PiP page identification, two fresh frames, text-only chat, missing permission and frozen frames")
+    # The window closes synchronously. Observe the result from its opener.
+    with win.expect_event("close"):
+        site.evaluate("documentPictureInPicture.window.document.querySelector('.lia-float-head button').click()")
+    expect(site.locator(".lia-primary-accompany")).to_have_attribute("data-active","false")
     site.close()
     page.bring_to_front()
     print("OK Chromium Document PiP, interactive avatar, typing across tabs, voice and synthetic track in separate window")

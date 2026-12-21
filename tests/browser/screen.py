@@ -78,10 +78,20 @@ with sync_playwright() as p:
     source.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
     page.bring_to_front()
     page.locator("#cloudVoiceToggle").evaluate("e=>{e.checked=false;e.dispatchEvent(new Event('change'))}")
-    page.locator("#userInput").fill("LIA, olha minha tela. Qual palavra de cor e qual número estão escritos abaixo de OFICINA DE CORES?")
+    # The question must exercise natural page identification, with no explicit
+    # "olha minha tela" keyword or hints about the name of the selected page.
+    question="Você consegue ver em qual página eu estou? Diga o título exato da página e a palavra de cor e o número escritos abaixo dele."
+    if has_window:
+        source.bring_to_front()
+        field=floating.locator(".lia-float-form input")
+        button=floating.locator(".lia-float-form button")
+    else:
+        field=page.locator("#userInput")
+        button=page.locator("#sendButton")
+    field.fill(question)
     try:
         with page.expect_response(lambda r: "/api/workspace/screen/ask" in r.url and r.request.method == "POST", timeout=90000) as pending:
-            page.locator("#sendButton").click()
+            button.click()
         response = pending.value
         assert response.ok, f"Análise de produção devolveu HTTP {response.status}"
         data = response.json()
@@ -90,7 +100,9 @@ with sync_playwright() as p:
         from base64 import b64decode
         from io import BytesIO
         from PIL import Image
-        frame = response.request.post_data_json["frame"]
+        body = response.request.post_data_json
+        assert body["question"]==question and body["confirm_screen"] is True
+        frame = body["frame"]
         assert frame!=preview
         with Image.open(BytesIO(b64decode(preview.partition(",")[2]))) as first:
             r,g,b=first.convert("RGB").resize((1,1)).getpixel((0,0))
@@ -99,8 +111,11 @@ with sync_playwright() as p:
             red, green, blue = image.convert("RGB").resize((1, 1)).getpixel((0, 0))
         assert red > green > blue and red - blue > 100, "O quadro enviado não contém o novo painel laranja"
         print("Resposta à placa de teste:", answer[:400], flush=True)
+        assert "oficina" in answer and "cores" in answer, "Modelo não identificou o título da página"
         assert "laranja" in answer and "57" in answer, "Modelo não reconheceu a nova placa"
-        print("Worker identificou a cor e o número depois da mudança de aba.", flush=True)
+        if has_window:
+            floating.locator(".lia-float-answer-text").get_by_text("57",exact=False).first.wait_for(timeout=10000)
+        print("Worker identificou a página, a cor e o número depois da mudança de aba.", flush=True)
     finally:
         if has_window:
             if companion.inner_text().startswith("Concluir"):

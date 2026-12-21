@@ -15,15 +15,7 @@ export function captureFailure(error){
  default:return {code:'CAPTURE_FAILED',message:'Não foi possível iniciar a captura. Tente autorizar novamente.'};
  }
 }
-export function screenQuestion(text,{sharing=true}={}){
- const s=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- if(/\b(?:nao|nunca|sem)\s+(?:olhe|veja|analise|leia|observe|use|compartilhe)\b/.test(s))return false;
- if(/^(?:lia[, ]+)?(?:(?:voce )?(?:conseguiu )?(?:perceber|percebeu|viu) que (?:eu )?(?:mudei|troquei) de (?:aba|app|aplicativo|janela)|o que (?:voce )?esta vendo agora)\b/.test(s))return true;
- if(sharing&&/^(?:lia[, ]+)?(?:o que significa (?:esse|este) erro|(?:me )?ajud[ae] (?:a )?preencher (?:esse|este) formulario|(?:me )?explique (?:essa|esta) pagina)\b/.test(s))return true;
- if(sharing&&/^(?:lia[, ]+)?(?:onde (?:eu )?preciso clicar|o que (?:eu )?estou vendo agora|(?:me )?ajud[ae] (?:a |aqui )?preencher (?:este|esse) formulario|(?:me )?(?:explic[aer]+|analis[aer]+) (?:esse|este) (?:erro|codigo))\b/.test(s))return true;
- if(/^(?:lia[, ]+)?(?:onde (?:eu )?clic[oar]|o que (?:voce )?(?:esta vendo|ve|aparece|apareceu)|o que (?:eu )?faco agora|qual (?:e )?o proximo passo)\b/.test(s))return true;
- return /\b(?:tela|aba|janela|pagina)\b/.test(s)&&/\b(?:minha|essa|esta|nessa|nesta|aqui|outra|compartilhad[ao]|na tela|da tela|na aba|da aba)\b/.test(s)&&/\b(?:olh\w*|vej\w*|ver|analis\w*|lei[ao]|leia|observ\w*|mostr\w*|ajud\w*|explic\w*|o que|qual|como|onde|consegue|esta|tem)\b/.test(s);
-}
+export {screenQuestion,declinesScreen} from './lia-screen-intent.mjs?v=67';
 export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=globalThis.document,notify=()=>{}}={}){
  let stream=null,video=null,generation=0,pending=false;
  const availability=()=>captureAvailability(media,doc);
@@ -60,20 +52,45 @@ export function createScreenShare({media=globalThis.navigator?.mediaDevices,doc=
    stop();notify({active:false,pending:false,...captureFailure(error)});return false;
   }
  }
- function frame(){
-  if(!active()||stream.getVideoTracks().some(t=>t.muted)||!video||video.readyState<2||!video.videoWidth||!video.videoHeight)throw Error('A tela não está disponível. Compartilhe uma aba e tente novamente.');
-  const c=doc.createElement('canvas'),ratio=Math.min(1,1440/Math.max(video.videoWidth,video.videoHeight));
-  c.width=Math.max(1,Math.round(video.videoWidth*ratio));c.height=Math.max(1,Math.round(video.videoHeight*ratio));
-  const ctx=c.getContext('2d',{alpha:false});ctx.drawImage(video,0,0,c.width,c.height);
+ function encode(source,width,height){
+  if(!active()||stream.getVideoTracks().some(t=>t.muted)||!width||!height)throw Error('A tela não está disponível. Compartilhe uma aba e tente novamente.');
+  const c=doc.createElement('canvas'),ratio=Math.min(1,1440/Math.max(width,height));
+  c.width=Math.max(1,Math.round(width*ratio));c.height=Math.max(1,Math.round(height*ratio));
+  const ctx=c.getContext('2d',{alpha:false});ctx.drawImage(source,0,0,c.width,c.height);
   let image=c.toDataURL('image/jpeg',0.82);
-  if(image.length>380000){c.width=Math.max(1,Math.round(c.width*.7));c.height=Math.max(1,Math.round(c.height*.7));ctx.drawImage(video,0,0,c.width,c.height);image=c.toDataURL('image/jpeg',.65);}
+  if(image.length>380000){c.width=Math.max(1,Math.round(c.width*.7));c.height=Math.max(1,Math.round(c.height*.7));ctx.drawImage(source,0,0,c.width,c.height);image=c.toDataURL('image/jpeg',.65);}
   c.width=c.height=1;
   if(!image.startsWith('data:image/jpeg;base64,')||image.length>380000)throw Error('A captura excedeu o limite. Compartilhe uma janela menor.');
   return image;
  }
+ function frame(){
+  if(!video||video.readyState<2)throw Error('A tela não está disponível. Compartilhe uma aba e tente novamente.');
+  return encode(video,video.videoWidth,video.videoHeight);
+ }
+ // When the tab is hidden its video may not repaint. Read one new frame
+ // from the authorized track. Dispose of late results after a timeout.
+ async function grab(track){
+  let timer,expired=false;
+  try{
+   const request=new ImageCapture(track).grabFrame().then(bitmap=>{
+    if(expired){bitmap.close();return null;}
+    return bitmap;
+   });
+   return await Promise.race([request,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500);})]);
+  }catch{return null;}
+  finally{expired=true;clearTimeout(timer);}
+ }
  async function freshFrame(){
   if(!active())throw Error('Compartilhamento encerrado.');
-  const token=generation,source=video;
+  const token=generation,source=video,track=stream.getVideoTracks()[0];
+  if(track.muted)throw Error('A captura está pausada. Retome o compartilhamento e pergunte de novo.');
+  if(doc.hidden&&typeof ImageCapture==='function'){
+   const bitmap=await grab(track);
+   try{
+    if(token!==generation||source!==video||!active()||track.muted)throw Error('Compartilhamento alterado. Faça a pergunta novamente.');
+    if(bitmap)return encode(bitmap,bitmap.width,bitmap.height);
+   }finally{bitmap?.close();}
+  }
   // Require a newly decoded frame where supported. A suspended tab may not deliver one.
   if(typeof source?.requestVideoFrameCallback==='function'){
    const fresh=await new Promise(resolve=>{
