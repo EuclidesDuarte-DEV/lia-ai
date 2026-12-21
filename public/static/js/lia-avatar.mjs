@@ -8,7 +8,7 @@ const files = {
 
 export class LiaAvatar {
   constructor(portrait) {
-    this.root=portrait; this.phase='idle'; this.thought='reflecting'; this.clips=new Map();
+    this.root=portrait; this.parked=false; this.phase='idle'; this.thought='reflecting'; this.clips=new Map();
     this.buffers=new Map(); this.serial=0; this.neural=portrait.querySelector('#neuralVideo');
     for(const [key,file] of Object.entries(files)){
       const clip=key==='idle'?portrait.querySelector('#clipA'):key==='speaking'?portrait.querySelector('#clipB'):document.createElement('video');
@@ -65,7 +65,18 @@ export class LiaAvatar {
     Promise.resolve(clip.play()).then(()=>{
       if(generation!==this.serial||key!==this.active||clip.paused){if(clip!==this.shown&&clip!==this.pending)this.park(clip);return;}
       this.promote(clip,key);
-    }).catch(()=>{if(generation===this.serial)this.pending=null;if(clip!==this.shown)this.park(clip);});
+    }).catch(()=>{
+      if(generation!==this.serial){
+        if(clip!==this.shown&&clip!==this.pending)this.park(clip);
+        return;
+      }
+      this.pending=null;
+      // On a failed change of expression, don't leave an earlier speaking
+      // loop running. A failed buffer swap can keep the current expression.
+      if(this.shown?.dataset.avatarKey!==key){
+        this.shown=null;this.settle();
+      }else if(clip!==this.shown)this.park(clip);
+    });
   }
   maybeLoop(clip){
     const key=clip.dataset.avatarKey;
@@ -92,11 +103,14 @@ export class LiaAvatar {
     if(phase==='idle'||phase==='listening'){clearTimeout(this.voiceTimer);this.voiceTimer=null;this.vocal=false;}
     this.render();
   }
-  // Use the same speech clock as the original portrait, but suspend its
-  // looping decoders while the interactive character owns the presentation.
-  useCharacter(character){
-    if(this.character===character)return;
+  // The dock can keep the original playing in place. Only park the clips
+  // when a still takes over, e.g. when minimized or with reduced motion.
+  useCharacter(character,suspend=true){
+    const parked=!!character&&suspend;
+    if(this.character===character&&this.parked===parked)return;
     this.character=character;
+    if(this.parked===parked){this.render();return;}
+    this.parked=parked;
     ++this.serial;clearTimeout(this.fadeTimer);
     this.frameClip?.cancelVideoFrameCallback?.(this.frameHandle);
     this.pending=this.shown=this.active=null;
@@ -106,13 +120,14 @@ export class LiaAvatar {
   mirror(character){
     this.mirrorCharacter=character;
     character.update(this.phase,!!(this.vocal||this.neuralPlaying));
-    return ()=>{if(this.mirrorCharacter===character)this.mirrorCharacter=null;};
+    const detach=character.follow?.(()=>this.shown);
+    return ()=>{detach?.();if(this.mirrorCharacter===character)this.mirrorCharacter=null;};
   }
   render(){
     this.mirrorCharacter?.update(this.phase,!!(this.vocal||this.neuralPlaying));
     if(this.character){
       this.character.update(this.phase,!!(this.vocal||this.neuralPlaying));
-      return;
+      if(this.parked)return;
     }
     const listening=this.expressive?['listening','attentive','engaged'][this.expression]||'listening':'listening';
     const resting=this.phase==='thinking'?this.thought:this.phase==='listening'?listening:'idle';

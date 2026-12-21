@@ -8,14 +8,14 @@ function hook(before,after){
  if(js.split(before).length!==2)throw Error('Unexpected programming hook '+before);
  js=js.replace(before,()=>after);
 }
-html=html.replace('creative64','creative64-code65')
+html=html.replace('creative64','creative64-code65-face66')
  .replace('</head>','<link rel="stylesheet" href="/static/css/lia-code.css?v=65"></head>')
  .replace('<div data-menu></div>',()=>'<div data-menu></div>'+read('tools/code.html'))
  .replaceAll(/id="(?:chatFileInput|fileInput)"[^>]*?accept="([^"]*)"/g,(item,accept)=>{
   const types=[...new Set([...accept.split(','),...sourceAccept.split(',')])];
   return item.replace(accept,types.join(','));
  });
-if(!html.includes('id="devSource"')||!html.includes('creative64-code65'))throw Error('Missing programming UI');
+if(!html.includes('id="devSource"')||!html.includes('creative64-code65-face66'))throw Error('Missing programming UI');
 writeFileSync(page,html);
 
 js="import {codeIntent,sourceFile,hasCredential} from './lia-code.mjs?v=65';\n"+

@@ -105,3 +105,41 @@ test('the interactive avatar and Document PiP follow playback independently of t
  assert.deepEqual(window.at(-1),['speaking',true]);
  a.useCharacter(null);await Promise.resolve();assert.match(a.root.dataset.avatarSrc,/lia-parada/);
 });
+
+test('the companion follows the original avatar across playback, minimize, restore and close',async t=>{
+ const a=avatar(t),dock={update(){}};
+ let source,detached=false;
+ await Promise.resolve();
+ const first=a.shown;
+ const close=a.mirror({update(){},follow(read){source=read;return ()=>{detached=true;};}});
+ a.useCharacter(dock,false);
+ assert.equal(source(),first);
+ for(const [phase,vocal,file] of [
+  ['listening',false,'lia-ouvindo.mp4'],['thinking',false,'lia-pensando-mudo.mp4'],
+  ['speaking',true,'lia-falando.mp4'],['idle',false,'lia-parada.mp4']
+ ]){
+  a.setMode(phase);a.setVoice(vocal,true);await Promise.resolve();
+  assert.equal(source(),a.shown);
+  assert.equal(source().dataset.source,'/static/videos/'+file);
+  assert.ok(source().muted&&!source().paused);
+ }
+ a.useCharacter(dock,true);
+ assert.equal(source(),null);
+ assert.ok([...a.clips.values()].every(c=>c.paused));
+ a.useCharacter(dock,false);await Promise.resolve();
+ assert.equal(source(),first);
+ close();assert.ok(detached);assert.equal(a.mirrorCharacter,null);
+ a.useCharacter(null);assert.equal(a.shown,first);
+});
+
+test('a failed expression switch stops the old talking loop and reveals the portrait',async t=>{
+ const a=avatar(t);await Promise.resolve();
+ a.setMode('speaking');a.setVoice(true);await Promise.resolve();
+ const talking=a.shown;
+ a.clips.get('idle').play=async()=>{throw Error('Playback blocked');};
+ a.setMode('idle');await Promise.resolve();await Promise.resolve();
+ assert.equal(a.shown,null);assert.equal(talking.paused,true);
+ assert.ok(!talking.classes.has('is-visible'));
+ a.setMode('listening');await Promise.resolve();
+ assert.equal(a.shown,a.clips.get('listening'));
+});

@@ -1,4 +1,4 @@
-import {createCharacter} from './lia-character.mjs?v=64';
+import {floatingCharacter,portraitPhoto} from './lia-character.mjs?v=66';
 import {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';
 // Native auto-PiP on tab switch, subject to browser eligibility and permission.
 export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false,autoEnabled=()=>true,micLabel,stopButton,onMic,onStop,onClose,onSend,readout,stateLabel,screenControls=null,answerSource=null}){
@@ -25,7 +25,7 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
    // Some PiP surfaces cannot load resources from about:blank. Copy from
    // the opener into the destination realm, with a link fallback for old engines.
    async function sheet(name){
-    const href=new URL('/static/css/lia-'+name+'.css?v=64',location.origin).href;
+    const href=new URL('/static/css/lia-'+name+'.css?v=66',location.origin).href;
     try{
      if(!win.CSSStyleSheet||!('adoptedStyleSheets' in d))throw Error();
      const res=await fetch(href,{mode:'same-origin'});
@@ -45,14 +45,12 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
    const close=make('button','×');close.type='button';close.setAttribute('aria-label','Fechar LIA flutuante');close.onclick=()=>{finish(true);win.close();};head.append(make('strong','LIA AI'),close);
    const stage=make('div','','lia-float-stage');
    if(screenControls?.character){
-    void sheet('companion');
-    const avatar=createCharacter(d);
+    const avatar=floatingCharacter(d,portrait);
     stage.append(avatar.node);
     releaseAvatar=screenControls.character(avatar);
    }else{
-    const image=make('img','','lia-float-avatar');
-    image.src=portrait.querySelector('img.poster')?.src||new URL('/static/img/lia-lovable-poster.jpg',location.origin).href;
-    image.alt='Avatar original da LIA';stage.append(image);
+    const image=portraitPhoto(d,portrait);
+    image.className='lia-float-avatar';stage.append(image);
    }
    const state=make('p','','lia-float-state');state.setAttribute('role','status');
    const controls=make('div','','lia-float-buttons'),mic=make('button'),stop=make('button','Interromper');mic.type=stop.type='button';mic.onclick=onMic;stop.onclick=onStop;controls.append(mic,stop);

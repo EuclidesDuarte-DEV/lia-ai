@@ -1,4 +1,4 @@
-import {createCharacter} from './lia-character.mjs?v=64';
+import {characterState,portraitPhoto} from './lia-character.mjs?v=66';
 import {voiceGuide} from './lia-voice-guide.mjs?v=64';
 import {createSites} from './lia-sites.mjs?v=25b';
 import {clampPosition} from './lia-away.mjs?v=23';
@@ -61,7 +61,7 @@ export function installCompanion({dom, state, avatar, away, floating, onChange, 
    <button type="button" data-action="more" aria-expanded="false">Opções</button>
   </div>
   <div class="lia-dock-tools" hidden>
-   <button type="button" data-action="style">Usar rosto original</button>
+   <button type="button" data-action="style">Mostrar retrato inteiro</button>
    <div class="lia-voice-guide">
     <p>Escolha Tela inteira para mudar de aplicativo. Diga “LIA” e a pergunta para enviar sua fala em texto e uma imagem atual da tela escolhida. Evite dados privados. O navegador pode processar a voz online e pausar a escuta em outras abas. Diga “LIA, encerrar” para desligar o microfone e a captura.</p>
     <button type="button" data-action="guide">Autorizar voz com tela</button>
@@ -108,20 +108,21 @@ export function installCompanion({dom, state, avatar, away, floating, onChange, 
  const button = name => get('[data-action="'+name+'"]');
  const tools=get('.lia-dock-tools'), log=get('.lia-dock-log'), notice=get('.lia-dock-notice');
  const field=get('textarea'), preview=get('.lia-dock-print'), face=get('.lia-dock-face');
- const character=createCharacter();
+ const character=characterState(face);
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ motion.addEventListener('change',()=>{if(home)display();});
  const write=button('write'),faceState=get('.lia-face-state');
- write.append(character.node);
  let original=false;
  function display(){
   const useOriginal=original||away?.phase()==='manual';
   panel.dataset.original=String(useOriginal);
-  if(home)avatar.useCharacter(useOriginal?null:character);
-  button('style').textContent=original?'Usar avatar interativo':'Usar rosto original';
+  if(home)avatar.useCharacter(character,panel.hidden||motion.matches&&away?.phase()!=='manual');
+  button('style').textContent=original?'Aproximar rosto':'Mostrar retrato inteiro';
  }
  const restore=document.createElement('button');
  restore.type='button';restore.className='lia-dock-reopen';restore.hidden=true;
- const bubble=createCharacter(),chipText=document.createElement('span');
- restore.append(bubble.node,chipText);restore.setAttribute('aria-label','Retomar conversa com a LIA');
+ const bubble=portraitPhoto(document,portrait),chipText=document.createElement('span');
+ restore.append(bubble,chipText);restore.setAttribute('aria-label','Retomar conversa com a LIA');
  const guide=voiceGuide({share:screen,status,ask:askFrame,
   chat:text=>{
    const reason=blocked(text);
@@ -311,7 +312,6 @@ export function installCompanion({dom, state, avatar, away, floating, onChange, 
   const activity=state.recognitionRunning&&!state.busy&&mood!=='speaking'?'Ouvindo':mood==='speaking'?'Falando':state.busy||pending||state.phase==='thinking'?'Pensando':state.voiceWanted?'Conectando…':'Pronta para conversar';
   get('.lia-grip span').textContent=guide.current()?(guide.voiceOnly()?'Só voz · sem tela':'Voz e tela ativas'):live?label:activity;
   faceState.textContent=guide.current()?'Diga “LIA” e a pergunta':document.activeElement===field?'Escrevendo…':activity;
-  bubble.update(state.phase,mood==='speaking');
   get('.lia-voice-guide').hidden=!screen.supported()&&!live;
   const canHear=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
   get('.lia-listen-only').hidden=screen.supported()||live||!canHear;

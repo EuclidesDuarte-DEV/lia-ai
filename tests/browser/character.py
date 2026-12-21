@@ -1,4 +1,6 @@
 """Avatar, typing and hands-free screen questions without any real capture."""
+import os
+from pathlib import Path
 from playwright.sync_api import expect
 
 
@@ -35,7 +37,12 @@ def exercise_character(page, host, calls, capture):
     page.set_viewport_size({"width":390,"height":844})
     page.goto(host+"/conversar", wait_until="load")
     loc("button.lia-primary-accompany").click()
-    expect(dock.locator(".lia-character").first).to_be_visible()
+    avatar=dock.locator(".lia-character #portrait")
+    expect(avatar).to_be_visible()
+    poster=avatar.locator("img.poster")
+    expect(poster).to_be_visible()
+    assert poster.evaluate("img=>img.src.endsWith('/static/img/lia-lovable-poster.jpg')&&img.naturalWidth>0")
+    assert dock.locator(".lia-character svg").count()==0
     expect(field).to_be_visible()
     assert page.evaluate("!mics&&!pipCalls&&!shares")
     capture("avatar-mobile")
@@ -51,6 +58,11 @@ def exercise_character(page, host, calls, capture):
             assert rect and rect['x']>=0 and rect['y']>=0 and rect['x']+rect['width']<=w+1 and rect['y']+rect['height']<=h+1,(w,h,rect)
     page.set_viewport_size({"width":390,"height":844})
     action("min").click()
+    chip=loc(".lia-dock-reopen img")
+    expect(chip).to_be_visible()
+    assert chip.evaluate("img=>img.src")==poster.evaluate("img=>img.src")
+    assert avatar.evaluate("node=>Array.from(node.querySelectorAll('.clip')).every(c=>c.paused)")
+    capture("avatar-minimized")
     loc(".lia-dock-reopen").click()
     expect(field).to_have_value(draft)
     action("more").click()
@@ -133,9 +145,28 @@ def exercise_window(page, host, calls):
     win=opened.value
     win.set_default_timeout(5800)
     win.set_viewport_size({"width":420,"height":560})
-    expect(win.locator(".lia-character")).to_be_visible()
+    face=win.locator(".lia-character")
+    expect(face).to_be_visible()
+    expect(face.locator(".lia-face-frame")).to_be_visible()
+    assert face.locator("svg").count()==0
     win.wait_for_function("getComputedStyle(document.querySelector('.lia-float-root')).display==='flex'")
     assert site.evaluate("!mics") and win.locator("video").count()==0
+    # Some Document PiP engines cannot fetch a standalone poster. Verify
+    # the actual pixels from the chat's original, including in a narrow window.
+    win.emulate_media(reduced_motion="reduce")
+    win.set_viewport_size({"width":306,"height":464})
+    expect(face).to_have_attribute("data-frame","poster")
+    expected=site.locator("#portrait img.poster").evaluate("""img=>{
+      const c=document.createElement('canvas');c.width=360;c.height=640;
+      const ctx=c.getContext('2d');ctx.drawImage(img,0,0,360,640);
+      return [...ctx.getImageData(155,172,3,3).data];
+    }""")
+    actual=face.locator(".lia-face-frame").evaluate("c=>[...c.getContext('2d').getImageData(155,172,3,3).data]")
+    assert actual==expected and actual[3]==255
+    win.set_viewport_size({"width":420,"height":560})
+    win.emulate_media(reduced_motion="no-preference")
+    if site.evaluate("!!document.querySelector('#clipA').canPlayType('video/mp4; codecs=\"avc1.42E01E\"')"):
+        expect(face).to_have_attribute("data-frame","live")
     win.locator("input").fill("Rascunho")
     page.bring_to_front()
     expect(win.locator("input")).to_have_value("Rascunho")
@@ -151,10 +182,18 @@ def exercise_window(page, host, calls):
     win.locator(".lia-float-guide").click()
     win.locator(".lia-float-consent button").click()
     site.wait_for_function("mics===1")
+    expect(face).to_have_attribute("data-mood","listening")
     site.evaluate("document.querySelector('#cloudVoiceToggle').checked=false;mic.say('Lia, qual é o próximo passo?')")
     site.wait_for_function("mics===2")
     assert len(frames)==1 and frames[0]["question"]=="qual é o próximo passo?"
     expect(win.locator(".lia-float-answer-text")).to_contain_text("Você pode continuar.")
+    expect(win.locator("input")).to_have_value("Rascunho")
+    if os.getenv("LIA_TEST_SCREENSHOTS"):
+        win.screenshot(path=str(Path(os.environ["LIA_TEST_SCREENSHOTS"])/"avatar-desktop.png"))
+    win.locator(".lia-float-expand").click()
+    expect(face).to_be_hidden()
+    win.locator(".lia-float-expand").click()
+    expect(face).to_be_visible()
     expect(win.locator("input")).to_have_value("Rascunho")
     win.locator(".lia-float-guide").click()
     win.wait_for_function("sel.getTracks()[0].readyState==='ended'")

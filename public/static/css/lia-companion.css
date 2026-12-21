@@ -141,41 +141,23 @@
 .lia-interface #liaDock[data-full=true]{border:0;border-radius:0;padding:max(10px,env(safe-area-inset-top)) max(13px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(13px,env(safe-area-inset-left))}
 #liaDock header{border:0;background:none;min-width:0;min-height:40px}
 #liaDock header button{display:grid;place-items:center;padding:2px;min-width:36px;width:36px;min-height:36px;font-size:19px;border-radius:50%;background:var(--page);border:1px solid var(--line);color:var(--ink)}
-#liaDock svg:not(.lia-character svg){width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#liaDock svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #liaDock .lia-grip{min-width:0;padding-left:6px;overflow:hidden}
 #liaDock .lia-grip strong{font:700 18px/1.2 system-ui;letter-spacing:-.04em;display:flex;gap:7px;align-items:center}
 #liaDock .lia-grip strong:after{content:'';display:inline-block;width:7px;height:7px;background:#17a478;border-radius:50%}
 #liaDock[data-live=true] .lia-grip strong:after{background:#f06848}
 #liaDock .lia-grip span{font-size:11px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-#liaDock .lia-dock-face{position:relative;flex:0 1 34%;min-height:84px;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 92%,#fff9,transparent 60%),linear-gradient(129deg,#e2d9ff,#f5eafe 54%,#d2eef7);border-radius:19px}
-body[data-theme=dark] #liaDock .lia-dock-face{background:radial-gradient(ellipse at 55% 76%,#9574c8,#30224c 80%)}
-#liaDock .lia-dock-face:before,#liaDock .lia-dock-face:after{content:'';width:135px;height:135px;border-radius:50%;position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);border:1px solid #fff9;z-index:-1}
-#liaDock .lia-dock-face:after{width:202px;height:202px;border-color:#fff7}
+#liaDock .lia-dock-face{position:relative;flex:0 1 34%;min-height:84px;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:#312933;border-radius:19px}
+#liaDock .lia-dock-face::before{content:"";position:absolute;inset:-24px;background:center 32%/cover url("/static/img/lia-lovable-poster.jpg");filter:blur(18px) brightness(.78)}
+#liaDock .lia-dock-face #portrait{background:transparent;position:absolute;inset:0;border-radius:0}
+#liaDock[data-original=false] #portrait{pointer-events:none}
+#liaDock[data-original=false] #portrait :is(.speech-state,.portrait-gradient){display:none}
+#liaDock[data-original=false] #portrait :is(img.poster,video.clip,video.neural){height:158%;width:auto;max-width:100%;left:50%;transform:translateX(-50%);object-position:50% 0!important;mask-image:linear-gradient(90deg,transparent,#000 12% 88%,transparent)}
+#liaDock[data-compact=true] #portrait :is(img.poster,video.clip,video.neural){width:100%;height:100%;mask-image:none;object-fit:cover!important;object-position:center 27%!important}
 #liaDock [data-action=write]{position:absolute;inset:0;display:block;z-index:1;width:100%;height:100%;min-height:0;background:transparent;padding:0;border:0}
 #liaDock .lia-face-state{position:absolute;left:12px;bottom:9px;font:600 11px/1.4 system-ui;border-radius:20px;padding:5px 9px;color:#352750;background:#ffffffdc;pointer-events:none;z-index:2}
 #liaDock[data-typing=true] .lia-face-state{visibility:hidden}
-#liaDock[data-original=false] #portrait,#liaDock[data-original=true] [data-action=write],#liaDock[data-original=true] .lia-face-state{display:none!important}
-.lia-character{width:100%;height:100%;overflow:hidden}
-.lia-character svg{display:block;width:100%;height:100%;overflow:visible}
-.lia-character .lc-head{transform-origin:120px 167px;animation:lia-rest 6s ease-in-out infinite}
-.lia-character .lc-blink,.lia-character .lc-lid{transform-origin:90px 109px;animation:lia-blink 5.6s linear infinite}
-.lia-character .lc-lid{animation-name:lia-lid}
-.lia-character .lc-say{display:none}
-.lia-character[data-mood=speaking] .lc-say{display:block;transform-origin:120px 141px;animation:lia-articulate .39s linear infinite}
-.lia-character[data-mood=speaking] .lc-smile{display:none}
-.lia-character .lc-brow,.lia-character .lc-iris{transition:transform .26s ease}
-.lia-character[data-mood=thinking] .lc-iris{transform:translate(calc(2.5px * var(--side)),-2px)}
-.lia-character[data-mood=thinking] .lc-head{animation:lia-think 3s ease-in-out infinite}
-.lia-character[data-mood=listening] .lc-brow{transform:translateY(-3px)}
-.lia-character[data-mood=listening] .lc-head{animation:lia-attend 3.2s ease-in-out infinite}
-#liaDock[data-typing=true] .lia-character[data-mood=idle] .lc-iris{transform:translateY(2.2px)}
-@keyframes lia-rest{0%,100%{transform:rotate(-1.3deg)}50%{transform:translateY(1.6px) rotate(1.3deg)}}
-@keyframes lia-attend{0%,100%{transform:rotate(-2deg)}55%{transform:translateY(2px) rotate(-6deg)}}
-@keyframes lia-think{0%,100%{transform:rotate(2deg)}50%{transform:rotate(5deg)}}
-@keyframes lia-blink{0%,37%,41%,93%,97%,100%{transform:scaleY(1)}39%,95%{transform:scaleY(.03)}}
-@keyframes lia-lid{0%,38%,40%,94%,96%,100%{opacity:0}39%,95%{opacity:1}}
-@keyframes lia-articulate{0%,100%{transform:scale(.95,.55)}27%{transform:scale(.75,1.14)}55%{transform:scale(1,.32)}80%{transform:scale(.94,.9)}}
-@media(prefers-reduced-motion:reduce){.lia-character *{animation:none!important;transition:none!important}.lia-character .lc-lid{display:none}}
+#liaDock[data-away=manual] [data-action=write],#liaDock[data-original=true] .lia-face-state{display:none!important}
 #liaDock .lia-dock-actions{gap:5px}
 #liaDock .lia-dock-actions button{border-radius:12px;min-height:40px;font-size:12px;font-weight:600;background:var(--page);border:1px solid var(--line);padding:5px 2px}
 #liaDock .lia-dock-actions button[aria-pressed=true],#liaDock .lia-dock-actions button[aria-expanded=true]{background:var(--soft);color:var(--accent)}
@@ -200,14 +182,12 @@ body[data-theme=dark] #liaDock .lia-dock-face{background:radial-gradient(ellipse
 #liaDock:has(.lia-dock-tools:not([hidden])) :is(.lia-dock-face,.lia-dock-log,.lia-dock-print){display:none}
 #liaDock .lia-dock-print img{width:36px;height:36px}
 .lia-interface .lia-dock-reopen{min-height:54px;display:flex;align-items:center;gap:6px;padding:3px 14px 3px 3px;background:var(--panel);color:var(--ink);border-color:var(--line)}
-.lia-dock-reopen .lia-character{width:47px;height:47px;border-radius:50%;background:#e2d9ff}
-.lia-dock-reopen .lia-character svg{transform:scale(1.27);transform-origin:50% 40%}
+.lia-dock-reopen .lia-face-photo{display:block;width:47px;height:47px;border-radius:50%;object-fit:cover;object-position:center 27%}
 .lia-interface #liaDock[data-side=true]:not(:has(.lia-dock-tools:not([hidden]))){padding-left:calc(var(--face-w) + max(22px,env(safe-area-inset-left)))}
 #liaDock[data-side=true] .lia-face-state{left:5px;right:5px;text-align:center}
 .lia-interface #liaDock[data-compact=true]{gap:5px;padding:7px}
 #liaDock[data-compact=true] header{padding-left:46px;gap:3px;min-height:44px}
 #liaDock[data-compact=true] .lia-dock-face{display:grid;position:absolute;inset:8px auto auto 8px;width:44px;height:44px;min-height:0;border-radius:50%}
-#liaDock[data-compact=true] .lia-dock-face .lia-character svg{transform:scale(1.26);transform-origin:50% 40%}
 #liaDock[data-compact=true] :is(.lia-face-state,.lia-grip span){display:none}
 #liaDock[data-compact=true] .lia-dock-actions button{min-height:34px;font-size:11px}
 #liaDock[data-compact=true]:has(.lia-dock-tools:not([hidden])) header{padding-left:0}
