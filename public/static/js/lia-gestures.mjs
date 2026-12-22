@@ -136,6 +136,24 @@ export function mobilePointer(){
  };
 }
 
+// Prefer the visible control closest to the cursor, including when finger tracking jitters.
+export function gestureHitTarget(doc,x,y,radius=38){
+ const el=doc.elementFromPoint(x,y);
+ const selector='button,a[href],input,select,textarea,[role="button"],[tabindex]:not([tabindex="-1"])';
+ const valid=node=>node&&!node.disabled&&!node.closest('#gestureMobileDock,#gestureMobilePointer')&&node.getClientRects().length>0;
+ const direct=el?.closest(selector);
+ if(valid(direct))return direct;
+ let best=null,score=radius*radius;
+ for(const node of doc.querySelectorAll('#liaGestureTabs button,#liaGestureTabs input,button,a[href],[role="button"]')){
+  if(!valid(node))continue;
+  const r=node.getBoundingClientRect();
+  if(r.width===0||r.height===0)continue;
+  const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom);
+  const dist=dx*dx+dy*dy;
+  if(dist<score){score=dist;best=node;}
+ }
+ return best;
+}
 export function setupGestures(by){
  const intro=by('gestureIntro'),stage=by('gestureStage'),canvas=by('gestureView'),video=by('gestureVideo');
  const button=by('gestureStart'),feedback=by('gestureStatus'),initial=feedback.textContent;
@@ -217,15 +235,15 @@ export function setupGestures(by){
         pointer.style.left=px+'px';pointer.style.top=py+'px';
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         const target=document.elementFromPoint(px,py);
-        const clickable=target?.closest('button,a,input,select,textarea,[role="button"],[tabindex]');
+        const clickable=gestureHitTarget(document,px,py);
         diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
         pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
         if(position.click){
          diagnostic.textContent='Clique detectado';
-         if(target&&!target.closest('#gestureMobileDock,#gestureMobilePointer')){
+         if(!target?.closest('#gestureMobileDock,#gestureMobilePointer')){
           const actionable=clickable;
           if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.tagName).trim().slice(0,25);}
-          else if(target.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
+          else if(target?.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
          }
         }
        }else diagnostic.textContent='Mostre o indicador à câmera';

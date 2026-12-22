@@ -4,7 +4,7 @@ import {speakLocal} from './lia-browser-voice.mjs?v=voice45-avatar1';
 import {compareFPS,gamePlan,shotPlan,guidanceLevel} from './lia-guidance.mjs?v=63';
 import {setupLocal,downloadLocal} from './lia-local-ui.mjs?v=63';
 
-import {setupGestures} from './lia-gestures.mjs?v=78';
+import {setupGestures} from './lia-gestures.mjs?v=79';
 
 const modes=[
  ['programming','Programação','Crie ou revise código e teste um banco SQLite.','M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18'],
