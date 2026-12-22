@@ -103,36 +103,24 @@ function paint(ctx,video,landmarks,exercise,now){
 
 
 export function mobilePointer(){
- let anchor=null,started=0,fired=false,last=null,pressed=false,smoothed=null;
+ let last=null,smoothed=null,pressed=false,pinchStart=0,clicked=false;
  return (hand,now)=>{
   if(!hand||hand.length!==21||(last!==null&&now-last>700)){
-   anchor=null;started=0;fired=false;pressed=false;smoothed=null;last=now;return null;
+   last=now;smoothed=null;pressed=false;pinchStart=0;clicked=false;return null;
   }
   last=now;
-  const tip=hand[8],base=hand[6];
-  const scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
-  if(scale<.055){anchor=null;started=0;pressed=false;return null;}
-  // Camera preview is mirrored; landmarks are not.
+  const tip=hand[8],scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
+  if(scale<.055)return null;
   const x=Math.max(0,Math.min(1,(.82-tip.x)/.64)),y=Math.max(0,Math.min(1,(tip.y-.12)/.72));
   if(!smoothed)smoothed={x,y};
-  smoothed.x=smoothed.x*.64+x*.36;
-  smoothed.y=smoothed.y*.64+y*.36;
-  const pinch=distance(tip,hand[4])/scale;
-  const pinched=pinch<.48;
-  const released=pinch>.65;
-  const pointing=tip.y<base.y+.16*scale;
-  if(!pointing&&!pinched&&!pressed){anchor=null;started=0;fired=false;return {x:smoothed.x,y:smoothed.y,click:false,pinched:false,progress:0};}
-  if(!anchor){anchor={...smoothed};started=now;fired=false;}
-  const movement=Math.hypot(smoothed.x-anchor.x,smoothed.y-anchor.y);
-  // Ignore camera jitter; reset dwell only for deliberate movement.
-  if(movement>.065){anchor={...smoothed};started=now;fired=false;}
+  smoothed.x=smoothed.x*.64+x*.36;smoothed.y=smoothed.y*.64+y*.36;
+  const ratio=distance(tip,hand[4])/scale;
+  const pinched=pressed?ratio<.63:ratio<.38;
   let click=false;
-  if(pinched&&!pressed){pressed=true;}
-  if(pressed&&released){click=true;pressed=false;fired=true;started=now;}
-  // Explicit pinch-and-release only: dwell clicked unrelated buttons while navigating.
-  // New click only after a deliberate pointer movement or a new pinch.
-  if(released&&!pressed&&movement>.065)fired=false;
-  return {x:smoothed.x,y:smoothed.y,click,pinched,progress:pressed?1:0};
+  if(pinched&&!pressed){pressed=true;pinchStart=now;clicked=false;}
+  else if(!pinched&&pressed){pressed=false;pinchStart=0;clicked=false;}
+  if(pressed&&!clicked&&now-pinchStart>=1500){click=true;clicked=true;}
+  return {x:smoothed.x,y:smoothed.y,click,pinched:pressed,progress:pressed?Math.min(1,(now-pinchStart)/1500):0};
  };
 }
 
@@ -278,10 +266,10 @@ export function setupGestures(by){
         pointer.style.setProperty('--progress',Math.round(hold.progress*100)+'%');
         if(now-lastScroll>650)diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
         pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
-        if(position.click||hold.click){
+        if(position.click){
          diagnostic.textContent='Clique detectado';
          if(!target?.closest('#gestureMobileDock,#gestureMobilePointer')){
-          const actionable=hold.click?clickable:(pinchTarget&&pinchTarget.isConnected?pinchTarget:null);
+          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
           pinchTarget=null;
           if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.tagName).trim().slice(0,25);}
           else if(target?.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
