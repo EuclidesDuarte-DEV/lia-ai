@@ -280,22 +280,38 @@ export function setupGestures(by){
         pointer.style.left=px+'px';pointer.style.top=py+'px';
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         const target=document.elementFromPoint(px,py);
-        // Auto-scroll continuously when the hand cursor reaches the top/bottom zone.
-        // Never scroll during a pinch: that gesture is reserved for clicking.
-        if(!position.pinched&&now-lastScroll>=85&&(position.y>.82||position.y<.18)){
-         const direction=position.y>.82?1:-1;
-         const intensity=direction>0?(position.y-.82)/.18:(.18-position.y)/.18;
-         const activeDialog=[...document.querySelectorAll('dialog[open]')].at(-1);
-         const tabsContent=document.querySelector('#liaGestureTabs:not([hidden]) .lia-tabs-content');
-         const candidates=[activeDialog,tabsContent,...document.querySelectorAll('.mode-body'),document.scrollingElement].filter(Boolean);
-         // Prefer the actual scrollable content, not an unrelated element under the camera dock.
-         const scrollable=candidates.find(el=>{
-          const style=getComputedStyle(el);
-          return el.scrollHeight>el.clientHeight+8&&style.overflowY!=='hidden'&&style.display!=='none';
-         });
-         if(scrollable){
-          const amount=direction*Math.round(12+30*Math.min(1,intensity));
-          scrollable.scrollBy({top:amount,behavior:'instant'});
+        // Scroll the actual visible page, including a same-origin active browser tab.
+        // Scroll in small repeated steps so the movement stops as soon as the hand leaves the edge.
+        if(!position.pinched&&now-lastScroll>=85&&(position.y>.80||position.y<.20)){
+         const direction=position.y>.80?1:-1;
+         const intensity=direction>0?(position.y-.80)/.20:(.20-position.y)/.20;
+         const amount=direction*Math.round(14+34*Math.min(1,intensity));
+         const activeFrame=document.querySelector('#liaGestureTabs:not([hidden]) .lia-tabs-content iframe:not([hidden])');
+         let scrolled=false;
+         if(activeFrame){
+          try{
+           const inner=activeFrame.contentDocument;
+           const view=activeFrame.contentWindow;
+           const root=inner?.scrollingElement;
+           if(root&&view&&root.scrollHeight>root.clientHeight+8){
+            const before=root.scrollTop;
+            view.scrollBy(0,amount);
+            scrolled=before!==root.scrollTop;
+           }
+          }catch{/* Cross-origin sites cannot be scrolled through DOM access. */}
+         }
+         if(!scrolled){
+          const activeDialog=[...document.querySelectorAll('dialog[open]')].at(-1);
+          const tabsContent=document.querySelector('#liaGestureTabs:not([hidden]) .lia-tabs-content');
+          const candidates=[activeDialog,tabsContent,...document.querySelectorAll('.mode-body'),document.scrollingElement].filter(Boolean);
+          const scrollable=candidates.find(el=>{
+           const style=getComputedStyle(el);
+           const canMove=direction>0?el.scrollTop+el.clientHeight<el.scrollHeight-4:el.scrollTop>4;
+           return canMove&&style.overflowY!=='hidden'&&style.display!=='none';
+          });
+          if(scrollable){scrollable.scrollBy({top:amount,behavior:'instant'});scrolled=true;}
+         }
+         if(scrolled){
           diagnostic.textContent=direction>0?'Rolagem automática ↓':'Rolagem automática ↑';
           lastScroll=now;
          }
