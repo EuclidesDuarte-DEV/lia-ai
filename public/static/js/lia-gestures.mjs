@@ -113,7 +113,7 @@ export function mobilePointer(){
   const scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
   if(scale<.055){anchor=null;started=0;pressed=false;return null;}
   // Camera preview is mirrored; landmarks are not.
-  const x=Math.max(0,Math.min(1,1-tip.x)),y=Math.max(0,Math.min(1,tip.y));
+  const x=Math.max(0,Math.min(1,(.82-tip.x)/.64)),y=Math.max(0,Math.min(1,(tip.y-.12)/.72));
   if(!smoothed)smoothed={x,y};
   smoothed.x=smoothed.x*.64+x*.36;
   smoothed.y=smoothed.y*.64+y*.36;
@@ -145,6 +145,7 @@ export function setupGestures(by){
  by('gestureOpenTabs').onclick=()=>{tabs.open();if(modal.open)modal.close();};
  const dock=document.createElement('div');dock.id='gestureMobileDock';dock.hidden=true;
  const label=document.createElement('span');label.textContent='LIA Gestos · câmera ativa';dock.append(label);
+ const diagnostic=document.createElement('span');diagnostic.id='gestureClickDiagnostic';diagnostic.setAttribute('aria-live','polite');diagnostic.textContent='Aponte para um botão';dock.append(diagnostic);
  const end=document.createElement('button');end.type='button';end.textContent='Encerrar gestos';dock.append(end);
  document.body.append(dock);
  if(pointer)document.body.append(pointer);
@@ -215,15 +216,19 @@ export function setupGestures(by){
         const px=position.x*innerWidth,py=position.y*innerHeight;
         pointer.style.left=px+'px';pointer.style.top=py+'px';
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
+        const target=document.elementFromPoint(px,py);
+        const clickable=target?.closest('button,a,input,select,textarea,[role="button"],[tabindex]');
+        diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
+        pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
         if(position.click){
-         const target=document.elementFromPoint(px,py);
+         diagnostic.textContent='Clique detectado';
          if(target&&!target.closest('#gestureMobileDock,#gestureMobilePointer')){
-          const actionable=target.closest('button,a,input,select,textarea,[role="button"],[tabindex]');
-          if(actionable&&!actionable.disabled)actionable.click();
+          const actionable=clickable;
+          if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.tagName).trim().slice(0,25);}
           else if(target.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
          }
         }
-       }
+       }else diagnostic.textContent='Mostre o indicador à câmera';
        status('Gestos ativos somente na LIA. Mantenha o indicador por 1,1 s ou junte e solte o polegar e o indicador.');
       }else status(result.hint);
       const count=result.score+' de 3';
