@@ -103,10 +103,10 @@ function paint(ctx,video,landmarks,exercise,now){
 
 
 export function mobilePointer(){
- let last=null,smoothed=null,pressed=false,pinchStart=0,clicked=false,locked=null;
+ let last=null,smoothed=null,pressed=false,pinchStart=0,clicked=false,locked=null,dragged=false,lastDragY=null;
  return (hand,now)=>{
   if(!hand||hand.length!==21||(last!==null&&now-last>700)){
-   last=now;smoothed=null;pressed=false;pinchStart=0;clicked=false;locked=null;return null;
+   last=now;smoothed=null;pressed=false;pinchStart=0;clicked=false;locked=null;dragged=false;lastDragY=null;return null;
   }
   last=now;
   const tip=hand[8],scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
@@ -117,10 +117,13 @@ export function mobilePointer(){
   const ratio=distance(tip,hand[4])/scale;
   const pinched=pressed?ratio<.72:ratio<.45;
   let click=false;
-  if(pinched&&!pressed){pressed=true;pinchStart=now;clicked=false;locked={...smoothed};}
-  else if(!pinched&&pressed){click=now-pinchStart>=120&&now-pinchStart<=3000;pressed=false;pinchStart=0;clicked=false;}
-  // Click on releasing the fingers, not after a long hold.
-  const result={x:pressed||click?locked.x:smoothed.x,y:pressed||click?locked.y:smoothed.y,click,pinched:pressed,progress:pressed?1:0};
+  if(pinched&&!pressed){pressed=true;pinchStart=now;clicked=false;locked={...smoothed};dragged=false;lastDragY=smoothed.y;}
+  else if(!pinched&&pressed){click=!dragged&&now-pinchStart>=120&&now-pinchStart<=3000;pressed=false;pinchStart=0;clicked=false;}
+  // Pinch + vertical hand movement scrolls; releasing a drag must never click.
+  if(pressed&&Math.abs(smoothed.y-locked.y)>.045)dragged=true;
+  const dragDelta=pressed&&dragged&&lastDragY!==null?smoothed.y-lastDragY:0;
+  if(pressed)lastDragY=smoothed.y;
+  const result={x:pressed||click?locked.x:smoothed.x,y:pressed||click?locked.y:smoothed.y,click,pinched:pressed,dragging:pressed&&dragged,dragDelta,progress:pressed?1:0};
   if(!pressed)locked=null;
   return result;
  };
@@ -280,12 +283,15 @@ export function setupGestures(by){
         pointer.style.left=px+'px';pointer.style.top=py+'px';
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         const target=document.elementFromPoint(px,py);
-        // Scroll the actual visible page, including a same-origin active browser tab.
-        // Scroll in small repeated steps so the movement stops as soon as the hand leaves the edge.
-        if(!position.pinched&&now-lastScroll>=85&&(position.y>.80||position.y<.20)){
-         const direction=position.y>.80?1:-1;
-         const intensity=direction>0?(position.y-.80)/.20:(.20-position.y)/.20;
-         const amount=direction*Math.round(14+34*Math.min(1,intensity));
+        // Move the page in the opposite direction to the pinched hand, like touch dragging.
+        // Edge scrolling remains available with an open hand.
+        const edgeScroll=!position.pinched&&(position.y>.80||position.y<.20)&&now-lastScroll>=85;
+        const dragScroll=position.dragging&&Math.abs(position.dragDelta)>.001;
+        if(dragScroll)pinchTarget=null;
+        if(edgeScroll||dragScroll){
+         const direction=edgeScroll?(position.y>.80?1:-1):Math.sign(-position.dragDelta);
+         const intensity=edgeScroll?(direction>0?(position.y-.80)/.20:(.20-position.y)/.20):1;
+         const amount=dragScroll?Math.round(-position.dragDelta*innerHeight*1.35):direction*Math.round(14+34*Math.min(1,intensity));
          const activeFrame=document.querySelector('#liaGestureTabs:not([hidden]) .lia-tabs-content iframe:not([hidden])');
          let scrolled=false;
          if(activeFrame){
@@ -306,18 +312,18 @@ export function setupGestures(by){
           const candidates=[activeDialog,tabsContent,...document.querySelectorAll('.mode-body'),document.scrollingElement].filter(Boolean);
           const scrollable=candidates.find(el=>{
            const style=getComputedStyle(el);
-           const canMove=direction>0?el.scrollTop+el.clientHeight<el.scrollHeight-4:el.scrollTop>4;
+           const canMove=amount>0?el.scrollTop+el.clientHeight<el.scrollHeight-4:el.scrollTop>4;
            return canMove&&style.overflowY!=='hidden'&&style.display!=='none';
           });
           if(scrollable){scrollable.scrollBy({top:amount,behavior:'instant'});scrolled=true;}
          }
          if(scrolled){
-          diagnostic.textContent=direction>0?'Rolagem automática ↓':'Rolagem automática ↑';
+          diagnostic.textContent=dragScroll?'Rolando com pinça ↕':direction>0?'Rolagem automática ↓':'Rolagem automática ↑';
           lastScroll=now;
          }
         }
         const clickable=gestureHitTarget(document,px,py);
-        if(position.pinched&&(pinchTarget===null||pinchTarget===false)&&clickable)pinchTarget=clickable;
+        if(position.pinched&&!position.dragging&&(pinchTarget===null||pinchTarget===false)&&clickable)pinchTarget=clickable;
         // The pinch hold, not the legacy dwell timer, owns the progress ring.
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         if(now-lastScroll>350)diagnostic.textContent=position.pinched?(pinchTarget?'Solte a pinça para clicar':'Pinça ativa sem botão. Solte e aponte novamente.'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Mova o cursor para um botão antes de fechar a pinça.');
