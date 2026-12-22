@@ -39,7 +39,7 @@ const chains=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,1
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 // Separate the exercise from DOM events. A pinch can only score a target.
-export function trainer(){
+export function trainer(finger=false){
  let score=0,anchor=null,pressed=null,last=null;
  return (hand,width,height,now)=>{
   const unit=Math.min(width,height);
@@ -52,6 +52,19 @@ export function trainer(){
   }
   last=now;
   const tip=hand[8],pinch=distance(tip,hand[4])/gap;
+  if(finger){
+   const straight=i=>hand[i].y<hand[i-2].y-.12*gap&&distance(hand[0],hand[i])>distance(hand[0],hand[i-2]);
+   const pointing=straight(8)&&![12,16,20].some(straight);
+   const onTarget=pointing&&distance(tip,target)<=target.radius;
+   if(!onTarget||!anchor||distance(tip,anchor)>.024*unit){
+    pressed=onTarget?now:null;anchor=onTarget?tip:null;
+   }
+   const progress=pressed===null?0:Math.min(1,(now-pressed)/1100);
+   if(progress===1){score++;pressed=anchor=null;}
+   const hint=!pointing?'Levante só o indicador e dobre os outros dedos.':
+    onTarget?'Mantenha o dedo parado até o círculo fechar.':'Leve a ponta do indicador até o círculo.';
+   return {target,score,hint,anchor:pointing?tip:null,onTarget,progress,complete:score===targets.length};
+  }
   let hit=false;
   if(pinch>=.43){
    if(pressed!==null){
@@ -93,6 +106,10 @@ function paint(ctx,video,landmarks,exercise,now){
  ring(target,target.radius,'#382171a6',true);
  ctx.lineWidth=unit*.009;
  ring(target,target.radius,color);ring(target,target.radius*.46,color);
+ if(result.progress){
+  ctx.beginPath();ctx.arc(target.x,target.y,target.radius*1.22,-Math.PI/2,Math.PI*(2*result.progress-.5));
+  ctx.lineWidth=unit*.015;ctx.strokeStyle='#73ffcd';ctx.stroke();
+ }
  if(anchor){
   ring(anchor,unit*.022,'#281855',true);
   ring(anchor,unit*.013,'#73ffcd',true);
@@ -100,10 +117,38 @@ function paint(ctx,video,landmarks,exercise,now){
  return result;
 }
 
-export function setupGestures(by){
+export function setupGestures(by,{floating,dialog}){
  const intro=by('gestureIntro'),stage=by('gestureStage'),canvas=by('gestureView'),video=by('gestureVideo');
  const button=by('gestureStart'),feedback=by('gestureStatus'),initial=feedback.textContent;
- let live;
+ const browse=by('gestureBrowse'),notice=by('gestureBrowseStatus');
+ let live,finger=true,training=false;
+ function choose(practice,oneFinger){
+  stop();training=practice;finger=oneFinger;
+  for(const [id,selected] of [['Sites',!training],['Train',training],['Finger',finger],['Pinch',!finger]]){
+   by('gesture'+id).setAttribute('aria-pressed',String(selected));
+  }
+  by('gestureComputer').hidden=by('gestureCompanion').hidden=training;
+  by('gestureMethod').hidden=by('gesturePractice').hidden=!training;
+  by('gestureLabel').textContent=training?'Treino no navegador':'Controle por webcam';
+  by('gestureTitle').innerHTML=training?'Mova a mão.<br>Acerte os alvos.':'Um dedo.<br>Várias abas.';
+  by('gestureHint').textContent=!training?'Aponte para um link ou uma aba. Segure por 1,1 segundo até o círculo fechar.':
+   finger?'Levante só o indicador e pare sobre cada círculo por 1,1 segundo.':'Aponte o indicador e faça uma pinça com o polegar para clicar.';
+ }
+ by('gestureSites').onclick=()=>choose(false,finger);
+ by('gestureTrain').onclick=()=>choose(true,finger);
+ by('gestureFinger').onclick=()=>choose(true,true);
+ by('gesturePinch').onclick=()=>choose(true,false);
+ if(!floating?.browse){
+  browse.disabled=true;
+  notice.textContent='Para acompanhar outros sites, use Chrome ou Edge no computador. O treino funciona sem a janela flutuante.';
+ }else if(new URLSearchParams(location.search).get('acompanhar')==='1'){
+  notice.textContent='Com o programa aberto, escolha Janela e selecione o navegador. Mantenha a aba da LIA aberta.';
+ }
+ browse.onclick=async()=>{
+  stop();
+  if(await floating.browse()){if(dialog.open)dialog.close();}
+  else notice.textContent='Não consegui abrir a janela. Permita a janela flutuante ou tente novamente no Chrome ou Edge.';
+ };
  function status(value){if(feedback.textContent!==value)feedback.textContent=value;}
  function stop(message=initial){
   const current=live;live=null;
@@ -140,7 +185,7 @@ export function setupGestures(by){
    if(live!==session){model.close();return;}
    session.engine=model;
    clearTimeout(session.timeout);
-   const ctx=canvas.getContext('2d',{alpha:false}),exercise=trainer();
+   const ctx=canvas.getContext('2d',{alpha:false}),exercise=trainer(finger);
    intro.hidden=true;stage.hidden=false;
    button.textContent='Desligar câmera';by('gestureScore').textContent='0 de 3';
    let last=-1,stamp=-1,signal=performance.now();

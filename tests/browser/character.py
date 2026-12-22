@@ -6,6 +6,7 @@ from playwright.sync_api import expect
 
 def exercise_character(page, host, calls, capture):
     exercise_window(page,host,calls)
+    exercise_gesture_sites(page,host,calls)
     errors, frames, outbound = [], [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("request",lambda r:outbound.append(r.url) if r.method=="POST" else None)
@@ -250,3 +251,98 @@ def exercise_window(page, host, calls):
     site.close()
     page.bring_to_front()
     print("OK Chromium Document PiP, interactive avatar, typing across tabs, voice and synthetic track in separate window")
+
+
+def exercise_gesture_sites(page, host, calls):
+    """A real Document PiP. Only local test tabs enter the synthetic display stream."""
+    import base64
+    site = page.context.new_page()
+    site.set_viewport_size({"width":1366, "height":850})
+    site.set_default_timeout(7000)
+    site.goto(host+"/conversar?modo=gestos&acompanhar=1", wait_until="load")
+    trigger = site.locator("#gestureBrowse")
+    expect(trigger).to_be_visible()
+    if not site.evaluate("!!window.documentPictureInPicture"):
+        expect(trigger).to_be_disabled()
+        site.close()
+        return
+
+    frames = []
+    def respond(route):
+        frames.append(route.request.post_data_json)
+        route.fulfill(json={"screen_analyzed":True, "response":"Página de teste "+str(len(frames))})
+    site.route("**/api/workspace/screen/ask", respond)
+    before = len(calls)
+    with page.context.expect_page(timeout=7000) as created:
+        trigger.click()
+    win = created.value
+    win.set_default_timeout(6600)
+    win.set_viewport_size({"width":420,"height":560})
+    expect(site.locator("#liaModes")).not_to_be_visible()
+    site.evaluate("document.querySelector('#cloudVoiceToggle').checked=false")
+    share = win.locator(".lia-float-screen > button")
+    info = win.locator(".lia-float-screen > p")
+    ask = win.locator(".lia-site-identify")
+    change = win.locator(".lia-site-change")
+    expect(ask).to_be_hidden()
+    expect(share).to_have_text("Escolher janela")
+    win.evaluate("""() => {
+      window.requests=[];window.testTracks=[];
+      navigator.mediaDevices.getDisplayMedia=async opts=>{
+        requests.push(opts);
+        if(requests.length===3)throw new DOMException('Cancelled','NotAllowedError');
+        const surface=requests.length===1?'browser':requests.length===2?'window':'monitor';
+        const c=document.createElement('canvas');c.width=640;c.height=400;
+        const ctx=c.getContext('2d');
+        window.setSource=async image=>{
+          const img=new Image();img.src=image;await img.decode();ctx.drawImage(img,0,0,640,400);
+        };
+        const timer=setInterval(()=>{ctx.fillStyle='#543';ctx.fillRect(0,0,1,1)},60);
+        const stream=c.captureStream(20),track=stream.getVideoTracks()[0];
+        track.getSettings=()=>({displaySurface:surface});
+        testTracks.push(track);
+        stream.oninactive=()=>clearInterval(timer);
+        return stream;
+      };
+    }""")
+    assert not frames and win.evaluate("requests.length") == 0
+    share.click()
+    expect(info).to_contain_text("Só esta aba")
+    change.click()
+    expect(info).to_contain_text("Janela compartilhada")
+    assert win.evaluate("testTracks[0].readyState==='ended' && requests.every(o=>!o.audio&&o.video.displaySurface==='window')")
+    pages = []
+    try:
+        for n, (name, color) in enumerate((('biblioteca','#499dae'),('oficina','#9e4482')),1):
+            tab = page.context.new_page()
+            pages.append(tab)
+            tab.set_viewport_size({"width":640,"height":400})
+            tab.route('https://'+name+'.test/**',lambda route:route.fulfill(content_type='text/html',body=(
+                '<body style="background:'+color+';color:white;font:58px sans-serif;">'+name.upper()+'</body>')))
+            tab.goto('https://'+name+'.test/')
+            tab.bring_to_front()
+            win.evaluate("img=>setSource(img)",'data:image/png;base64,'+base64.b64encode(tab.screenshot()).decode())
+            win.wait_for_timeout(180)
+            assert len(frames)==n-1
+            ask.click()
+            expect(win.locator('.lia-float-answer-text')).to_contain_text("Página de teste "+str(n))
+            assert frames[-1]['question']=='Em que página eu estou?' and frames[-1]['confirm_screen']
+        assert frames[0]['frame']!=frames[1]['frame'] and len(calls)==before
+        if os.getenv("LIA_TEST_SCREENSHOTS"):
+            win.screenshot(path=str(Path(os.environ["LIA_TEST_SCREENSHOTS"])/"gestures-sites.png"))
+        change.click()
+        expect(info).to_contain_text("não foi autorizada")
+        expect(ask).to_be_hidden()
+        assert win.evaluate("testTracks.every(t=>t.readyState==='ended')")
+        share.click()
+        expect(info).to_contain_text("Tela inteira compartilhada")
+        assert len(frames)==2
+        with win.expect_event("close"):
+            site.evaluate("documentPictureInPicture.window.document.querySelector('.lia-float-head button').click()")
+        expect(site.locator(".lia-primary-accompany")).to_have_attribute("data-active","false")
+    finally:
+        for tab in pages:
+            tab.close()
+        site.close()
+        page.bring_to_front()
+    print("OK gesture launcher, Document PiP, tab to window, two local sites, cancellation and monitor scope")

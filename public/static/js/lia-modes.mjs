@@ -4,12 +4,12 @@ import {speakLocal} from './lia-browser-voice.mjs?v=voice45-avatar1';
 import {compareFPS,gamePlan,shotPlan,guidanceLevel} from './lia-guidance.mjs?v=63';
 import {setupLocal,downloadLocal} from './lia-local-ui.mjs?v=63';
 
-import {setupGestures} from './lia-gestures.mjs?v=68';
+import {setupGestures} from './lia-gestures.mjs?v=69';
 
 const modes=[
  ['programming','Programação','Crie ou revise código e teste um banco SQLite.','M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18'],
  ['vision','Vision','Aprenda a usar um aplicativo com a tela compartilhada.','M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0'],
- ['gestures','Gestos','Controle o mouse do Windows com a mão e treine pela webcam.','M6 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-12 5l-4-6q-1-3 2-2l2 1Z'],
+ ['gestures','Gestos','Navegue em outros sites com um dedo e a LIA flutuante.','M6 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-12 5l-4-6q-1-3 2-2l2 1Z'],
  ['studio','Studio','Transforme uma ideia em foto ou vídeo, plano a plano.','M3 9h18v11H3zM3 9 2 5l18-3 1 4zM7 5l3 3m3-4 3 3m-6 5 5 2.5-5 2.5z'],
  ['presence','Presença','Converse por voz com o avatar no seu ritmo.','M3 11v2m4-6v10m5-14v18m5-14v10m4-6v2'],
  ['gamer','Gamer','Treine estratégias e teste ajustes para o seu jogo.','M8 6h8q4 0 5 5l1 6q0 5-5-1H7q-5 6-5 1l1-6q1-5 5-5ZM6 11h4M8 9v4m7-1h.1M18 10h.1'],
@@ -20,10 +20,10 @@ const icon=path=>'<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="t
 const launcher=icon('M3 4h7v7H3zM3 15h7v6H3zM14 15h7v6h-7zM17.5 2v9M13 6.5h9');
 const adaptCopy={auto:'Diga “não entendi” para receber um exemplo. Se ainda estiver difícil, a LIA passa a orientar uma ação por vez. “Agora entendi” encerra a sequência.',example:'A LIA usa uma situação concreta para explicar a dúvida.',step:'A LIA explica uma ação, mostra como conferir o resultado e aguarda você dizer “feito”.',off:'A LIA segue seu pedido sem ajustar o ritmo automaticamente.'};
 
-export function installModes({dom,state,screenBar,share,status,watch,request,screenshotFrame,micOff,blocked,avatar,uploadFiles}){
+export function installModes({dom,state,screenBar,floating,share,status,watch,request,screenshotFrame,micOff,blocked,avatar,uploadFiles}){
  const by=id=>document.getElementById(id);
  const dialog=by('liaModes'),find=selector=>dialog.querySelector(selector),menu=find('[data-menu]'),back=find('[data-back]');
- const stopGestures=setupGestures(by);
+ const stopGestures=setupGestures(by,{floating,dialog});
  const resetLocal=setupLocal(by),problem=by('modeProblem');
  const button=(label,css)=>{
   const b=document.createElement('button');b.type='button';b.textContent=label;b.className=css;return b;

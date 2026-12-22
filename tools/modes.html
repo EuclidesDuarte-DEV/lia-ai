@@ -7,11 +7,15 @@
  <div class="mode-body">
   <div data-menu></div>
   <section data-pane="gestures" hidden>
+   <div class="gest-tabs" role="group" aria-label="Atividade com as mãos">
+    <button type="button" id="gestureSites" aria-pressed="true">Navegar com a LIA</button>
+    <button type="button" id="gestureTrain" aria-pressed="false">Treinar gestos</button>
+   </div>
    <div class="gest-intro" id="gestureIntro">
     <div>
-     <small>Treino no navegador</small>
-     <h3>Mova a mão.<br>Acerte os alvos.</h3>
-     <p>Aponte o indicador e faça uma pinça com o polegar para clicar.</p>
+     <small id="gestureLabel">Controle por webcam</small>
+     <h3 id="gestureTitle">Um dedo.<br>Várias abas.</h3>
+     <p id="gestureHint">Aponte para um link ou uma aba. Segure por 1,1 segundo até o círculo fechar.</p>
     </div>
     <svg viewBox="0 0 230 215" fill="none" aria-hidden="true">
      <circle cx="152" cy="53" r="49" fill="#41f7ce" opacity=".05"/>
@@ -35,25 +39,36 @@
     <canvas id="gestureView" width="640" height="480" aria-label="Prévia espelhada com os pontos da mão e o alvo"></canvas>
     <span id="gestureScore">0 de 3</span>
    </div>
-   <div class="gest-actions">
+   <div class="gest-actions" id="gestureCompanion">
+    <button type="button" id="gestureBrowse" class="mode-primary">Abrir LIA flutuante</button>
+    <p id="gestureBrowseStatus" role="status">Na janela flutuante, escolha <b>Janela</b> e selecione o navegador. Mantenha a aba da LIA aberta.</p>
+   </div>
+   <div class="gest-method" id="gestureMethod" role="group" aria-label="Como clicar" hidden>
+    <button type="button" id="gestureFinger" aria-pressed="true">Um dedo</button>
+    <button type="button" id="gesturePinch" aria-pressed="false">Pinça</button>
+   </div>
+   <div class="gest-actions" id="gesturePractice" hidden>
     <button type="button" id="gestureStart" class="mode-primary">Treinar com a câmera</button>
     <p id="gestureStatus" role="status">A imagem é processada neste aparelho. O treino só controla o alvo nesta janela.</p>
    </div>
-   <div class="gest-pc">
+   <div class="gest-pc" id="gestureComputer">
     <div class="gest-download">
      <div><h3>Controle o computador</h3><p>Windows 10 e 11 · 64 bits · Monitor principal</p></div>
-     <a id="gestureDownload" href="/static/LIA-Gestos-Windows.zip" download>
+     <a id="gestureDownload" href="/static/LIA-Gestos-Windows.zip?v=69" download>
       <svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg>Baixar para Windows
      </a>
     </div>
-    <p>Extraia o ZIP e abra <b>Iniciar-LIA-Gestos.cmd</b>. Na primeira vez, o app baixa cerca de 110 MB. Mostre a palma por 1 segundo para ativar ou pausar.</p>
+    <p>Extraia o ZIP e abra <b>Navegar-com-LIA.cmd</b>. Na primeira vez, o programa baixa cerca de 110 MB. Use uma mão por vez, direita ou esquerda.</p>
     <dl>
-     <div><dt>Mover</dt><dd>Aponte o indicador.</dd></div>
-     <div><dt>Clicar</dt><dd>Faça e solte a pinça.</dd></div>
-     <div><dt>Arrastar</dt><dd>Segure a pinça e mova.</dd></div>
-     <div><dt>Rolar</dt><dd>Suba ou desça dois dedos em V.</dd></div>
+     <div><dt>Ativar</dt><dd>Aponte só o indicador no centro da câmera por um segundo.</dd></div>
+     <div><dt>Clicar ou trocar de aba</dt><dd>Pare sobre o alvo. Mova antes de completar o círculo para cancelar.</dd></div>
+     <div><dt>Rolar a página</dt><dd>Pare na borda direita, na parte de cima ou de baixo, longe dos cantos.</dd></div>
+     <div><dt>Pausar</dt><dd>Abaixe o dedo ou use F9. Esc encerra o controle do mouse.</dd></div>
     </dl>
-    <p>Use o dedo médio com o polegar para o botão direito. <b>F9</b> pausa e <b>Esc</b> encerra o aplicativo.</p>
+    <details><summary>Outros gestos e privacidade</summary>
+     <p>Para arrastar ou usar o botão direito, abra <b>Iniciar-LIA-Gestos.cmd</b> e mostre a palma por um segundo. Junte o indicador e o polegar para clicar, mantenha a pinça para arrastar ou use o médio para o botão direito. Dois dedos em V rolam a página.</p>
+     <p>A webcam é processada no computador. Uma pergunta sobre a tela envia uma imagem da área autorizada à LIA. Encerre o compartilhamento na janela flutuante e o controle do mouse com Esc.</p>
+    </details>
    </div>
   </section>
   <section data-pane="vision" hidden>

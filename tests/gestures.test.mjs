@@ -33,3 +33,13 @@ test('Tracking loss, timeouts, off-target and unarmed pinches cannot score',()=>
   for(const args of frames)assert.equal(frame(...args).score,0);
  }
 });
+test('One finger practice waits for a steady hand and resets when the finger lowers',()=>{
+ const update=trainer(true);
+ const hand=sample(320,220);
+ for(const i of [12,16,20])hand[i].y+=50;
+ for(const t of [0,250,500,750,1000])assert.equal(update(hand,640,480,t).score,0);
+ assert.equal(update(null,640,480,1020).score,0);
+ for(const t of [1050,1300,1550,1800,2050])assert.equal(update(hand,640,480,t).score,0);
+ assert.equal(update(hand,640,480,2200).score,1);
+ assert.equal(update(hand,640,480,2250).score,1);
+});

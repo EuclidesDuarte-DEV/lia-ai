@@ -70,3 +70,11 @@ html,body.lia-floating{height:100%;overflow:hidden!important}
 .lia-float-consent button{width:100%}
 .lia-float-screen:has(.lia-float-consent:not([hidden]))>:is(p,button){display:none}
 .lia-float-root:has(.lia-float-consent:not([hidden])) .lia-float-stage{min-height:42px;flex-basis:82px}
+.lia-float-root[data-sites=true]{overflow:auto;scrollbar-width:thin}
+.lia-float-sites{display:flex;gap:6px;flex:1 0 100%}
+.lia-float-sites[hidden],.lia-float-screen:has(.lia-float-consent:not([hidden])) .lia-float-sites{display:none}
+.lia-float-sites button{min-height:36px;flex:1 1 auto;font-size:12px}
+.lia-float-sites button.lia-site-identify{background:#d8fcf3;color:#173c38;border-color:transparent;font-weight:650}
+.lia-float-root[data-sites=true] .lia-float-screen>button:not([data-active=true]){background:#704ad6;color:white;min-height:38px}
+.lia-float-root[data-sites=true] .lia-float-screen>p{font-size:11px;color:#e5def8}
+@media(max-height:465px){.lia-float-root[data-sites=true] .lia-float-stage{min-height:50px;flex-basis:68px}}

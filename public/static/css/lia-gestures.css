@@ -31,3 +31,11 @@
  #liaModes .gest-actions p{text-align:center}
  #liaModes .gest-pc dl{padding:12px}
 }
+#liaModes .gest-tabs,#liaModes .gest-method{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--page)}
+#liaModes .gest-tabs button,#liaModes .gest-method button{border:1px solid transparent;padding:8px 5px;min-height:38px;color:var(--muted);background:transparent;font-size:13px}
+#liaModes :is(.gest-tabs,.gest-method) button[aria-pressed=true]{background:var(--panel);color:var(--accent);border-color:var(--line);box-shadow:0 1px 3px #21153d0d}
+#liaModes .gest-pc summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600}
+#liaModes .gest-pc details p{margin-top:7px}
+#liaModes .gest-actions #gestureBrowse{min-width:180px}
+#liaModes [data-pane=gestures]{gap:12px}
+@media(max-width:355px){#liaModes .gest-tabs button{font-size:12px}}

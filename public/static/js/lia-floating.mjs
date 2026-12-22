@@ -1,10 +1,19 @@
 import {floatingCharacter,portraitPhoto} from './lia-character.mjs?v=66';
 import {latestAnswer,renderAnswer} from './lia-floating-answer.mjs?v=1';
+export function navigationHint(info){
+ if(info.pending)return 'Escolha Janela para acompanhar as abas do navegador.';
+ if(!info.active)return info.code?info.message:'Escolha Janela para acompanhar as abas ou Tela inteira para mudar de aplicativo.';
+ if(info.paused)return 'Captura pausada. Retome o compartilhamento para perguntar.';
+ if(info.surface==='browser')return 'Só esta aba. Para acompanhar outras abas, troque para Janela.';
+ if(info.surface==='window')return 'Janela compartilhada. Troque de aba nela e pergunte sobre a página.';
+ if(info.surface==='monitor')return 'Tela inteira compartilhada. Evite dados privados e notificações.';
+ return 'Confira a área compartilhada no navegador. Uma aba não acompanha as demais.';
+}
 // Native auto-PiP on tab switch, subject to browser eligibility and permission.
 export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false,autoEnabled=()=>true,micLabel,stopButton,onMic,onStop,onClose,onSend,readout,stateLabel,screenControls=null,answerSource=null}){
  if(!button||!notice||!portrait)return null;
  const api=window.documentPictureInPicture;
- let releaseAvatar=null,refresh=null;
+ let releaseAvatar=null,refresh=null,navigating=false;
  let pip=null,opening=false,observer=null,closed=true,automatic=false,dismissed=false;
  const autoSetting=window.document?.getElementById?.('liaAutoFloat');
  // A user's dismissal persists for this tab, including reloads, until explicit reopening.
@@ -13,7 +22,7 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
  const tell=t=>{notice.textContent=t;};
  const waiting='Troque de aba com a opção automática ativada. O navegador precisa autorizar Picture-in-Picture. Se não abrir sozinho, use Ativar acompanhamento.';
  if(!api?.requestWindow){button.disabled=true;tell('Janela flutuante indisponível neste navegador. Use Chrome ou Edge para computador.');return null;}
- function finish(explicit=false,returned=false){if(closed)return;const returning=automatic&&!explicit&&(returned||window.document?.visibilityState==='visible');closed=true;automatic=false;pip=null;refresh=null;releaseAvatar?.();releaseAvatar=null;observer?.disconnect();observer=null;button.textContent='Abrir LIA flutuante';button.setAttribute('aria-pressed','false');if(!returning){rememberDismissal(true);screenControls?.stop();onClose();tell('Janela fechada. Escuta e áudio interrompidos.');}else tell('Você voltou à aba da LIA. A conversa continua.');}
+ function finish(explicit=false,returned=false){if(closed)return;const returning=automatic&&!explicit&&(returned||window.document?.visibilityState==='visible');closed=true;automatic=false;navigating=false;pip=null;refresh=null;releaseAvatar?.();releaseAvatar=null;observer?.disconnect();observer=null;button.textContent='Abrir LIA flutuante';button.setAttribute('aria-pressed','false');if(!returning){rememberDismissal(true);screenControls?.stop();onClose();tell('Janela fechada. Escuta e áudio interrompidos.');}else tell('Você voltou à aba da LIA. A conversa continua.');}
  function openFloating(fromTab=false){
   if(pip&&!pip.closed)return Promise.resolve(true);if(opening)return Promise.resolve(false);opening=true;automatic=fromTab;
   let request;
@@ -25,7 +34,7 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
    // Some PiP surfaces cannot load resources from about:blank. Copy from
    // the opener into the destination realm, with a link fallback for old engines.
    async function sheet(name){
-    const href=new URL('/static/css/lia-'+name+'.css?v=66',location.origin).href;
+    const href=new URL('/static/css/lia-'+name+'.css?v=69',location.origin).href;
     try{
      if(!win.CSSStyleSheet||!('adoptedStyleSheets' in d))throw Error();
      const res=await fetch(href,{mode:'same-origin'});
@@ -60,11 +69,41 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
    let lastSource=null,lastText='';
    const form=make('form','','lia-float-form'),input=make('input'),send=make('button','Enviar');input.placeholder='Fale ou digite…';input.maxLength=1500;input.setAttribute('aria-label','Mensagem para a LIA');send.type='submit';form.append(input,send);form.onsubmit=ev=>{ev.preventDefault();const text=input.value.trim();if(text&&onSend(text)!==false)input.value='';};
    const screenPanel=screenControls?make('div','','lia-float-screen'):null;
-   let guideButton,consent;
+   let guideButton,consent,renderNavigation;
    if(screenPanel){
     const share=make('button','Ativar acompanhamento'),status=make('p');
     share.type='button';status.setAttribute('role','status');share.onclick=()=>screenControls.toggle(win.navigator?.mediaDevices);
     screenControls.bind(share,status);screenPanel.append(share,status);
+    if(screenControls.status){
+     const actions=make('div','','lia-float-sites');
+     const identify=make('button','Em que página estou?','lia-site-identify');
+     const change=make('button','Trocar janela','lia-site-change');
+     identify.type=change.type='button';
+     identify.title='Enviar uma imagem atual da área compartilhada para a LIA';
+     identify.onclick=()=>{
+      const info=screenControls.status();
+      if(info.active&&!info.paused&&!info.pending)screenControls.ask('Em que página eu estou?');
+     };
+     change.onclick=()=>{
+      const info=screenControls.status();
+      if(!info.active||info.pending)return;
+      // End the previous grant first. Cancellation never restores a stale source.
+      screenControls.stop();
+      screenControls.toggle(win.navigator?.mediaDevices);
+     };
+     actions.append(identify,change);screenPanel.append(actions);
+     renderNavigation=()=>{
+      const info=screenControls.status();
+      const show=navigating||info.surface==='browser';
+      root.dataset.sites=String(show);
+      actions.hidden=!show||!info.active||info.pending;
+      identify.disabled=!!info.paused;
+      if(!show)return;
+      if(!info.pending&&!info.active)share.textContent='Escolher janela';
+      status.textContent=navigationHint(info);
+      change.textContent=info.surface==='browser'?'Escolher janela':'Trocar área';
+     };
+    }
     if(screenControls.guide){
      guideButton=make('button','Voz + tela','lia-float-guide');
      guideButton.type='button';controls.append(guideButton);
@@ -86,6 +125,7 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
     };
    }
    const sync=()=>{
+    renderNavigation?.();
     if(guideButton){
      const guiding=screenControls.guiding();
      guideButton.disabled=!guiding&&isVoiceActive();
@@ -129,5 +169,9 @@ export function setupFloatingLia({button,notice,portrait,isVoiceActive=()=>false
  autoSetting?.addEventListener('change',()=>{if(autoSetting.checked){rememberDismissal(false);tell(waiting);}else tell('Abertura automática desativada. A abertura manual continua disponível.');});
  window.document?.addEventListener?.('visibilitychange',()=>{if(window.document.visibilityState==='visible'&&automatic&&pip){const win=pip;finish(false,true);win.close();}});
  window.addEventListener('pagehide',()=>{if(pip){try{pip.close();}catch{}finish();}},{once:true});
- return {refresh:()=>refresh?.(),open:()=>{rememberDismissal(false);return openFloating(false);},close:()=>{if(pip){const win=pip;finish(true);win.close();}},onTabSwitch,isOpen:()=>!!pip&&!pip.closed};
+ function browse(){
+  navigating=true;automatic=false;rememberDismissal(false);
+  return openFloating(false).then(ok=>{if(ok)refresh?.();else navigating=false;return ok;});
+ }
+ return {refresh:()=>refresh?.(),browse,open:()=>{rememberDismissal(false);return openFloating(false);},close:()=>{if(pip){const win=pip;finish(true);win.close();}},onTabSwitch,isOpen:()=>!!pip&&!pip.closed};
 }

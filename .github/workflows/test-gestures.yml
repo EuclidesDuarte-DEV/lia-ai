@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [v2-cloud-rc1, qa/gestos-windows]
-    paths: ['desktop/gestos/**', 'tools/package-gestos.py', 'tests/test_gestures.py', '.github/workflows/test-gestures.yml']
+    paths: ['desktop/gestos/**', 'tests/browser/gesture_desktop.py', 'public/static/js/lia-gestures.mjs', 'public/static/js/lia-floating.mjs', 'tools/package-gestos.py', 'tests/test_gestures.py', '.github/workflows/test-gestures.yml']
 permissions:
   contents: read
 jobs:
@@ -28,3 +28,18 @@ jobs:
           .\Iniciar-LIA-Gestos.cmd --check
           if ($LASTEXITCODE) { exit 1 }
           .\Navegar-com-LIA.cmd --check
+  gesture_sites:
+    if: github.repository == 'EuclidesDuarte-DEV/lia-ai'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/materialize-public.mjs
+      - run: python -m pip install playwright==1.56.0 pillow==12.0.0
+      - name: Exercise the gesture companion across two local sites in Chrome
+        run: xvfb-run -a python -u tests/browser/gesture_desktop.py
