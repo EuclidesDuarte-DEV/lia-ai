@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {trainer} from '../public/static/js/lia-gestures.mjs';
+import {trainer,mobilePointer} from '../public/static/js/lia-gestures.mjs';
 
 function sample(x,y,gap=60){
  const points=Array.from({length:21},()=>({x,y:y+100}));
@@ -32,4 +32,19 @@ test('Tracking loss, timeouts, off-target and unarmed pinches cannot score',()=>
  ]){
   for(const args of frames)assert.equal(frame(...args).score,0);
  }
+});
+
+test('Mobile pointer requires deliberate stillness and does not repeat clicks',()=>{
+ const update=mobilePointer();
+ const hand=sample(.5,.2,60).map(p=>({x:p.x/640,y:p.y/480}));
+ hand[0].y=.8;hand[9].y=.5;hand[5].x=.3;hand[17].x=.6;
+ hand[6].y=.35;hand[8].y=.15;hand[4].x=.9;hand[4].y=.15;
+ assert.equal(update(null,0),null);
+ assert.equal(update(hand,100).click,false);
+ assert.equal(update(hand,1600).click,true);
+ assert.equal(update(hand,1800).click,false);
+ const shifted=hand.map(p=>({...p}));shifted[8].x=.6;
+ assert.equal(update(shifted,1900).click,false);
+ assert.equal(update(shifted,3400).click,true);
+ assert.equal(update(null,3500),null);
 });
