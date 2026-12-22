@@ -130,7 +130,7 @@ export function mobilePointer(){
 // Never guess a nearby button: an off-target gesture must not open another screen.
 // Temporarily remove our top-layer overlays from hit-testing, so Safari can
 // see controls below the camera preview. No nearest-button guessing.
-export function gestureHitTarget(doc,x,y){
+export function gestureHitTarget(doc,x,y,depth=0){
  const overlays=[doc.getElementById('gestureMobileDock'),doc.getElementById('gestureMobilePointer')].filter(Boolean);
  const previous=overlays.map(el=>el.style.pointerEvents);
  overlays.forEach(el=>el.style.pointerEvents='none');
@@ -143,7 +143,17 @@ export function gestureHitTarget(doc,x,y){
   const node=el.closest(selector);
   if(node&&!node.disabled&&node.getClientRects().length&&node.getAttribute('aria-disabled')!=='true')return node;
   // An external iframe is a security boundary: do not click controls behind it.
-  if(el.tagName==='IFRAME')return null;
+  if(el.tagName==='IFRAME'){
+   if(depth>=2)return null;
+   try{
+    const inner=el.contentDocument;
+    if(!inner)return null;
+    const rect=el.getBoundingClientRect();
+    const localX=(x-rect.left-el.clientLeft)*(inner.defaultView.innerWidth/el.clientWidth);
+    const localY=(y-rect.top-el.clientTop)*(inner.defaultView.innerHeight/el.clientHeight);
+    return gestureHitTarget(inner,localX,localY,depth+1);
+   }catch{return null;} // Cross-origin frames cannot be controlled from Safari.
+  }
  }
  return null;
 }
