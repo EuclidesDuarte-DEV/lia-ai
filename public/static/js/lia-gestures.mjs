@@ -127,7 +127,7 @@ export function mobilePointer(){
 // Prefer the visible control closest to the cursor, including when finger tracking jitters.
 // Never guess a nearby button: an off-target gesture must not open another screen.
 export function gestureHitTarget(doc,x,y){
- const el=doc.elementFromPoint(x,y);
+ const el=doc.elementsFromPoint(x,y).find(node=>!node.closest('#gestureMobileDock,#gestureMobilePointer'));
  const selector='button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="radio"],[tabindex]:not([tabindex="-1"]),label,summary';
  const node=el?.closest(selector);
  if(!node||node.disabled||node.closest('#gestureMobileDock,#gestureMobilePointer')||!node.getClientRects().length)return null;
