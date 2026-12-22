@@ -50,3 +50,8 @@
 #liaGestureTabs .lia-tabs-note{font-size:12px;margin:0}
 #liaGestureTabs .lia-tabs-content{position:relative;flex:1;overflow:auto;background:white}
 #liaGestureTabs iframe{width:100%;height:100%;border:0}
+
+#liaGestureTabs .lia-tabs-empty:not([hidden]){display:flex;align-items:center;justify-content:center;min-height:180px;max-width:550px;margin:32px auto;padding:24px;border:1px solid #c7bfe1;border-radius:16px;background:#f0ebff;color:#30265b;text-align:center;line-height:1.6}
+#liaGestureTabs .lia-tabs-content{min-height:160px}
+#liaGestureTabs .lia-tabs-toolbar{padding-right:min(160px,38vw)}
+@media(max-width:500px){#liaGestureTabs .lia-tabs-toolbar{padding-right:0}#liaGestureTabs .lia-tabs-toolbar:first-child{padding-right:min(160px,38vw)}}
