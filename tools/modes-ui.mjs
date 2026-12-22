@@ -7,14 +7,14 @@ function swap(source,hook,value){
  return replaced;
 }
 let html=swap(read(page),'creative62','creative64');
-html=swap(html,'</head>','<link rel="stylesheet" href="/static/css/lia-modes.css?v=63"><link rel="stylesheet" href="/static/css/lia-gestures.css?v=68"></head>');
+html=swap(html,'</head>','<link rel="stylesheet" href="/static/css/lia-modes.css?v=63"><link rel="stylesheet" href="/static/css/lia-gestures.css?v=71"></head>');
 html=swap(html,'</body>',read('tools/modes.html')+'</body>');
 writeFileSync(page,html);
 let js=read(app);
 function hook(match,replacement){js=swap(js,match,replacement);}
 hook('lia-avatar.mjs?v=2','lia-avatar.mjs?v=66');
 hook('lia-screen-watch.mjs?v=22','lia-screen-watch.mjs?v=63');
-hook('const state = {',"import {installModes} from './lia-modes.mjs?v=68';\nlet modes;\nconst state = {");
+hook('const state = {',"import {installModes} from './lia-modes.mjs?v=71';\nlet modes;\nconst state = {");
 hook('screenStatus=status;updateWatch(status);','screenStatus=status;updateWatch(status);modes?.screen(status);');
 hook('{...chatOptions,message,visual_reading','{...chatOptions,...modes?.options(),message,visual_reading');
 hook("dom.input.value = ''; syncInlineVideoNotice(); state.busy = true;","if(chatOptions.provider==='lia')modes?.mark(answer,message);\n  dom.input.value = ''; syncInlineVideoNotice(); state.busy = true;");
