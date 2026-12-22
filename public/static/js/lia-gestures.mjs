@@ -1,3 +1,4 @@
+import {gestureTabs} from './lia-gesture-tabs.mjs?v=74';
 // Webcam frames stay in this module. Only the pinned detector and runtime are fetched.
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/';
 const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -121,6 +122,8 @@ export function setupGestures(by){
  const button=by('gestureStart'),feedback=by('gestureStatus'),initial=feedback.textContent;
  const mobileButton=by('gestureMobileStart'),pointer=by('gestureMobilePointer'),exit=by('gestureMobileExit');
  const modal=by('liaModes'),originalCanvasParent=canvas.parentNode;
+ const tabs=gestureTabs();
+ by('gestureOpenTabs').onclick=()=>{tabs.open();if(modal.open)modal.close();};
  const dock=document.createElement('div');dock.id='gestureMobileDock';dock.hidden=true;
  const label=document.createElement('span');label.textContent='LIA Gestos · câmera ativa';dock.append(label);
  const end=document.createElement('button');end.type='button';end.textContent='Encerrar gestos';dock.append(end);
@@ -141,7 +144,7 @@ export function setupGestures(by){
   }
   intro.hidden=false;stage.hidden=true;button.textContent='Treinar com a câmera';
   if(pointer)pointer.hidden=true;
-  dock.hidden=true;originalCanvasParent.append(canvas);
+  dock.hidden=true;originalCanvasParent.append(canvas);tabs.close();
   if(exit)exit.hidden=true;
   mobile=false;status(message);
  }

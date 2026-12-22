@@ -41,3 +41,12 @@
 #gestureMobileDock canvas{width:100%;height:auto;max-height:110px;object-fit:contain;border-radius:8px}
 #gestureMobileDock button{font-size:12px;min-height:32px;border:1px solid #fff5;border-radius:8px;color:white;background:#5a315e}
 #gestureMobilePointer:not([hidden]){z-index:2147483646}
+
+#liaGestureTabs:not([hidden]){position:fixed;inset:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);z-index:2147483600;background:#f7f7fc;color:#19182d;display:flex;flex-direction:column;padding:12px;gap:8px}
+#liaGestureTabs .lia-tabs-toolbar,#liaGestureTabs .lia-tabs-list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#liaGestureTabs button{border:1px solid #9c93c3;border-radius:8px;padding:10px;background:#e9e3ff;color:#19182d;min-height:42px}
+#liaGestureTabs button[aria-current="true"]{background:#4a327b;color:white}
+#liaGestureTabs input{min-width:120px;flex:1;padding:10px;border:1px solid #a99fc5;border-radius:8px}
+#liaGestureTabs .lia-tabs-note{font-size:12px;margin:0}
+#liaGestureTabs .lia-tabs-content{position:relative;flex:1;overflow:auto;background:white}
+#liaGestureTabs iframe{width:100%;height:100%;border:0}
