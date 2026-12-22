@@ -55,3 +55,7 @@
 #liaGestureTabs .lia-tabs-content{min-height:160px}
 #liaGestureTabs .lia-tabs-toolbar{padding-right:min(160px,38vw)}
 @media(max-width:500px){#liaGestureTabs .lia-tabs-toolbar{padding-right:0}#liaGestureTabs .lia-tabs-toolbar:first-child{padding-right:min(160px,38vw)}}
+
+/* Manual popovers remain visible in the browser top layer over native modal dialogs. */
+#gestureMobileDock:popover-open{position:fixed;inset:calc(env(safe-area-inset-top,0px) + 12px) 12px auto auto;margin:0;max-width:36vw;overflow:visible}
+#gestureMobilePointer:popover-open{position:fixed;inset:auto;margin:0;pointer-events:none}
