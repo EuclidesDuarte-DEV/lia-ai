@@ -103,17 +103,36 @@ function paint(ctx,video,landmarks,exercise,now){
 
 
 export function mobilePointer(){
- let anchor=null,started=0,fired=false,last=null;
+ let anchor=null,started=0,fired=false,last=null,pressed=false,smoothed=null;
  return (hand,now)=>{
-  if(!hand||hand.length!==21||(last!==null&&now-last>550)){anchor=null;started=0;fired=false;last=now;return null;}
+  if(!hand||hand.length!==21||(last!==null&&now-last>700)){
+   anchor=null;started=0;fired=false;pressed=false;smoothed=null;last=now;return null;
+  }
   last=now;
-  const tip=hand[8],base=hand[6],scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
-  if(scale<.085||tip.y>=base.y-.12*scale||distance(tip,hand[4])/scale<.43){anchor=null;started=0;fired=false;return null;}
+  const tip=hand[8],base=hand[6];
+  const scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
+  if(scale<.055){anchor=null;started=0;pressed=false;return null;}
+  // Camera preview is mirrored; landmarks are not.
   const x=Math.max(0,Math.min(1,1-tip.x)),y=Math.max(0,Math.min(1,tip.y));
-  if(!anchor||Math.hypot(x-anchor.x,y-anchor.y)>.025){anchor={x,y};started=now;fired=false;}
-  const click=!fired&&now-started>=1400;
-  if(click)fired=true;
-  return {x,y,click,progress:fired?1:Math.min(1,(now-started)/1400)};
+  if(!smoothed)smoothed={x,y};
+  smoothed.x=smoothed.x*.64+x*.36;
+  smoothed.y=smoothed.y*.64+y*.36;
+  const pinch=distance(tip,hand[4])/scale;
+  const pinched=pinch<.30;
+  const released=pinch>.48;
+  const pointing=tip.y<base.y+.16*scale;
+  if(!pointing&&!pinched){anchor=null;started=0;fired=false;return {x:smoothed.x,y:smoothed.y,click:false,progress:0};}
+  if(!anchor){anchor={...smoothed};started=now;fired=false;}
+  const movement=Math.hypot(smoothed.x-anchor.x,smoothed.y-anchor.y);
+  // Ignore camera jitter; reset dwell only for deliberate movement.
+  if(movement>.065){anchor={...smoothed};started=now;fired=false;}
+  let click=false;
+  if(pinched&&!pressed){pressed=true;}
+  if(pressed&&released){click=true;pressed=false;fired=true;started=now;}
+  if(!pressed&&!fired&&now-started>=1100){click=true;fired=true;}
+  // New click only after a deliberate pointer movement or a new pinch.
+  if(released&&!pressed&&movement>.065)fired=false;
+  return {x:smoothed.x,y:smoothed.y,click,progress:fired?1:Math.min(1,(now-started)/1100)};
  };
 }
 
@@ -198,14 +217,18 @@ export function setupGestures(by){
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         if(position.click){
          const target=document.elementFromPoint(px,py);
-         if(target&&!target.closest('#gestureMobileDock,#gestureMobilePointer')&&target.closest('button,a,input,select,textarea,[role="button"]'))target.click();
+         if(target&&!target.closest('#gestureMobileDock,#gestureMobilePointer')){
+          const actionable=target.closest('button,a,input,select,textarea,[role="button"],[tabindex]');
+          if(actionable&&!actionable.disabled)actionable.click();
+          else if(target.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
+         }
         }
        }
-       status('Gestos ativos somente na LIA. Mantenha o indicador parado para clicar.');
+       status('Gestos ativos somente na LIA. Mantenha o indicador por 1,1 s ou junte e solte o polegar e o indicador.');
       }else status(result.hint);
       const count=result.score+' de 3';
       if(by('gestureScore').textContent!==count)by('gestureScore').textContent=count;
-      if(result.complete){stop('Você acertou os 3 alvos! Câmera desligada.');return;}
+      if(result.complete&&!mobile){stop('Você acertou os 3 alvos! Câmera desligada.');return;}
      }else if(now-signal>6000){stop('Sinal da câmera interrompido.');return;}
      session.frame=requestAnimationFrame(update);
     }catch{stop('Erro ao ler a mão. A câmera foi desligada.');}
