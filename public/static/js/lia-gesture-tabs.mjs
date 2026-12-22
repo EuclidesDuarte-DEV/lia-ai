@@ -6,6 +6,13 @@ export function safeGestureURL(value){
   return url.href;
  }catch{return null;}
 }
+// Known sites that disallow third-party embedding. Do not imply their contents can be controlled.
+export function blockedEmbedding(url){
+ try{
+  const host=new URL(url).hostname.toLowerCase();
+  return ['google.com','youtube.com','instagram.com','facebook.com','whatsapp.com','x.com','twitter.com','github.com'].some(domain=>host===domain||host.endsWith('.'+domain));
+ }catch{return false;}
+}
 export function gestureTabs(){
  const root=document.createElement('section');root.id='liaGestureTabs';root.hidden=true;
  root.innerHTML='<div class="lia-tabs-toolbar"><strong>Navegação por gestos</strong><button type="button" data-action="close">Fechar navegador</button></div><div class="lia-tabs-list"></div><div class="lia-tabs-toolbar"><input aria-label="Endereço HTTPS" placeholder="https://exemplo.com" inputmode="url"><button type="button" data-action="go">Ir</button><button type="button" data-action="new">Nova aba</button><button type="button" data-action="external">Abrir no Safari</button><button type="button" data-action="previous">◀ Aba</button><button type="button" data-action="next">Aba ▶</button><button type="button" data-action="back">Voltar</button><button type="button" data-action="forward">Avançar</button><button type="button" data-action="scrollUp">Rolar ↑</button><button type="button" data-action="scrollDown">Rolar ↓</button></div><p class="lia-tabs-note">Sites externos podem bloquear a incorporação. Se a página ficar branca, use Abrir no Safari; os gestos não continuarão ativos fora da LIA.</p><div class="lia-tabs-content"></div>';
@@ -17,7 +24,7 @@ export function gestureTabs(){
   tabs.forEach((tab,i)=>{
    const button=document.createElement('button');button.type='button';button.textContent='Aba '+(i+1);button.setAttribute('aria-current',String(i===active));
    button.onclick=()=>select(i);list.append(button);
-   tab.frame.hidden=i!==active;tab.empty.hidden=i!==active||!!tab.url;
+   tab.frame.hidden=i!==active||!tab.url||blockedEmbedding(tab.url);tab.empty.hidden=i!==active||!!tab.url&&!blockedEmbedding(tab.url);tab.empty.textContent=tab.url&&blockedEmbedding(tab.url)?'Este site bloqueia a abertura dentro da LIA. Use “Abrir no Safari” para visitar a página. Os gestos da LIA não funcionam nas abas externas.':'Nova aba. Digite um endereço HTTPS e toque em Ir.';
   });
   input.value=tabs[active]?.url||'';
  }
@@ -26,7 +33,7 @@ export function gestureTabs(){
   const safe=safeGestureURL(url);if(!safe)return false;
   if(active<0)newTab();
   const tab=tabs[active];tab.url=safe;tab.history=tab.history.slice(0,tab.index+1);tab.history.push(safe);tab.index=tab.history.length-1;
-  tab.frame.src=safe;render();return true;
+  if(!blockedEmbedding(safe))tab.frame.src=safe;else tab.frame.removeAttribute('src');render();return true;
  }
  function newTab(){
   if(tabs.length>=5)return;
@@ -37,7 +44,7 @@ export function gestureTabs(){
  function history(delta){
   const tab=tabs[active];if(!tab)return;
   const next=tab.index+delta;if(next<0||next>=tab.history.length)return;
-  tab.index=next;tab.url=tab.history[next];tab.frame.src=tab.url;render();
+  tab.index=next;tab.url=tab.history[next];if(!blockedEmbedding(tab.url))tab.frame.src=tab.url;else tab.frame.removeAttribute('src');render();
  }
  root.addEventListener('click',e=>{
   const button=e.target.closest('button[data-action]');if(!button)return;
@@ -45,7 +52,7 @@ export function gestureTabs(){
    case 'close':root.hidden=true;break;
    case 'new':newTab();break;
    case 'external':{const url=tabs[active]?.url;if(url)window.open(url,'_blank','noopener,noreferrer');break;}
-   case 'go':navigate(input.value);break;
+   case 'go':if(!navigate(input.value))input.setCustomValidity('Informe um endereço HTTPS válido.');else input.setCustomValidity('');input.reportValidity();break;
    case 'previous':select((active-1+tabs.length)%tabs.length);break;
    case 'next':select((active+1)%tabs.length);break;
    case 'back':history(-1);break;
