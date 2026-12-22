@@ -235,6 +235,16 @@ export function setupGestures(by){
  end.onclick=()=>stop('Gestos encerrados. Câmera desligada.');
  if(exit)exit.onclick=end.onclick;
  if(mobileButton)mobileButton.onclick=()=>{if(live){stop();return;}mobile=true;button.click();};
+ // Desktop browsers use the same in-page virtual cursor as mobile.
+ // Native Windows-wide mouse control remains in the separate local desktop app.
+ const desktopButton=document.createElement('button');
+ desktopButton.type='button';
+ desktopButton.id='gestureDesktopStart';
+ desktopButton.textContent='Controlar a LIA com gestos no computador';
+ desktopButton.setAttribute('aria-label','Ativar controle da LIA pela webcam no computador');
+ button.insertAdjacentElement('afterend',desktopButton);
+ desktopButton.onclick=()=>{if(live){stop();return;}mobile=true;button.click();};
+
  button.onclick=async()=>{
   if(live){stopped();return;}
   if(!navigator.mediaDevices?.getUserMedia||!window.crypto?.subtle){
@@ -336,7 +346,7 @@ export function setupGestures(by){
         }
         if(!position.pinched&&!position.click)pinchTarget=null;
        }else diagnostic.textContent='Mostre o indicador à câmera';
-       status('Gestos ativos: aponte para um botão por 0,65 s para clicar. Afaste o dedo antes de clicar novamente.');
+       status('Gestos ativos: pinça curta para clicar; pinça e movimento para rolar; indicador nas bordas para rolagem automática.');
       }else status(result.hint);
       const count=result.score+' de 3';
       if(by('gestureScore').textContent!==count)by('gestureScore').textContent=count;
