@@ -127,8 +127,8 @@ export function mobilePointer(){
   // Ignore camera jitter; reset dwell only for deliberate movement.
   if(movement>.065){anchor={...smoothed};started=now;fired=false;}
   let click=false;
-  if(pinched&&!pressed&&!fired){pressed=true;}
-  if(pressed&&released){click=!fired;pressed=false;fired=true;}
+  if(pinched&&!pressed){pressed=true;}
+  if(pressed&&released){click=true;pressed=false;fired=true;started=now;}
   if(!pressed&&!fired&&now-started>=1100){click=true;fired=true;}
   // New click only after a deliberate pointer movement or a new pinch.
   if(released&&!pressed&&movement>.065)fired=false;
