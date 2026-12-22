@@ -126,12 +126,24 @@ export function mobilePointer(){
 
 // Prefer the visible control closest to the cursor, including when finger tracking jitters.
 // Never guess a nearby button: an off-target gesture must not open another screen.
+// Temporarily remove our top-layer overlays from hit-testing, so Safari can
+// see controls below the camera preview. No nearest-button guessing.
 export function gestureHitTarget(doc,x,y){
- const el=doc.elementsFromPoint(x,y).find(node=>!node.closest('#gestureMobileDock,#gestureMobilePointer'));
+ const overlays=[doc.getElementById('gestureMobileDock'),doc.getElementById('gestureMobilePointer')].filter(Boolean);
+ const previous=overlays.map(el=>el.style.pointerEvents);
+ overlays.forEach(el=>el.style.pointerEvents='none');
+ let elements;
+ try{elements=doc.elementsFromPoint(x,y);}
+ finally{overlays.forEach((el,i)=>el.style.pointerEvents=previous[i]);}
  const selector='button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="radio"],[tabindex]:not([tabindex="-1"]),label,summary';
- const node=el?.closest(selector);
- if(!node||node.disabled||node.closest('#gestureMobileDock,#gestureMobilePointer')||!node.getClientRects().length)return null;
- return node;
+ for(const el of elements){
+  if(el.closest('#gestureMobileDock,#gestureMobilePointer'))continue;
+  const node=el.closest(selector);
+  if(node&&!node.disabled&&node.getClientRects().length&&node.getAttribute('aria-disabled')!=='true')return node;
+  // An external iframe is a security boundary: do not click controls behind it.
+  if(el.tagName==='IFRAME')return null;
+ }
+ return null;
 }
 
 // Require a stable, exact target for a dwell click; never click the nearest unrelated button.
@@ -269,7 +281,7 @@ export function setupGestures(by){
          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
          pinchTarget=null;
          if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.getAttribute('aria-label')||actionable.tagName).trim().slice(0,25);}
-         else diagnostic.textContent='Pinça detectada, mas sem botão sob o cursor';
+         else diagnostic.textContent=target?.closest('iframe')?'Site externo: controle por gesto indisponível':'Pinça detectada, mas sem botão sob o cursor';
         }
         if(!position.pinched&&!position.click)pinchTarget=null;
        }else diagnostic.textContent='Mostre o indicador à câmera';
