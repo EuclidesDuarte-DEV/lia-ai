@@ -1,4 +1,4 @@
-import {gestureTabs} from './lia-gesture-tabs.mjs?v=75';
+import {gestureTabs} from './lia-gesture-tabs.mjs?v=76';
 // Webcam frames stay in this module. Only the pinned detector and runtime are fetched.
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/';
 const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
