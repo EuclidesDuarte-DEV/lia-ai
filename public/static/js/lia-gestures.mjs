@@ -184,7 +184,7 @@ export function setupGestures(by){
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         if(position.click){
          const target=document.elementFromPoint(px,py);
-         if(target&&target.closest('#liaModes')===null&&target.closest('button,a,input,select,textarea,[role="button"]'))target.click();
+         if(target&&target.closest('button,a,input,select,textarea,[role="button"]')&&!target.closest('#gestureMobileStart,#gestureStart'))target.click();
         }
        }
        status('Gestos ativos somente na LIA. Mantenha o indicador parado para clicar.');
