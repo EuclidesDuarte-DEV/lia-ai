@@ -36,3 +36,8 @@
 #liaModes .gest-launch:focus-visible{outline:3px solid #6fe5d2;outline-offset:3px}
 
 #gestureMobilePointer:not([hidden]){position:fixed;z-index:2147483647;pointer-events:none;width:26px;height:26px;border:3px solid #69e8cf;border-radius:50%;background:conic-gradient(#69e8cf var(--progress,0%),transparent 0);transform:translate(-50%,-50%);box-shadow:0 0 0 2px #182036;}
+
+#gestureMobileDock:not([hidden]){position:fixed;z-index:2147483645;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;width:min(155px,36vw);padding:8px;background:#161b32;color:#fff;border:1px solid #69e8cf;border-radius:14px;box-shadow:0 8px 30px #0008;display:flex;flex-direction:column;gap:5px;font-size:11px}
+#gestureMobileDock canvas{width:100%;height:auto;max-height:110px;object-fit:contain;border-radius:8px}
+#gestureMobileDock button{font-size:12px;min-height:32px;border:1px solid #fff5;border-radius:8px;color:white;background:#5a315e}
+#gestureMobilePointer:not([hidden]){z-index:2147483646}
