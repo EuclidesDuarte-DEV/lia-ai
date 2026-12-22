@@ -39,9 +39,10 @@
    <div class="gest-actions">
     <button type="button" id="gestureStart" class="mode-primary">Treinar com a câmera</button>
     <button type="button" id="gestureMobileStart" class="mode-primary">Controlar a LIA por gestos (Android/iOS)</button>
+    <button type="button" id="gestureMobileExit" hidden>Encerrar gestos</button>
     <p id="gestureStatus" role="status">A imagem é processada neste aparelho. O treino só controla o alvo nesta janela.</p>
    </div>
-   <div class="gest-pc">
+   <div class="gest-pc" id="gestureWindowsOnly">
     <div class="gest-download">
      <div><h3>Controle o computador</h3><p>Windows 10 e 11 · 64 bits · Monitor principal</p></div>
      <a id="gestureDownload" href="/static/LIA-Gestos-Windows.zip" download>

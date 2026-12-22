@@ -4,7 +4,7 @@ import {speakLocal} from './lia-browser-voice.mjs?v=voice45-avatar1';
 import {compareFPS,gamePlan,shotPlan,guidanceLevel} from './lia-guidance.mjs?v=63';
 import {setupLocal,downloadLocal} from './lia-local-ui.mjs?v=63';
 
-import {setupGestures} from './lia-gestures.mjs?v=72';
+import {setupGestures} from './lia-gestures.mjs?v=73';
 
 const modes=[
  ['programming','Programação','Crie ou revise código e teste um banco SQLite.','M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18'],
@@ -124,7 +124,7 @@ export function installModes({dom,state,screenBar,share,status,watch,request,scr
   by('modeTitle').focus();
  }});
  function leaving(){
-  if(pane==='gestures')stopGestures();
+  if(pane==='gestures'&&!stopGestures.backgroundActive())stopGestures();
   if(pane==='programming')programming.stop();
   if(pane==='local')resetLocal();
   if(pane==='vision'&&!guide.live()){
