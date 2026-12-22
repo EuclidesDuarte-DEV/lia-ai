@@ -46,10 +46,13 @@
       <svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg>Baixar para Windows
      </a>
     </div>
-    <p>Extraia o ZIP e abra <b>Iniciar-LIA-Gestos.cmd</b>. Na primeira vez, o app baixa cerca de 110 MB. Mostre a palma por 1 segundo para ativar ou pausar.</p>
+    <p><b>Integração com a LIA:</b> extraia o ZIP e execute <b>Instalar-Integracao-LIA.cmd</b> uma única vez, confirmando a autorização. Depois, use o botão abaixo na LIA para iniciar o controle do Windows. O navegador solicitará permissão para abrir o aplicativo local.</p>
+    <a id="gestureLaunch" class="mode-primary gest-launch" href="lia-gestos://start">Iniciar gestos no Windows</a>
+    <p id="gestureLaunchStatus" role="status">Requer Windows e integração local instalada. O navegador não controla outros aplicativos diretamente.</p>
+    <p>Alternativamente, abra <b>Iniciar-LIA-Gestos.cmd --dwell-click</b>. Na primeira vez, o app baixa cerca de 110 MB. Mostre a palma por 1 segundo para ativar ou pausar.</p>
     <dl>
      <div><dt>Mover</dt><dd>Aponte o indicador.</dd></div>
-     <div><dt>Clicar</dt><dd>Faça e solte a pinça.</dd></div>
+     <div><dt>Clicar</dt><dd>Com a integração, mantenha o indicador parado por 1,4 s ou faça e solte a pinça.</dd></div>
      <div><dt>Arrastar</dt><dd>Segure a pinça e mova.</dd></div>
      <div><dt>Rolar</dt><dd>Suba ou desça dois dedos em V.</dd></div>
     </dl>

@@ -2,7 +2,7 @@ name: LIA Gestos Windows
 on:
   workflow_dispatch:
   push:
-    branches: [v2-cloud-rc1, qa/gestos-windows, feat/gestos-clique-preciso-v70]
+    branches: [v2-cloud-rc1, qa/gestos-windows, feat/lia-gestos-integrado-v71]
     paths: ['desktop/gestos/**', 'tools/package-gestos.py', 'tests/test_gestures.py', '.github/workflows/test-gestures.yml']
 permissions:
   contents: read

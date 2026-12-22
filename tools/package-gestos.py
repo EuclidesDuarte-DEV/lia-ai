@@ -7,7 +7,7 @@ src = root / 'desktop' / 'gestos'
 dest = root / 'public' / 'static' / 'LIA-Gestos-Windows.zip'
 dest.parent.mkdir(parents=True, exist_ok=True)
 with ZipFile(dest, 'w') as archive:
-    for name in ('LEIA-ME.txt', 'Iniciar-LIA-Gestos.cmd', 'bootstrap.py',
+    for name in ('LEIA-ME.txt', 'Iniciar-LIA-Gestos.cmd', 'Instalar-Integracao-LIA.cmd', 'bootstrap.py',
                  'wheels.json', 'gestures.py', 'lia_gestos.py'):
         data = (src / name).read_text(encoding='utf-8').replace('\n', '\r\n')
         info = ZipInfo(name, (2026, 12, 21, 0, 0, 0))
