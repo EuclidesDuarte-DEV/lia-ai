@@ -34,20 +34,22 @@ test('Tracking loss, timeouts, off-target and unarmed pinches cannot score',()=>
  }
 });
 
-test('Mobile pointer never auto-clicks while hovering; requires explicit pinch release',()=>{
+test('Mobile pointer clicks only after 1.5 seconds of continuous pinch',()=>{
  const update=mobilePointer();
  const hand=sample(.5,.2,60).map(p=>({x:p.x/640,y:p.y/480}));
  hand[0].y=.8;hand[9].y=.5;hand[5].x=.3;hand[17].x=.6;
  hand[6].y=.35;hand[8].y=.15;hand[4].x=.9;hand[4].y=.15;
- assert.equal(update(null,0),null);
- assert.equal(update(hand,100).click,false);
- assert.equal(update(hand,1600).click,false);
  const pinch=hand.map(p=>({...p}));
  pinch[4].x=pinch[8].x+.02;pinch[4].y=pinch[8].y;
- assert.equal(update(pinch,1700).click,false);
- assert.equal(update(hand,1800).click,true);
- assert.equal(update(hand,1900).click,false);
- assert.equal(update(null,2000),null);
+ assert.equal(update(hand,100).click,false);
+ assert.equal(update(hand,2500).click,false);
+ assert.equal(update(pinch,2600).click,false);
+ assert.equal(update(pinch,3900).click,false);
+ assert.equal(update(pinch,4100).click,true);
+ assert.equal(update(pinch,4300).click,false);
+ assert.equal(update(hand,4400).click,false);
+ assert.equal(update(pinch,4500).click,false);
+ assert.equal(update(pinch,6000).click,true);
 });
 
 test('Pointing at one target activates it once per visit',()=>{
