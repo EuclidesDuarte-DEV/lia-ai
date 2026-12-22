@@ -127,7 +127,7 @@ export function mobilePointer(){
 // Prefer the visible control closest to the cursor, including when finger tracking jitters.
 // Never guess a nearby button: an off-target gesture must not open another screen.
 export function gestureHitTarget(doc,x,y){
- const el=doc.elementFromPoint(x,y);
+ const el=doc.elementsFromPoint(x,y).find(node=>!node.closest('#gestureMobileDock,#gestureMobilePointer'));
  const selector='button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="radio"],[tabindex]:not([tabindex="-1"]),label,summary';
  const node=el?.closest(selector);
  if(!node||node.disabled||node.closest('#gestureMobileDock,#gestureMobilePointer')||!node.getClientRects().length)return null;
@@ -260,20 +260,16 @@ export function setupGestures(by){
          if(scrollable){scrollable.scrollBy({top:direction*Math.max(180,innerHeight*.42),behavior:'smooth'});diagnostic.textContent=direction>0?'Rolando para baixo':'Rolando para cima';lastScroll=now;}
         }
         const clickable=gestureHitTarget(document,px,py);
-        if(position.pinched&&pinchTarget===null)pinchTarget=clickable||false;
-        const hovering=clickable&&!position.pinched&&position.y>=.08&&position.y<=.92;
-        const hold=dwell(clickable,now,hovering);
-        pointer.style.setProperty('--progress',Math.round(hold.progress*100)+'%');
+        if(position.pinched&&(pinchTarget===null||pinchTarget===false)&&clickable)pinchTarget=clickable;
+        // The pinch hold, not the legacy dwell timer, owns the progress ring.
+        pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         if(now-lastScroll>650)diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
         pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
         if(position.click){
-         diagnostic.textContent='Clique detectado';
-         if(!target?.closest('#gestureMobileDock,#gestureMobilePointer')){
-          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
-          pinchTarget=null;
-          if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.tagName).trim().slice(0,25);}
-          else if(target?.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
-         }
+         const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
+         pinchTarget=null;
+         if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.getAttribute('aria-label')||actionable.tagName).trim().slice(0,25);}
+         else diagnostic.textContent='Pinça detectada, mas sem botão sob o cursor';
         }
         if(!position.pinched&&!position.click)pinchTarget=null;
        }else diagnostic.textContent='Mostre o indicador à câmera';
