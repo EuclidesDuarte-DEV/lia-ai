@@ -111,11 +111,11 @@ export function mobilePointer(){
   last=now;
   const tip=hand[8],scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
   if(scale<.055)return null;
-  const x=Math.max(0,Math.min(1,(.82-tip.x)/.64)),y=Math.max(0,Math.min(1,(tip.y-.12)/.72));
+  const x=Math.max(0,Math.min(1,(.95-tip.x)/.90)),y=Math.max(0,Math.min(1,(tip.y-.04)/.92));
   if(!smoothed)smoothed={x,y};
   smoothed.x=smoothed.x*.64+x*.36;smoothed.y=smoothed.y*.64+y*.36;
   const ratio=distance(tip,hand[4])/scale;
-  const pinched=pressed?ratio<.63:ratio<.38;
+  const pinched=pressed?ratio<.72:ratio<.45;
   let click=false;
   if(pinched&&!pressed){pressed=true;pinchStart=now;clicked=false;}
   else if(!pinched&&pressed){pressed=false;pinchStart=0;clicked=false;}
@@ -264,7 +264,7 @@ export function setupGestures(by){
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         const target=document.elementFromPoint(px,py);
         // Holding the pointer at either vertical edge scrolls the active page or modal.
-        if(now-lastScroll>550&&(position.y>.88||position.y<.12)){
+        if(!position.pinched&&now-lastScroll>550&&(position.y>.94||position.y<.06)){
          const direction=position.y>.88?1:-1;
          const activeDialog=[...document.querySelectorAll('dialog[open]')].at(-1);
          const candidates=[target,...(activeDialog?[...activeDialog.querySelectorAll('*'),activeDialog]:[]),...document.querySelectorAll('.lia-tabs-content,.mode-body'),document.scrollingElement];
@@ -278,7 +278,7 @@ export function setupGestures(by){
         if(now-lastScroll>650)diagnostic.textContent=position.pinched?(pinchTarget?'Segure a pinça: '+Math.round(position.progress*100)+'%':'Pinça ativa: mova o cursor até um botão'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Cursor fora de um botão. Mova o indicador até o controle.');
         pointer.style.borderColor=(pinchTarget||clickable)?'#37ff91':'#ffba66';
         if(position.click){
-         const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
+         const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:clickable;
          pinchTarget=null;
          if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.getAttribute('aria-label')||actionable.tagName).trim().slice(0,25);}
          else diagnostic.textContent=target?.closest('iframe')?'Site externo: controle por gesto indisponível':'Pinça detectada, mas sem botão sob o cursor';
