@@ -31,3 +31,6 @@
  #liaModes .gest-actions p{text-align:center}
  #liaModes .gest-pc dl{padding:12px}
 }
+
+#liaModes .gest-launch{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;min-height:46px;border-radius:12px;text-decoration:none;color:#fff;background:#176e62;font-weight:700;max-width:100%;width:max-content}
+#liaModes .gest-launch:focus-visible{outline:3px solid #6fe5d2;outline-offset:3px}
