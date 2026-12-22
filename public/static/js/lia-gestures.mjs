@@ -146,6 +146,19 @@ export function gestureHitTarget(doc,x,y){
  return node;
 }
 
+// Require a stable, exact target for a dwell click; never click the nearest unrelated button.
+export function gestureDwell(duration=1650,cooldown=1800){
+ let target=null,start=0,lockedUntil=0;
+ return (node,now,allow=true)=>{
+  if(!allow||!node){target=null;start=0;return {click:false,progress:0};}
+  if(node!==target){target=node;start=now;return {click:false,progress:0};}
+  if(now<lockedUntil)return {click:false,progress:0};
+  const progress=Math.min(1,(now-start)/duration);
+  if(progress===1){lockedUntil=now+cooldown;target=null;return {click:true,progress:1};}
+  return {click:false,progress};
+ };
+}
+
 export function setupGestures(by){
  const intro=by('gestureIntro'),stage=by('gestureStage'),canvas=by('gestureView'),video=by('gestureVideo');
  const button=by('gestureStart'),feedback=by('gestureStatus'),initial=feedback.textContent;
@@ -228,6 +241,7 @@ export function setupGestures(by){
    if(mobile){dock.insertBefore(canvas,end);dock.hidden=false;if(exit)exit.hidden=false;modal?.close();syncGestureLayer();}
    button.textContent='Desligar câmera';by('gestureScore').textContent='0 de 3';
    let last=-1,stamp=-1,signal=performance.now(),lastScroll=0,pinchTarget=null;
+   const dwell=gestureDwell();
    function update(now){
     if(live!==session)return;
     try{
@@ -258,12 +272,15 @@ export function setupGestures(by){
         }
         const clickable=gestureHitTarget(document,px,py);
         if(position.pinched&&pinchTarget===null)pinchTarget=clickable||false;
+        const hovering=clickable&&!position.pinched&&position.y>=.12&&position.y<=.88;
+        const hold=dwell(clickable,now,hovering);
+        pointer.style.setProperty('--progress',Math.round(hold.progress*100)+'%');
         if(now-lastScroll>650)diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
         pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
-        if(position.click){
+        if(position.click||hold.click){
          diagnostic.textContent='Clique detectado';
          if(!target?.closest('#gestureMobileDock,#gestureMobilePointer')){
-          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
+          const actionable=hold.click?clickable:(pinchTarget&&pinchTarget.isConnected?pinchTarget:null);
           pinchTarget=null;
           if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.tagName).trim().slice(0,25);}
           else if(target?.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
@@ -271,7 +288,7 @@ export function setupGestures(by){
         }
         if(!position.pinched&&!position.click)pinchTarget=null;
        }else diagnostic.textContent='Mostre o indicador à câmera';
-       status('Gestos ativos na LIA. Para rolar, mantenha o cursor na borda inferior ou superior da tela.');
+       status('Gestos ativos: mantenha o cursor parado sobre um botão por 1,65 s ou faça uma pinça. Para rolar, use as bordas.');
       }else status(result.hint);
       const count=result.score+' de 3';
       if(by('gestureScore').textContent!==count)by('gestureScore').textContent=count;

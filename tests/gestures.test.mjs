@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {trainer,mobilePointer} from '../public/static/js/lia-gestures.mjs';
+import {trainer,mobilePointer,gestureDwell} from '../public/static/js/lia-gestures.mjs';
 
 function sample(x,y,gap=60){
  const points=Array.from({length:21},()=>({x,y:y+100}));
@@ -48,4 +48,16 @@ test('Mobile pointer never auto-clicks while hovering; requires explicit pinch r
  assert.equal(update(hand,1800).click,true);
  assert.equal(update(hand,1900).click,false);
  assert.equal(update(null,2000),null);
+});
+
+test('Dwell only activates a stable exact target and has a cooldown',()=>{
+ const dwell=gestureDwell(1650,1800),a={},b={};
+ assert.equal(dwell(a,100).click,false);
+ assert.equal(dwell(a,1600).click,false);
+ assert.equal(dwell(b,1700).click,false);
+ assert.equal(dwell(b,3400).click,true);
+ assert.equal(dwell(b,3500).click,false);
+ assert.equal(dwell(null,3600).click,false);
+ assert.equal(dwell(a,5300).click,false);
+ assert.equal(dwell(a,7000).click,true);
 });
