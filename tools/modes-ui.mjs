@@ -7,7 +7,7 @@ function swap(source,hook,value){
  return replaced;
 }
 let html=swap(read(page),'creative62','creative64');
-html=swap(html,'</head>','<link rel="stylesheet" href="/static/css/lia-modes.css?v=63"><link rel="stylesheet" href="/static/css/lia-gestures.css?v=77"></head>');
+html=swap(html,'</head>','<link rel="stylesheet" href="/static/css/lia-modes.css?v=63"><link rel="stylesheet" href="/static/css/lia-gestures.css?v=78"></head>');
 html=swap(html,'</body>',read('tools/modes.html')+'</body>');
 writeFileSync(page,html);
 let js=read(app);
