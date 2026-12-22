@@ -16,9 +16,9 @@ def exercise_modes(page, host, calls, capture, png):
     for w,h in [(320,568),(390,844),(844,390),(1366,900)]:
         page.set_viewport_size({"width":w,"height":h})
         open_modes.click()
-        assert loc("[data-mode]").count()>=6
+        assert loc("[data-mode]").count()>=8
         capture("modes-"+str(w))
-        for name in ("vision","gamer","studio","adaptive","presence","local"):
+        for name in ("vision","gestures","gamer","studio","adaptive","presence","local","programming"):
             loc("#liaModes [data-mode="+name+"]").click()
             assert loc("#liaModes .mode-body").evaluate("el=>el.scrollWidth<=el.clientWidth+1"),(w,name)
             loc("#liaModes [data-back]").click()
@@ -92,7 +92,7 @@ def exercise_modes(page, host, calls, capture, png):
     loc("#liaModeStatus").get_by_text("Parar guia").click()
     assert page.evaluate("testStream.getVideoTracks()[0].readyState")== "ended"
     page.evaluate("clearInterval(captureTicker)")
-    print("OK Studio drafts, Gamer, Vision preview/cancel/print/live synthetic track and stop, six modes at four widths")
+    print("OK Studio drafts, Gamer, Vision preview/cancel/print/live synthetic track and stop, eight modes at four widths")
     enter("local")
     loc("#localSelection").set_input_files([picture,{"name":"ideia.txt","mimeType":"text/plain","buffer":b"texto de teste"}])
     expect(loc("#localList")).to_contain_text("Imagens/tela.png")

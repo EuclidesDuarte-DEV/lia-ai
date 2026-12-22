@@ -1,0 +1,33 @@
+#liaModes [data-mode=gestures] i{background:#def6f1;color:#116c62}
+#liaModes [data-pane=gestures] h3{margin:0;font-weight:680;letter-spacing:-.035em;line-height:1.14;font-size:19px}
+#liaModes .gest-intro,#liaModes .gest-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 86% 80%,#433481,transparent 67%),#18162f;color:#fff}
+#liaModes .gest-intro{display:flex;align-items:center;padding:24px 25px;min-height:192px}
+#liaModes .gest-intro>div{width:57%}
+#liaModes .gest-intro small{color:#88f9df;font-size:11px;font-weight:680;letter-spacing:.11em;text-transform:uppercase}
+#liaModes .gest-intro h3{color:#fff;font-size:clamp(23px,4.8vw,31px);margin:10px 0}
+#liaModes .gest-intro p{color:#e6e1fa;max-width:270px;line-height:1.45}
+#liaModes .gest-intro svg{position:absolute;bottom:0;right:3%;height:98%;max-width:45%;z-index:-1}
+#liaModes .gest-actions,#liaModes .gest-download{display:flex;align-items:center;gap:15px}
+#liaModes .gest-actions button{flex:none;min-height:46px}
+#liaModes .gest-actions p,#liaModes .gest-pc p{font-size:13px;line-height:1.48}
+#liaModes .gest-stage{background:#17162b}
+#liaModes #gestureView{display:block;max-width:100%;width:auto;height:auto;max-height:40dvh;margin:auto}
+#liaModes #gestureScore{position:absolute;top:10px;right:10px;border-radius:20px;background:#161329df;padding:5px 12px;font-size:13px;font-weight:600}
+#liaModes .gest-pc{border-top:1px solid var(--line);padding-top:17px;display:grid;gap:12px}
+#liaModes .gest-download{justify-content:space-between}
+#liaModes .gest-download p{margin-top:4px}
+#liaModes .gest-download a{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);padding:10px 13px;text-decoration:none;color:var(--accent);background:var(--soft);border-radius:12px;font-size:14px;font-weight:630;flex:none}
+#liaModes .gest-download a:hover{border-color:currentColor}
+#liaModes .gest-pc dl{display:grid;grid-template-columns:1fr 1fr;gap:11px 16px;background:var(--page);border-radius:14px;padding:14px 16px;margin:0;font-size:13px}
+#liaModes .gest-pc dt{color:var(--ink);font-weight:660}
+#liaModes .gest-pc dd{color:var(--muted);margin:3px 0 0;line-height:1.35}
+@media(max-width:550px){
+ #liaModes .gest-intro{padding:18px;min-height:172px}
+ #liaModes .gest-intro>div{width:65%}
+ #liaModes .gest-intro small{font-size:10px;letter-spacing:.06em}
+ #liaModes .gest-intro p{font-size:12px}
+ #liaModes .gest-intro svg{right:-5%;height:auto;width:46%;max-width:none}
+ #liaModes .gest-actions,#liaModes .gest-download{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+ #liaModes .gest-actions p{text-align:center}
+ #liaModes .gest-pc dl{padding:12px}
+}

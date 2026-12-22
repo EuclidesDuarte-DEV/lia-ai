@@ -6,6 +6,56 @@
  </header>
  <div class="mode-body">
   <div data-menu></div>
+  <section data-pane="gestures" hidden>
+   <div class="gest-intro" id="gestureIntro">
+    <div>
+     <small>Treino no navegador</small>
+     <h3>Mova a mão.<br>Acerte os alvos.</h3>
+     <p>Aponte o indicador e faça uma pinça com o polegar para clicar.</p>
+    </div>
+    <svg viewBox="0 0 230 215" fill="none" aria-hidden="true">
+     <circle cx="152" cy="53" r="49" fill="#41f7ce" opacity=".05"/>
+     <circle cx="152" cy="53" r="35" stroke="#69e8cf" opacity=".26"/>
+     <circle cx="152" cy="53" r="22" stroke="#80ffdf" stroke-width="2"/>
+     <circle cx="152" cy="53" r="7" fill="#80ffdf"/>
+     <path d="M26 104Q34 9 124 45" stroke="#ded3ff" stroke-width="2" stroke-dasharray="3 6" stroke-linecap="round"/>
+     <path d="M137 231C138 197 174 193 182 150L190 122Q193 105 177 105Q178 89 160 91Q157 74 142 81L159 55Q163 43 151 43Q145 43 139 51L92 116Q88 123 81 118L58 102C43 92 32 106 42 117L67 150Q72 183 90 197L83 229" stroke="#c1affe" fill="#34286b" fill-opacity=".83" stroke-width="2"/>
+     <path d="M152 53 130 81 108 111 96 133 111 194 165 145 184 114M111 194 76 147 47 110M96 133 121 133 147 90M121 133 144 140 166 101M144 140 165 145" stroke="#aca2fe" stroke-width="2" stroke-linejoin="round"/>
+     <g fill="#e7e1ff">
+      <circle cx="130" cy="81" r="4"/><circle cx="108" cy="111" r="4"/><circle cx="96" cy="133" r="4"/>
+      <circle cx="111" cy="194" r="5"/><circle cx="165" cy="145" r="4"/><circle cx="184" cy="114" r="4"/>
+      <circle cx="76" cy="147" r="4"/><circle cx="121" cy="133" r="4"/><circle cx="144" cy="140" r="4"/>
+      <circle cx="147" cy="90" r="4"/><circle cx="166" cy="101" r="4"/>
+     </g>
+     <g fill="#80ffdf"><circle cx="47" cy="110" r="6"/><circle cx="152" cy="53" r="6"/></g>
+    </svg>
+   </div>
+   <div class="gest-stage" id="gestureStage" hidden>
+    <video id="gestureVideo" playsinline muted hidden></video>
+    <canvas id="gestureView" width="640" height="480" aria-label="Prévia espelhada com os pontos da mão e o alvo"></canvas>
+    <span id="gestureScore">0 de 3</span>
+   </div>
+   <div class="gest-actions">
+    <button type="button" id="gestureStart" class="mode-primary">Treinar com a câmera</button>
+    <p id="gestureStatus" role="status">A imagem é processada neste aparelho. O treino só controla o alvo nesta janela.</p>
+   </div>
+   <div class="gest-pc">
+    <div class="gest-download">
+     <div><h3>Controle o computador</h3><p>Windows 10 e 11 · 64 bits · Monitor principal</p></div>
+     <a id="gestureDownload" href="/static/LIA-Gestos-Windows.zip" download>
+      <svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg>Baixar para Windows
+     </a>
+    </div>
+    <p>Extraia o ZIP e abra <b>Iniciar-LIA-Gestos.cmd</b>. Na primeira vez, o app baixa cerca de 110 MB. Mostre a palma por 1 segundo para ativar ou pausar.</p>
+    <dl>
+     <div><dt>Mover</dt><dd>Aponte o indicador.</dd></div>
+     <div><dt>Clicar</dt><dd>Faça e solte a pinça.</dd></div>
+     <div><dt>Arrastar</dt><dd>Segure a pinça e mova.</dd></div>
+     <div><dt>Rolar</dt><dd>Suba ou desça dois dedos em V.</dd></div>
+    </dl>
+    <p>Use o dedo médio com o polegar para o botão direito. <b>F9</b> pausa e <b>Esc</b> encerra o aplicativo.</p>
+   </div>
+  </section>
   <section data-pane="vision" hidden>
    <p>Qual é seu objetivo? Vou mostrar o próximo passo usando o que estiver visível.</p>
    <label>Quero aprender a<textarea id="guideGoal" rows="3" maxlength="580" placeholder="Colocar uma imagem no meu documento"></textarea></label>

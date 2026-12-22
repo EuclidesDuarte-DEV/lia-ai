@@ -23,6 +23,8 @@ with zipfile.ZipFile('LIA_AI_V2_0_CLOUD_RC1_PUBLIC.zip') as z:
 `;
   execFileSync('python3',['-c',extractor],{stdio:'inherit'});
 }
+execFileSync('python3',['tests/test_gestures.py'],{stdio:'inherit'});
+execFileSync('python3',['tools/package-gestos.py'],{stdio:'inherit'});
 execFileSync(process.execPath,['tools/verify-assets.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/cloud.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/creative-intelligence.test.mjs','tests/cinema.test.mjs','tests/natural-media.test.mjs','tests/cast.test.mjs','tests/video-context.test.mjs','tests/orchestrator.test.mjs'],{stdio:'inherit'});
