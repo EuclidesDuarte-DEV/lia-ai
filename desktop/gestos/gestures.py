@@ -28,6 +28,7 @@ class Controller:
         self.sensitivity = sensitivity
         self.active = self.latched = self.dragging = False
         self.last = self.palm = self.cursor = self.seen = None
+        self.filtered_target = None
         self.cancel()
 
     def cancel(self):
@@ -38,16 +39,23 @@ class Controller:
 
     def pause(self):
         self.active = False
-        self.palm = self.cursor = None
+        self.palm = self.cursor = self.filtered_target = None
         return self.cancel()
 
     def move(self, xy, dt):
+        """Suppress fingertip tremor while keeping intentional motion responsive."""
         target = tuple(clamp(.5 + self.sensitivity * (v - .5)) for v in xy)
         if self.cursor is None:
-            self.cursor = target
+            self.cursor = self.filtered_target = target
         else:
+            # A small dead zone stops camera landmark jitter from moving the cursor.
+            # Compare against the last accepted target, not the smoothed cursor:
+            # slow, intentional movements can still cross the threshold.
+            if self.filtered_target is None or math.dist(self.filtered_target, target) >= .008:
+                self.filtered_target = target
+            target = self.filtered_target
             speed = 10 + min(34, 145 * math.dist(self.cursor, target))
-            blend = 1 - math.exp(-speed * dt)
+            blend = 1 - math.exp(-speed * max(0., min(dt, .1)))
             self.cursor = tuple(a + (b - a) * blend for a, b in zip(self.cursor, target))
         return ('move', *self.cursor)
 
@@ -76,7 +84,7 @@ class Controller:
                     return ('Pausar' if self.active else 'Ativar') + f'  {int(elapsed / .009)}%', actions
                 self.latched = True
                 self.active = not self.active
-                self.cursor = None
+                self.cursor = self.filtered_target = None
             return ('Ativo - aponte o indicador' if self.active else 'Pausado - abaixe a mao'), actions
         self.palm = None
         self.latched = False
