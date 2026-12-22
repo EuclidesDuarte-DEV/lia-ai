@@ -118,10 +118,10 @@ export function mobilePointer(){
   smoothed.x=smoothed.x*.64+x*.36;
   smoothed.y=smoothed.y*.64+y*.36;
   const pinch=distance(tip,hand[4])/scale;
-  const pinched=pinch<.30;
-  const released=pinch>.48;
+  const pinched=pinch<.48;
+  const released=pinch>.65;
   const pointing=tip.y<base.y+.16*scale;
-  if(!pointing&&!pinched){anchor=null;started=0;fired=false;return {x:smoothed.x,y:smoothed.y,click:false,progress:0};}
+  if(!pointing&&!pinched&&!pressed){anchor=null;started=0;fired=false;return {x:smoothed.x,y:smoothed.y,click:false,pinched:false,progress:0};}
   if(!anchor){anchor={...smoothed};started=now;fired=false;}
   const movement=Math.hypot(smoothed.x-anchor.x,smoothed.y-anchor.y);
   // Ignore camera jitter; reset dwell only for deliberate movement.
@@ -263,7 +263,7 @@ export function setupGestures(by){
         if(position.click){
          diagnostic.textContent='Clique detectado';
          if(!target?.closest('#gestureMobileDock,#gestureMobilePointer')){
-          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
+          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:clickable;
           pinchTarget=null;
           if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.tagName).trim().slice(0,25);}
           else if(target?.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
