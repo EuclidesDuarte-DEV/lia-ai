@@ -100,9 +100,27 @@ function paint(ctx,video,landmarks,exercise,now){
  return result;
 }
 
+
+export function mobilePointer(){
+ let anchor=null,started=0,fired=false,last=null;
+ return (hand,now)=>{
+  if(!hand||hand.length!==21||(last!==null&&now-last>550)){anchor=null;started=0;fired=false;last=now;return null;}
+  last=now;
+  const tip=hand[8],base=hand[6],scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
+  if(scale<.085||tip.y>=base.y-.12*scale||distance(tip,hand[4])/scale<.43){anchor=null;started=0;fired=false;return null;}
+  const x=Math.max(0,Math.min(1,1-tip.x)),y=Math.max(0,Math.min(1,tip.y));
+  if(!anchor||Math.hypot(x-anchor.x,y-anchor.y)>.025){anchor={x,y};started=now;fired=false;}
+  const click=!fired&&now-started>=1400;
+  if(click)fired=true;
+  return {x,y,click,progress:fired?1:Math.min(1,(now-started)/1400)};
+ };
+}
+
 export function setupGestures(by){
  const intro=by('gestureIntro'),stage=by('gestureStage'),canvas=by('gestureView'),video=by('gestureVideo');
  const button=by('gestureStart'),feedback=by('gestureStatus'),initial=feedback.textContent;
+ const mobileButton=by('gestureMobileStart'),pointer=by('gestureMobilePointer');
+ let mobile=false;
  let live;
  function status(value){if(feedback.textContent!==value)feedback.textContent=value;}
  function stop(message=initial){
@@ -115,9 +133,12 @@ export function setupGestures(by){
    try{current.engine?.close();}catch{}
    current.urls.forEach(url=>URL.revokeObjectURL(url));
   }
-  intro.hidden=false;stage.hidden=true;button.textContent='Treinar com a câmera';status(message);
+  intro.hidden=false;stage.hidden=true;button.textContent='Treinar com a câmera';
+  if(pointer)pointer.hidden=true;
+  mobile=false;status(message);
  }
  function stopped(){stop('Treino encerrado. Câmera desligada.');}
+ if(mobileButton)mobileButton.onclick=()=>{if(live){stop();return;}mobile=true;button.click();};
  button.onclick=async()=>{
   if(live){stopped();return;}
   if(!navigator.mediaDevices?.getUserMedia||!window.crypto?.subtle){
@@ -140,7 +161,7 @@ export function setupGestures(by){
    if(live!==session){model.close();return;}
    session.engine=model;
    clearTimeout(session.timeout);
-   const ctx=canvas.getContext('2d',{alpha:false}),exercise=trainer();
+   const ctx=canvas.getContext('2d',{alpha:false}),exercise=trainer(),control=mobilePointer();
    intro.hidden=true;stage.hidden=false;
    button.textContent='Desligar câmera';by('gestureScore').textContent='0 de 3';
    let last=-1,stamp=-1,signal=performance.now();
@@ -154,7 +175,20 @@ export function setupGestures(by){
       }
       const points=model.detectForVideo(video,now).landmarks[0];
       const result=paint(ctx,video,points,exercise,now);
-      status(result.hint);
+      if(mobile&&pointer){
+       const position=control(points,now);
+       pointer.hidden=!position;
+       if(position){
+        const px=position.x*innerWidth,py=position.y*innerHeight;
+        pointer.style.left=px+'px';pointer.style.top=py+'px';
+        pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
+        if(position.click){
+         const target=document.elementFromPoint(px,py);
+         if(target&&target.closest('button,a,input,select,textarea,[role="button"]')&&!target.closest('#gestureMobileStart,#gestureStart'))target.click();
+        }
+       }
+       status('Gestos ativos somente na LIA. Mantenha o indicador parado para clicar.');
+      }else status(result.hint);
       const count=result.score+' de 3';
       if(by('gestureScore').textContent!==count)by('gestureScore').textContent=count;
       if(result.complete){stop('Você acertou os 3 alvos! Câmera desligada.');return;}
