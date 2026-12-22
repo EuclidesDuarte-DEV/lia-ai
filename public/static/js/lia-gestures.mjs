@@ -167,6 +167,18 @@ export function setupGestures(by){
  const end=document.createElement('button');end.type='button';end.textContent='Encerrar gestos';dock.append(end);
  document.body.append(dock);
  if(pointer)document.body.append(pointer);
+ // A modal dialog occupies the browser top layer; fixed overlays in body are hidden behind it.
+ // Keep gesture UI inside the currently open modal, and restore it on close.
+ function syncGestureLayer(){
+  if(!mobile)return;
+  const open=[...document.querySelectorAll('dialog[open]')].filter(d=>d!==modal);
+  const host=open.at(-1)||document.body;
+  if(dock.parentNode!==host)host.append(dock);
+  if(pointer&&pointer.parentNode!==host)host.append(pointer);
+ }
+ const dialogObserver=new MutationObserver(syncGestureLayer);
+ dialogObserver.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['open']});
+ document.addEventListener('click',()=>queueMicrotask(syncGestureLayer),true);
  let mobile=false;
  let live;
  function status(value){if(feedback.textContent!==value)feedback.textContent=value;}
@@ -183,6 +195,8 @@ export function setupGestures(by){
   intro.hidden=false;stage.hidden=true;button.textContent='Treinar com a câmera';
   if(pointer)pointer.hidden=true;
   dock.hidden=true;originalCanvasParent.append(canvas);tabs.close();
+  if(dock.parentNode!==document.body)document.body.append(dock);
+  if(pointer&&pointer.parentNode!==document.body)document.body.append(pointer);
   if(exit)exit.hidden=true;
   mobile=false;status(message);
  }
@@ -214,7 +228,7 @@ export function setupGestures(by){
    clearTimeout(session.timeout);
    const ctx=canvas.getContext('2d',{alpha:false}),exercise=trainer(),control=mobilePointer();
    intro.hidden=true;stage.hidden=false;
-   if(mobile){dock.insertBefore(canvas,end);dock.hidden=false;if(exit)exit.hidden=false;modal?.close();}
+   if(mobile){dock.insertBefore(canvas,end);dock.hidden=false;if(exit)exit.hidden=false;modal?.close();syncGestureLayer();}
    button.textContent='Desligar câmera';by('gestureScore').textContent='0 de 3';
    let last=-1,stamp=-1,signal=performance.now();
    function update(now){
@@ -231,6 +245,7 @@ export function setupGestures(by){
        const position=control(points,now);
        pointer.hidden=!position;
        if(position){
+        syncGestureLayer();
         const px=position.x*innerWidth,py=position.y*innerHeight;
         pointer.style.left=px+'px';pointer.style.top=py+'px';
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
