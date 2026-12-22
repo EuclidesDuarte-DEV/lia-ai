@@ -124,7 +124,7 @@ export function installModes({dom,state,screenBar,share,status,watch,request,scr
   by('modeTitle').focus();
  }});
  function leaving(){
-  if(pane==='gestures')stopGestures();
+  if(pane==='gestures'&&!stopGestures.backgroundActive())stopGestures();
   if(pane==='programming')programming.stop();
   if(pane==='local')resetLocal();
   if(pane==='vision'&&!guide.live()){
