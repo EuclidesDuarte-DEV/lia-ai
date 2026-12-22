@@ -8,7 +8,7 @@ export function safeGestureURL(value){
 }
 export function gestureTabs(){
  const root=document.createElement('section');root.id='liaGestureTabs';root.hidden=true;
- root.innerHTML='<div class="lia-tabs-toolbar"><strong>Navegação por gestos</strong><button type="button" data-action="close">Fechar navegador</button></div><div class="lia-tabs-list"></div><div class="lia-tabs-toolbar"><input aria-label="Endereço HTTPS" placeholder="https://exemplo.com" inputmode="url"><button type="button" data-action="go">Ir</button><button type="button" data-action="new">Nova aba</button><button type="button" data-action="previous">◀ Aba</button><button type="button" data-action="next">Aba ▶</button><button type="button" data-action="back">Voltar</button><button type="button" data-action="forward">Avançar</button><button type="button" data-action="scrollUp">Rolar ↑</button><button type="button" data-action="scrollDown">Rolar ↓</button></div><p class="lia-tabs-note">Sites externos podem impedir exibição nesta janela. A câmera não controla abas do Safari nem o conteúdo de páginas externas.</p><div class="lia-tabs-content"></div>';
+ root.innerHTML='<div class="lia-tabs-toolbar"><strong>Navegação por gestos</strong><button type="button" data-action="close">Fechar navegador</button></div><div class="lia-tabs-list"></div><div class="lia-tabs-toolbar"><input aria-label="Endereço HTTPS" placeholder="https://exemplo.com" inputmode="url"><button type="button" data-action="go">Ir</button><button type="button" data-action="new">Nova aba</button><button type="button" data-action="external">Abrir no Safari</button><button type="button" data-action="previous">◀ Aba</button><button type="button" data-action="next">Aba ▶</button><button type="button" data-action="back">Voltar</button><button type="button" data-action="forward">Avançar</button><button type="button" data-action="scrollUp">Rolar ↑</button><button type="button" data-action="scrollDown">Rolar ↓</button></div><p class="lia-tabs-note">Sites externos podem bloquear a incorporação. Se a página ficar branca, use Abrir no Safari; os gestos não continuarão ativos fora da LIA.</p><div class="lia-tabs-content"></div>';
  document.body.append(root);
  const list=root.querySelector('.lia-tabs-list'),content=root.querySelector('.lia-tabs-content'),input=root.querySelector('input');
  let tabs=[],active=-1;
@@ -17,7 +17,7 @@ export function gestureTabs(){
   tabs.forEach((tab,i)=>{
    const button=document.createElement('button');button.type='button';button.textContent='Aba '+(i+1);button.setAttribute('aria-current',String(i===active));
    button.onclick=()=>select(i);list.append(button);
-   tab.frame.hidden=i!==active;
+   tab.frame.hidden=i!==active;tab.empty.hidden=i!==active||!!tab.url;
   });
   input.value=tabs[active]?.url||'';
  }
@@ -30,8 +30,9 @@ export function gestureTabs(){
  }
  function newTab(){
   if(tabs.length>=5)return;
+  const empty=document.createElement('div');empty.className='lia-tabs-empty';empty.textContent='Nova aba. Digite um endereço HTTPS e toque em Ir. Se o site bloquear a visualização, use Abrir no Safari.';content.append(empty);
   const frame=document.createElement('iframe');frame.title='Site externo';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin allow-popups');frame.hidden=true;
-  content.append(frame);tabs.push({frame,url:'',history:[],index:-1});select(tabs.length-1);
+  content.append(frame);tabs.push({frame,empty,url:'',history:[],index:-1});select(tabs.length-1);
  }
  function history(delta){
   const tab=tabs[active];if(!tab)return;
@@ -43,6 +44,7 @@ export function gestureTabs(){
   switch(button.dataset.action){
    case 'close':root.hidden=true;break;
    case 'new':newTab();break;
+   case 'external':{const url=tabs[active]?.url;if(url)window.open(url,'_blank','noopener,noreferrer');break;}
    case 'go':navigate(input.value);break;
    case 'previous':select((active-1+tabs.length)%tabs.length);break;
    case 'next':select((active+1)%tabs.length);break;
