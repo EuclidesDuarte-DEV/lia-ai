@@ -280,19 +280,31 @@ export function setupGestures(by){
         pointer.style.left=px+'px';pointer.style.top=py+'px';
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         const target=document.elementFromPoint(px,py);
-        // Holding the pointer at either vertical edge scrolls the active page or modal.
-        if(!position.pinched&&now-lastScroll>550&&(position.y>.94||position.y<.06)){
-         const direction=position.y>.88?1:-1;
+        // Auto-scroll continuously when the hand cursor reaches the top/bottom zone.
+        // Never scroll during a pinch: that gesture is reserved for clicking.
+        if(!position.pinched&&now-lastScroll>=85&&(position.y>.82||position.y<.18)){
+         const direction=position.y>.82?1:-1;
+         const intensity=direction>0?(position.y-.82)/.18:(.18-position.y)/.18;
          const activeDialog=[...document.querySelectorAll('dialog[open]')].at(-1);
-         const candidates=[target,...(activeDialog?[...activeDialog.querySelectorAll('*'),activeDialog]:[]),...document.querySelectorAll('.lia-tabs-content,.mode-body'),document.scrollingElement];
-         const scrollable=candidates.find(el=>el&&el.scrollHeight>el.clientHeight+12&&getComputedStyle(el).overflowY!=='hidden');
-         if(scrollable){scrollable.scrollBy({top:direction*Math.max(180,innerHeight*.42),behavior:'smooth'});diagnostic.textContent=direction>0?'Rolando para baixo':'Rolando para cima';lastScroll=now;}
+         const tabsContent=document.querySelector('#liaGestureTabs:not([hidden]) .lia-tabs-content');
+         const candidates=[activeDialog,tabsContent,...document.querySelectorAll('.mode-body'),document.scrollingElement].filter(Boolean);
+         // Prefer the actual scrollable content, not an unrelated element under the camera dock.
+         const scrollable=candidates.find(el=>{
+          const style=getComputedStyle(el);
+          return el.scrollHeight>el.clientHeight+8&&style.overflowY!=='hidden'&&style.display!=='none';
+         });
+         if(scrollable){
+          const amount=direction*Math.round(12+30*Math.min(1,intensity));
+          scrollable.scrollBy({top:amount,behavior:'instant'});
+          diagnostic.textContent=direction>0?'Rolagem automática ↓':'Rolagem automática ↑';
+          lastScroll=now;
+         }
         }
         const clickable=gestureHitTarget(document,px,py);
         if(position.pinched&&(pinchTarget===null||pinchTarget===false)&&clickable)pinchTarget=clickable;
         // The pinch hold, not the legacy dwell timer, owns the progress ring.
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
-        if(now-lastScroll>650)diagnostic.textContent=position.pinched?(pinchTarget?'Solte a pinça para clicar':'Pinça ativa sem botão. Solte e aponte novamente.'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Mova o cursor para um botão antes de fechar a pinça.');
+        if(now-lastScroll>350)diagnostic.textContent=position.pinched?(pinchTarget?'Solte a pinça para clicar':'Pinça ativa sem botão. Solte e aponte novamente.'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Mova o cursor para um botão antes de fechar a pinça.');
         pointer.style.borderColor=(pinchTarget||clickable)?'#37ff91':'#ffba66';
         if(position.click){
          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:clickable;
