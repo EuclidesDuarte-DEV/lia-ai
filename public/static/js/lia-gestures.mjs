@@ -217,5 +217,6 @@ export function setupGestures(by){
  by('gestureDownload').addEventListener('click',()=>{if(live)stopped();});
  window.addEventListener('pagehide',()=>{if(live)stopped();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&live)stopped();});
+ stop.backgroundActive=()=>mobile&&!!live;
  return stop;
 }
