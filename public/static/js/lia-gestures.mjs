@@ -162,15 +162,19 @@ export function setupGestures(by){
  const tabs=gestureTabs();
  by('gestureOpenTabs').onclick=()=>{tabs.open();if(modal.open)modal.close();};
  const dock=document.createElement('div');dock.id='gestureMobileDock';dock.hidden=true;
+ dock.setAttribute('popover','manual');
  const label=document.createElement('span');label.textContent='LIA Gestos · câmera ativa';dock.append(label);
  const diagnostic=document.createElement('span');diagnostic.id='gestureClickDiagnostic';diagnostic.setAttribute('aria-live','polite');diagnostic.textContent='Aponte para um botão';dock.append(diagnostic);
  const end=document.createElement('button');end.type='button';end.textContent='Encerrar gestos';dock.append(end);
  document.body.append(dock);
- if(pointer)document.body.append(pointer);
+ if(pointer){pointer.setAttribute('popover','manual');document.body.append(pointer);}
  // A modal dialog occupies the browser top layer; fixed overlays in body are hidden behind it.
  // Keep gesture UI inside the currently open modal, and restore it on close.
  function syncGestureLayer(){
-  if(!mobile)return;
+  if(!mobile||!live)return;
+  // Popovers are rendered in the browser top layer, above fullscreen modal dialogs.
+  try{if(!dock.matches(':popover-open'))dock.showPopover();}catch{}
+  try{if(pointer&&!pointer.matches(':popover-open'))pointer.showPopover();}catch{}
   const open=[...document.querySelectorAll('dialog[open]')].filter(d=>d!==modal);
   const host=open.at(-1)||document.body;
   if(dock.parentNode!==host)host.append(dock);
@@ -194,6 +198,8 @@ export function setupGestures(by){
   }
   intro.hidden=false;stage.hidden=true;button.textContent='Treinar com a câmera';
   if(pointer)pointer.hidden=true;
+  try{if(dock.matches(':popover-open'))dock.hidePopover();}catch{}
+  try{if(pointer?.matches(':popover-open'))pointer.hidePopover();}catch{}
   dock.hidden=true;originalCanvasParent.append(canvas);tabs.close();
   if(dock.parentNode!==document.body)document.body.append(dock);
   if(pointer&&pointer.parentNode!==document.body)document.body.append(pointer);
@@ -230,7 +236,7 @@ export function setupGestures(by){
    intro.hidden=true;stage.hidden=false;
    if(mobile){dock.insertBefore(canvas,end);dock.hidden=false;if(exit)exit.hidden=false;modal?.close();syncGestureLayer();}
    button.textContent='Desligar câmera';by('gestureScore').textContent='0 de 3';
-   let last=-1,stamp=-1,signal=performance.now();
+   let last=-1,stamp=-1,signal=performance.now(),lastScroll=0;
    function update(now){
     if(live!==session)return;
     try{
@@ -250,6 +256,13 @@ export function setupGestures(by){
         pointer.style.left=px+'px';pointer.style.top=py+'px';
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         const target=document.elementFromPoint(px,py);
+        // Holding the pointer at either vertical edge scrolls the active page or modal.
+        if(now-lastScroll>550&&(position.y>.88||position.y<.12)){
+         const direction=position.y>.88?1:-1;
+         const scrollable=[target,...document.querySelectorAll('dialog[open], [role="dialog"], .mode-body, .lia-tabs-content')].filter(Boolean).find(el=>el.scrollHeight>el.clientHeight+12&&getComputedStyle(el).overflowY!=='hidden');
+         (scrollable||document.scrollingElement)?.scrollBy({top:direction*Math.max(180,innerHeight*.42),behavior:'smooth'});
+         diagnostic.textContent=direction>0?'Rolando para baixo':'Rolando para cima';lastScroll=now;
+        }
         const clickable=gestureHitTarget(document,px,py);
         diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
         pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
@@ -262,7 +275,7 @@ export function setupGestures(by){
          }
         }
        }else diagnostic.textContent='Mostre o indicador à câmera';
-       status('Gestos ativos somente na LIA. Mantenha o indicador por 1,1 s ou junte e solte o polegar e o indicador.');
+       status('Gestos ativos na LIA. Para rolar, mantenha o cursor na borda inferior ou superior da tela.');
       }else status(result.hint);
       const count=result.score+' de 3';
       if(by('gestureScore').textContent!==count)by('gestureScore').textContent=count;
