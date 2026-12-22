@@ -80,9 +80,21 @@ test('Mobile pointer pinch drag scrolls and release does not click',()=>{
  const hand=(x,y,gap)=>{const p=Array.from({length:21},()=>({x:.5,y:.5}));p[0]={x:.5,y:y+.20};p[9]={x:.5,y:y+.12};p[5]={x:.42,y:y+.08};p[17]={x:.58,y:y+.08};p[8]={x,y};p[4]={x:x+gap,y};return p;};
  control(hand(.5,.4,.18),100);
  control(hand(.5,.4,.025),220);
- const drag=control(hand(.5,.58,.025),340);
+ control(hand(.5,.58,.025),340);
+ const drag=control(hand(.5,.64,.025),420);
  assert.equal(drag.dragging,true);
  assert.ok(drag.dragDelta>0);
- const release=control(hand(.5,.58,.18),460);
+ const release=control(hand(.5,.64,.18),520);
  assert.equal(release.click,false);
+});
+
+test('Small hand jitter during pinch still registers a click',()=>{
+ const control=mobilePointer();
+ const hand=(y,gap)=>{const p=Array.from({length:21},()=>({x:.5,y:.5}));p[0]={x:.5,y:y+.20};p[9]={x:.5,y:y+.12};p[5]={x:.42,y:y+.08};p[17]={x:.58,y:y+.08};p[8]={x:.5,y};p[4]={x:.5+gap,y};return p;};
+ control(hand(.4,.18),100);
+ control(hand(.4,.025),200);
+ const jitter=control(hand(.46,.025),320);
+ assert.equal(jitter.dragging,false);
+ const release=control(hand(.46,.18),430);
+ assert.equal(release.click,true);
 });

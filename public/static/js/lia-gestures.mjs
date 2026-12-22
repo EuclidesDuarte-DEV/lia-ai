@@ -103,10 +103,10 @@ function paint(ctx,video,landmarks,exercise,now){
 
 
 export function mobilePointer(){
- let last=null,smoothed=null,pressed=false,pinchStart=0,clicked=false,locked=null,dragged=false,lastDragY=null;
+ let last=null,smoothed=null,pressed=false,pinchStart=0,locked=null,dragged=false,lastDragY=null;
  return (hand,now)=>{
   if(!hand||hand.length!==21||(last!==null&&now-last>700)){
-   last=now;smoothed=null;pressed=false;pinchStart=0;clicked=false;locked=null;dragged=false;lastDragY=null;return null;
+   last=now;smoothed=null;pressed=false;pinchStart=0;locked=null;dragged=false;lastDragY=null;return null;
   }
   last=now;
   const tip=hand[8],scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
@@ -117,10 +117,10 @@ export function mobilePointer(){
   const ratio=distance(tip,hand[4])/scale;
   const pinched=pressed?ratio<.72:ratio<.45;
   let click=false;
-  if(pinched&&!pressed){pressed=true;pinchStart=now;clicked=false;locked={...smoothed};dragged=false;lastDragY=smoothed.y;}
-  else if(!pinched&&pressed){click=!dragged&&now-pinchStart>=120&&now-pinchStart<=3000;pressed=false;pinchStart=0;clicked=false;}
+  if(pinched&&!pressed){pressed=true;pinchStart=now;locked={...smoothed};dragged=false;lastDragY=smoothed.y;}
+  else if(!pinched&&pressed){click=!dragged&&now-pinchStart>=75&&now-pinchStart<=3500;pressed=false;pinchStart=0;}
   // Pinch + vertical hand movement scrolls; releasing a drag must never click.
-  if(pressed&&Math.abs(smoothed.y-locked.y)>.045)dragged=true;
+  if(pressed&&now-pinchStart>=140&&Math.abs(smoothed.y-locked.y)>.095)dragged=true;
   const dragDelta=pressed&&dragged&&lastDragY!==null?smoothed.y-lastDragY:0;
   if(pressed)lastDragY=smoothed.y;
   const result={x:pressed||click?locked.x:smoothed.x,y:pressed||click?locked.y:smoothed.y,click,pinched:pressed,dragging:pressed&&dragged,dragDelta,progress:pressed?1:0};
