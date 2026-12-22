@@ -140,6 +140,33 @@ class Gestures(unittest.TestCase):
         self.assertEqual(long_frame, normal_frame)
         self.assertTrue(all(0 <= x <= 1 for x in long_frame[1:]))
 
+    def test_dwell_click_once_and_rearm_on_movement(self):
+        self.c = Controller(dwell_click=True)
+        self.arm()
+        for _ in range(15):
+            events = self.frame(hand())
+        self.assertEqual(events[-1], ('click',))
+        for _ in range(20):
+            self.assertNotIn(('click',), self.frame(hand()))
+        self.frame(hand(x=.55))
+        for _ in range(15):
+            events = self.frame(hand(x=.55))
+        self.assertEqual(events[-1], ('click',))
+
+    def test_dwell_cancels_when_tracking_lost(self):
+        self.c = Controller(dwell_click=True)
+        self.arm()
+        for _ in range(8):
+            self.assertNotIn(('click',), self.frame(hand()))
+        self.frame(None)
+        for _ in range(10):
+            self.assertNotIn(('click',), self.frame(hand()))
+
+    def test_dwell_disabled_by_default(self):
+        self.arm()
+        for _ in range(30):
+            self.assertNotIn(('click',), self.frame(hand()))
+
     def test_win32_events_using_stub(self):
         commands = []
         api = SimpleNamespace(GetSystemMetrics=lambda i: (1920, 1080)[i],
