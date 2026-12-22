@@ -263,7 +263,7 @@ export function setupGestures(by){
         if(position.click){
          diagnostic.textContent='Clique detectado';
          if(!target?.closest('#gestureMobileDock,#gestureMobilePointer')){
-          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:clickable;
+          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
           pinchTarget=null;
           if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.tagName).trim().slice(0,25);}
           else if(target?.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
