@@ -175,10 +175,9 @@ export function setupGestures(by){
   // Popovers are rendered in the browser top layer, above fullscreen modal dialogs.
   try{if(!dock.matches(':popover-open'))dock.showPopover();}catch{}
   try{if(pointer&&!pointer.matches(':popover-open'))pointer.showPopover();}catch{}
-  const open=[...document.querySelectorAll('dialog[open]')].filter(d=>d!==modal);
-  const host=open.at(-1)||document.body;
-  if(dock.parentNode!==host)host.append(dock);
-  if(pointer&&pointer.parentNode!==host)host.append(pointer);
+  // Never reparent an open popover: moving it removes it from the top layer on iOS.
+  if(dock.parentNode!==document.body)document.body.append(dock);
+  if(pointer&&pointer.parentNode!==document.body)document.body.append(pointer);
  }
  const dialogObserver=new MutationObserver(syncGestureLayer);
  dialogObserver.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['open']});
@@ -259,12 +258,13 @@ export function setupGestures(by){
         // Holding the pointer at either vertical edge scrolls the active page or modal.
         if(now-lastScroll>550&&(position.y>.88||position.y<.12)){
          const direction=position.y>.88?1:-1;
-         const scrollable=[target,...document.querySelectorAll('dialog[open], [role="dialog"], .mode-body, .lia-tabs-content')].filter(Boolean).find(el=>el.scrollHeight>el.clientHeight+12&&getComputedStyle(el).overflowY!=='hidden');
-         (scrollable||document.scrollingElement)?.scrollBy({top:direction*Math.max(180,innerHeight*.42),behavior:'smooth'});
-         diagnostic.textContent=direction>0?'Rolando para baixo':'Rolando para cima';lastScroll=now;
+         const activeDialog=[...document.querySelectorAll('dialog[open]')].at(-1);
+         const candidates=[target,...(activeDialog?[...activeDialog.querySelectorAll('*'),activeDialog]:[]),...document.querySelectorAll('.lia-tabs-content,.mode-body'),document.scrollingElement];
+         const scrollable=candidates.find(el=>el&&el.scrollHeight>el.clientHeight+12&&getComputedStyle(el).overflowY!=='hidden');
+         if(scrollable){scrollable.scrollBy({top:direction*Math.max(180,innerHeight*.42),behavior:'smooth'});diagnostic.textContent=direction>0?'Rolando para baixo':'Rolando para cima';lastScroll=now;}
         }
         const clickable=gestureHitTarget(document,px,py);
-        diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
+        if(now-lastScroll>650)diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
         pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
         if(position.click){
          diagnostic.textContent='Clique detectado';
