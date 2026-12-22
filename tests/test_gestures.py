@@ -114,6 +114,32 @@ class Gestures(unittest.TestCase):
         p[12].y = float('nan')
         self.assertIsNone(pose(p, 640, 480))
 
+    def test_cursor_tremor_is_filtered(self):
+        self.arm()
+        initial = self.frame(hand(x=.45, y=.48))[0]
+        self.assertEqual(initial[0], 'move')
+        jitter = self.frame(hand(x=.453, y=.482))[0]
+        self.assertEqual(jitter, initial)
+        intentional = self.frame(hand(x=.52, y=.48))[0]
+        self.assertNotEqual(intentional, initial)
+
+    def test_pause_resets_cursor_filter(self):
+        self.arm()
+        self.frame(hand(x=.3))
+        self.c.pause()
+        self.assertIsNone(self.c.filtered_target)
+        self.assertIsNone(self.c.cursor)
+
+    def test_cursor_blend_clamps_bad_frame_intervals(self):
+        a = Controller()
+        a.move((.2, .2), 0)
+        long_frame = a.move((.8, .8), 100)
+        b = Controller()
+        b.move((.2, .2), 0)
+        normal_frame = b.move((.8, .8), .1)
+        self.assertEqual(long_frame, normal_frame)
+        self.assertTrue(all(0 <= x <= 1 for x in long_frame[1:]))
+
     def test_win32_events_using_stub(self):
         commands = []
         api = SimpleNamespace(GetSystemMetrics=lambda i: (1920, 1080)[i],
