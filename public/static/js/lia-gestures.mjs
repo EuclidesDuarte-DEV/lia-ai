@@ -118,10 +118,10 @@ export function mobilePointer(){
   smoothed.x=smoothed.x*.64+x*.36;
   smoothed.y=smoothed.y*.64+y*.36;
   const pinch=distance(tip,hand[4])/scale;
-  const pinched=pinch<.30;
-  const released=pinch>.48;
+  const pinched=pinch<.48;
+  const released=pinch>.65;
   const pointing=tip.y<base.y+.16*scale;
-  if(!pointing&&!pinched){anchor=null;started=0;fired=false;return {x:smoothed.x,y:smoothed.y,click:false,progress:0};}
+  if(!pointing&&!pinched&&!pressed){anchor=null;started=0;fired=false;return {x:smoothed.x,y:smoothed.y,click:false,pinched:false,progress:0};}
   if(!anchor){anchor={...smoothed};started=now;fired=false;}
   const movement=Math.hypot(smoothed.x-anchor.x,smoothed.y-anchor.y);
   // Ignore camera jitter; reset dwell only for deliberate movement.
