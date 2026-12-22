@@ -103,10 +103,10 @@ function paint(ctx,video,landmarks,exercise,now){
 
 
 export function mobilePointer(){
- let last=null,smoothed=null,pressed=false,pinchStart=0,clicked=false;
+ let last=null,smoothed=null,pressed=false,pinchStart=0,clicked=false,locked=null;
  return (hand,now)=>{
   if(!hand||hand.length!==21||(last!==null&&now-last>700)){
-   last=now;smoothed=null;pressed=false;pinchStart=0;clicked=false;return null;
+   last=now;smoothed=null;pressed=false;pinchStart=0;clicked=false;locked=null;return null;
   }
   last=now;
   const tip=hand[8],scale=Math.max(distance(hand[0],hand[9]),distance(hand[5],hand[17]));
@@ -117,10 +117,10 @@ export function mobilePointer(){
   const ratio=distance(tip,hand[4])/scale;
   const pinched=pressed?ratio<.72:ratio<.45;
   let click=false;
-  if(pinched&&!pressed){pressed=true;pinchStart=now;clicked=false;}
-  else if(!pinched&&pressed){pressed=false;pinchStart=0;clicked=false;}
+  if(pinched&&!pressed){pressed=true;pinchStart=now;clicked=false;locked={...smoothed};}
+  else if(!pinched&&pressed){pressed=false;pinchStart=0;clicked=false;locked=null;}
   if(pressed&&!clicked&&now-pinchStart>=1500){click=true;clicked=true;}
-  return {x:smoothed.x,y:smoothed.y,click,pinched:pressed,progress:pressed?Math.min(1,(now-pinchStart)/1500):0};
+  return {x:pressed?locked.x:smoothed.x,y:pressed?locked.y:smoothed.y,click,pinched:pressed,progress:pressed?Math.min(1,(now-pinchStart)/1500):0};
  };
 }
 
@@ -275,7 +275,7 @@ export function setupGestures(by){
         if(position.pinched&&(pinchTarget===null||pinchTarget===false)&&clickable)pinchTarget=clickable;
         // The pinch hold, not the legacy dwell timer, owns the progress ring.
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
-        if(now-lastScroll>650)diagnostic.textContent=position.pinched?(pinchTarget?'Segure a pinça: '+Math.round(position.progress*100)+'%':'Pinça ativa: mova o cursor até um botão'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Cursor fora de um botão. Mova o indicador até o controle.');
+        if(now-lastScroll>650)diagnostic.textContent=position.pinched?(pinchTarget?'Segure a pinça: '+Math.round(position.progress*100)+'%':'Sem alvo. Solte a pinça e aponte o cursor para um botão.'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Mova o cursor para um botão antes de fechar a pinça.');
         pointer.style.borderColor=(pinchTarget||clickable)?'#37ff91':'#ffba66';
         if(position.click){
          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:clickable;
