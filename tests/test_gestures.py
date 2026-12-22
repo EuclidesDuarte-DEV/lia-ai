@@ -7,7 +7,7 @@ import zipfile
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'desktop' / 'gestos'))
-from gestures import Controller, pose
+from gestures import Controller, FingerController, pose
 from lia_gestos import Mouse
 from bootstrap import unpack
 
@@ -133,6 +133,67 @@ class Gestures(unittest.TestCase):
             with self.assertRaises(ValueError):
                 unpack(z, Path(d)/'target')
             self.assertFalse((Path(d)/'unexpected').exists())
+
+
+class FingerTests(unittest.TestCase):
+    def setUp(self):
+        self.c = FingerController()
+        self.t = 0
+
+    def hold(self, value, count=18, delay=.1):
+        actions = []
+        for _ in range(count):
+            self.t += delay
+            actions.extend(self.c.update(value, self.t)[1])
+        return actions
+
+    def activate(self):
+        self.assertTrue(all(e[0] == "move" for e in self.hold(hand())))
+        self.assertTrue(self.c.active)
+
+    def test_no_initial_click_or_pinch_needed(self):
+        self.assertEqual(self.hold(hand(x=.13)), [])
+        self.assertEqual(self.hold(pinch), [])
+        self.activate()
+        self.assertNotIn(('click',), self.hold(hand()))
+        events = self.hold(hand(x=.7), 42)
+        self.assertEqual(events.count(('click',)), 1)
+        self.assertEqual(self.hold(hand(x=.61)).count(('click',)), 1)
+
+    def test_loss_and_movement_cancel_pending_clicks(self):
+        self.activate()
+        for i in range(3):
+            self.assertNotIn(('click',), self.hold(hand(x=.2 if i%2 else .7), 8))
+        self.assertEqual(self.hold(None, 8), [])
+        self.assertFalse(self.c.active)
+        self.assertEqual(self.hold(hand(x=.71, y=.3), 20), [])
+
+    def test_scroll_rail_does_not_click(self):
+        self.activate()
+        for y, direction in ((.28, 1), (.72, -1)):
+            events = self.hold(hand(x=1, y=y), 25)
+            self.assertIn(('scroll', direction), events)
+            self.assertNotIn(('click',), events)
+        self.assertFalse(any(e[0]=='scroll' for e in self.hold(hand(x=.4), 3)))
+
+    def test_manual_pause_needs_finger_lowered_and_new_activation(self):
+        self.activate()
+        self.c.pause()
+        self.assertEqual(self.hold(hand()), [])
+        self.assertFalse(self.c.active)
+        self.hold(None, 2)
+        self.activate()
+        self.assertEqual(self.hold(hand(), 1, .55), [])
+        self.assertFalse(self.c.active)
+
+    def test_both_hands_and_tremor(self):
+        for x in (.3, .7):
+            self.setUp()
+            self.activate()
+            events = []
+            for i in range(24):
+                events.extend(self.hold(hand(x=x+.002*(-1)**i), 1))
+            self.assertEqual(events.count(('click',)), 1)
 
 
 if __name__ == '__main__':

@@ -27,4 +27,4 @@ jobs:
           Set-Location "$env:RUNNER_TEMP\LIA Gestos"
           .\Iniciar-LIA-Gestos.cmd --check
           if ($LASTEXITCODE) { exit 1 }
-          .\Iniciar-LIA-Gestos.cmd --check
+          .\Navegar-com-LIA.cmd --check

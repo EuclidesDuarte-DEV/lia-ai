@@ -1,5 +1,31 @@
 LIA GESTOS  |  Windows 10 e 11 x64  |  Versão de teste
 
+Um dedo e acompanhamento em outros sites
+========================================
+Extraia tudo e abra Navegar-com-LIA.cmd. Deixe a câmera livre, sem o treino no site.
+O programa abre a LIA no navegador padrão. Para a janela flutuante use Chrome ou
+Edge no computador. Se necessário, abra esse endereço em um desses navegadores
+https://lia-ai.educamaisdigital.workers.dev/conversar?modo=gestos&acompanhar=1
+
+1. Use o indicador da mão direita OU esquerda. Deixe os outros dedos dobrados.
+   Segure o indicador no centro da câmera por pouco mais de 1 segundo e mova.
+2. Para clicar uma vez, pare sobre um alvo por 1,1 segundo. O círculo vai se
+   completar. Mexa antes disso para cancelar. Afaste o dedo para o próximo clique.
+   Escolha outras abas da mesma forma, apontando para o título delas.
+3. Para rolar, leve o ponteiro à borda direita da tela e mantenha-o no terço
+   superior ou inferior da lateral, longe dos cantos. Saia da borda para parar.
+4. Em Gestos, abra a LIA flutuante. Autorize Janela e escolha o navegador para
+   acompanhar as abas dele. Tela inteira também inclui outros aplicativos e
+   notificações. Uma aba só mostra aquela aba. Mantenha a aba da LIA aberta.
+   Faça uma pergunta sobre a tela para enviar uma captura atual à LIA.
+   O botão Voz + tela tem autorização própria. Não compartilhe dados privados.
+5. Abaixar o indicador cancela o clique e pausa o controle após meio segundo.
+   F9 pausa. Para voltar, abaixe o dedo e aponte de novo no centro.
+   Esc encerra o controle da câmera. Na janela da LIA, encerre também o
+   compartilhamento. Fechar o navegador não desliga o controle do Windows.
+
+Modo clássico com pinça
+=======================
 1. Clique em Extrair tudo no arquivo ZIP e abra a pasta extraída.
 2. Abra Iniciar-LIA-Gestos.cmd. Na primeira vez, aguarde o download do motor
    (cerca de 110 MB). Reserve 400 MB. Não é preciso instalar Python ou usar
@@ -23,8 +49,8 @@ também funcionam quando outra janela comum está em foco. Não use o controle e
 pagamentos, confirmações importantes ou tarefas em que um erro cause danos.
 O Windows pode bloquear o controle de telas protegidas e janelas de administrador.
 
-Os quadros são processados no computador. O aplicativo não grava vídeo, não usa
-o microfone e não envia imagens ou gestos. A câmera fica ligada durante a pausa
+Os quadros da webcam são processados no computador. O aplicativo não grava vídeo, não usa
+o microfone e não envia imagens da webcam ou gestos. A câmera fica ligada durante a pausa
 para detectar a palma. Para desligá-la, encerre o programa. Sem início automático.
 O treino no site é separado. Desligue a câmera do treino antes de abrir este app.
 

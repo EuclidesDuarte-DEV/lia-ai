@@ -4,7 +4,7 @@ cd /d "%~dp0"
 title LIA Gestos - Windows x64
 echo LIA Gestos ^| Controle local do mouse
 echo A webcam sera usada apenas nesta janela. Imagens nao sao enviadas.
-echo Palma aberta por 1 segundo para ligar ou pausar. F9 pausa. Esc encerra.
+if /i not "%~1"=="--finger" echo Palma aberta por 1 segundo para ligar ou pausar. F9 pausa. Esc encerra.
 echo.
 if not defined LOCALAPPDATA goto fail
 set "LIA_HOME=%LOCALAPPDATA%\LIA\Gestos\v68"
@@ -20,5 +20,5 @@ if errorlevel 1 goto fail
 exit /b 0
 :fail
 echo Nao foi possivel iniciar. Extraia o ZIP completo, confira a internet e leia LEIA-ME.txt.
-if /i not "%~1"=="--check" pause
+if /i not "%~1"=="--check" if /i not "%~3"=="--check" pause
 exit /b 1
