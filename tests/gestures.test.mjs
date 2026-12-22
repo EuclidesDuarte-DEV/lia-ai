@@ -50,14 +50,15 @@ test('Mobile pointer never auto-clicks while hovering; requires explicit pinch r
  assert.equal(update(null,2000),null);
 });
 
-test('Dwell only activates a stable exact target and has a cooldown',()=>{
- const dwell=gestureDwell(1650,1800),a={},b={};
+test('Pointing at one target activates it once per visit',()=>{
+ const dwell=gestureDwell(),a={},b={};
  assert.equal(dwell(a,100).click,false);
- assert.equal(dwell(a,1600).click,false);
- assert.equal(dwell(b,1700).click,false);
- assert.equal(dwell(b,3400).click,true);
- assert.equal(dwell(b,3500).click,false);
- assert.equal(dwell(null,3600).click,false);
- assert.equal(dwell(a,5300).click,false);
- assert.equal(dwell(a,7000).click,true);
+ assert.equal(dwell(a,500).click,false);
+ assert.equal(dwell(a,750).click,true);
+ assert.equal(dwell(a,1000).click,false);
+ assert.equal(dwell(b,1100).click,false);
+ assert.equal(dwell(b,1750).click,true);
+ assert.equal(dwell(null,1800).click,false);
+ assert.equal(dwell(a,1900).click,false);
+ assert.equal(dwell(a,2550).click,true);
 });

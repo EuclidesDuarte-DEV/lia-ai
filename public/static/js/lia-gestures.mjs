@@ -140,21 +140,22 @@ export function mobilePointer(){
 // Never guess a nearby button: an off-target gesture must not open another screen.
 export function gestureHitTarget(doc,x,y){
  const el=doc.elementFromPoint(x,y);
- const selector='button,a[href],input,select,textarea,[role="button"],[tabindex]:not([tabindex="-1"])';
+ const selector='button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="radio"],[tabindex]:not([tabindex="-1"]),label,summary';
  const node=el?.closest(selector);
  if(!node||node.disabled||node.closest('#gestureMobileDock,#gestureMobilePointer')||!node.getClientRects().length)return null;
  return node;
 }
 
 // Require a stable, exact target for a dwell click; never click the nearest unrelated button.
-export function gestureDwell(duration=1650,cooldown=1800){
- let target=null,start=0,lockedUntil=0;
+// Short hover activation on the exact element under the finger. One click per visit.
+export function gestureDwell(duration=650){
+ let target=null,start=0,activated=false;
  return (node,now,allow=true)=>{
-  if(!allow||!node){target=null;start=0;return {click:false,progress:0};}
-  if(node!==target){target=node;start=now;return {click:false,progress:0};}
-  if(now<lockedUntil)return {click:false,progress:0};
+  if(!allow||!node){target=null;start=0;activated=false;return {click:false,progress:0};}
+  if(node!==target){target=node;start=now;activated=false;return {click:false,progress:0};}
+  if(activated)return {click:false,progress:1};
   const progress=Math.min(1,(now-start)/duration);
-  if(progress===1){lockedUntil=now+cooldown;target=null;return {click:true,progress:1};}
+  if(progress>=1){activated=true;return {click:true,progress:1};}
   return {click:false,progress};
  };
 }
@@ -272,7 +273,7 @@ export function setupGestures(by){
         }
         const clickable=gestureHitTarget(document,px,py);
         if(position.pinched&&pinchTarget===null)pinchTarget=clickable||false;
-        const hovering=clickable&&!position.pinched&&position.y>=.12&&position.y<=.88;
+        const hovering=clickable&&!position.pinched&&position.y>=.08&&position.y<=.92;
         const hold=dwell(clickable,now,hovering);
         pointer.style.setProperty('--progress',Math.round(hold.progress*100)+'%');
         if(now-lastScroll>650)diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
@@ -288,7 +289,7 @@ export function setupGestures(by){
         }
         if(!position.pinched&&!position.click)pinchTarget=null;
        }else diagnostic.textContent='Mostre o indicador à câmera';
-       status('Gestos ativos: mantenha o cursor parado sobre um botão por 1,65 s ou faça uma pinça. Para rolar, use as bordas.');
+       status('Gestos ativos: aponte para um botão por 0,65 s para clicar. Afaste o dedo antes de clicar novamente.');
       }else status(result.hint);
       const count=result.score+' de 3';
       if(by('gestureScore').textContent!==count)by('gestureScore').textContent=count;
