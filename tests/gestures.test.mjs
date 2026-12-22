@@ -34,17 +34,18 @@ test('Tracking loss, timeouts, off-target and unarmed pinches cannot score',()=>
  }
 });
 
-test('Mobile pointer requires deliberate stillness and does not repeat clicks',()=>{
+test('Mobile pointer never auto-clicks while hovering; requires explicit pinch release',()=>{
  const update=mobilePointer();
  const hand=sample(.5,.2,60).map(p=>({x:p.x/640,y:p.y/480}));
  hand[0].y=.8;hand[9].y=.5;hand[5].x=.3;hand[17].x=.6;
  hand[6].y=.35;hand[8].y=.15;hand[4].x=.9;hand[4].y=.15;
  assert.equal(update(null,0),null);
  assert.equal(update(hand,100).click,false);
- assert.equal(update(hand,1600).click,true);
- assert.equal(update(hand,1800).click,false);
- const shifted=hand.map(p=>({...p}));shifted[8].x=.6;
- assert.equal(update(shifted,1900).click,false);
- assert.equal(update(shifted,3400).click,true);
- assert.equal(update(null,3500),null);
+ assert.equal(update(hand,1600).click,false);
+ const pinch=hand.map(p=>({...p}));
+ pinch[4].x=pinch[8].x+.02;pinch[4].y=pinch[8].y;
+ assert.equal(update(pinch,1700).click,false);
+ assert.equal(update(hand,1800).click,true);
+ assert.equal(update(hand,1900).click,false);
+ assert.equal(update(null,2000),null);
 });
