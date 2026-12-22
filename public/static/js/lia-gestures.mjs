@@ -129,31 +129,23 @@ export function mobilePointer(){
   let click=false;
   if(pinched&&!pressed){pressed=true;}
   if(pressed&&released){click=true;pressed=false;fired=true;started=now;}
-  if(!pressed&&!fired&&now-started>=1100){click=true;fired=true;}
+  // Explicit pinch-and-release only: dwell clicked unrelated buttons while navigating.
   // New click only after a deliberate pointer movement or a new pinch.
   if(released&&!pressed&&movement>.065)fired=false;
-  return {x:smoothed.x,y:smoothed.y,click,progress:fired?1:Math.min(1,(now-started)/1100)};
+  return {x:smoothed.x,y:smoothed.y,click,pinched,progress:pressed?1:0};
  };
 }
 
 // Prefer the visible control closest to the cursor, including when finger tracking jitters.
-export function gestureHitTarget(doc,x,y,radius=38){
+// Never guess a nearby button: an off-target gesture must not open another screen.
+export function gestureHitTarget(doc,x,y){
  const el=doc.elementFromPoint(x,y);
  const selector='button,a[href],input,select,textarea,[role="button"],[tabindex]:not([tabindex="-1"])';
- const valid=node=>node&&!node.disabled&&!node.closest('#gestureMobileDock,#gestureMobilePointer')&&node.getClientRects().length>0;
- const direct=el?.closest(selector);
- if(valid(direct))return direct;
- let best=null,score=radius*radius;
- for(const node of doc.querySelectorAll('#liaGestureTabs button,#liaGestureTabs input,button,a[href],[role="button"]')){
-  if(!valid(node))continue;
-  const r=node.getBoundingClientRect();
-  if(r.width===0||r.height===0)continue;
-  const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom);
-  const dist=dx*dx+dy*dy;
-  if(dist<score){score=dist;best=node;}
- }
- return best;
+ const node=el?.closest(selector);
+ if(!node||node.disabled||node.closest('#gestureMobileDock,#gestureMobilePointer')||!node.getClientRects().length)return null;
+ return node;
 }
+
 export function setupGestures(by){
  const intro=by('gestureIntro'),stage=by('gestureStage'),canvas=by('gestureView'),video=by('gestureVideo');
  const button=by('gestureStart'),feedback=by('gestureStatus'),initial=feedback.textContent;
@@ -235,7 +227,7 @@ export function setupGestures(by){
    intro.hidden=true;stage.hidden=false;
    if(mobile){dock.insertBefore(canvas,end);dock.hidden=false;if(exit)exit.hidden=false;modal?.close();syncGestureLayer();}
    button.textContent='Desligar câmera';by('gestureScore').textContent='0 de 3';
-   let last=-1,stamp=-1,signal=performance.now(),lastScroll=0;
+   let last=-1,stamp=-1,signal=performance.now(),lastScroll=0,pinchTarget=null;
    function update(now){
     if(live!==session)return;
     try{
@@ -249,6 +241,7 @@ export function setupGestures(by){
       if(mobile&&pointer){
        const position=control(points,now);
        pointer.hidden=!position;
+       if(!position)pinchTarget=null;
        if(position){
         syncGestureLayer();
         const px=position.x*innerWidth,py=position.y*innerHeight;
@@ -264,16 +257,19 @@ export function setupGestures(by){
          if(scrollable){scrollable.scrollBy({top:direction*Math.max(180,innerHeight*.42),behavior:'smooth'});diagnostic.textContent=direction>0?'Rolando para baixo':'Rolando para cima';lastScroll=now;}
         }
         const clickable=gestureHitTarget(document,px,py);
+        if(position.pinched&&pinchTarget===null)pinchTarget=clickable||false;
         if(now-lastScroll>650)diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
         pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
         if(position.click){
          diagnostic.textContent='Clique detectado';
          if(!target?.closest('#gestureMobileDock,#gestureMobilePointer')){
-          const actionable=clickable;
+          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
+          pinchTarget=null;
           if(actionable&&!actionable.disabled){actionable.click();diagnostic.textContent='Acionado: '+(actionable.textContent||actionable.tagName).trim().slice(0,25);}
           else if(target?.closest('#liaGestureTabs .lia-tabs-content'))target.closest('#liaGestureTabs .lia-tabs-content').scrollBy({top:innerHeight*.55,behavior:'smooth'});
          }
         }
+        if(!position.pinched&&!position.click)pinchTarget=null;
        }else diagnostic.textContent='Mostre o indicador à câmera';
        status('Gestos ativos na LIA. Para rolar, mantenha o cursor na borda inferior ou superior da tela.');
       }else status(result.hint);
