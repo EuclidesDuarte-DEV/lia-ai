@@ -23,9 +23,12 @@ def pose(points, width, height):
 
 
 class Controller:
-    def __init__(self, allow_drag=True, sensitivity=1.0):
+    def __init__(self, allow_drag=True, sensitivity=1.0, dwell_click=False):
         self.allow_drag = allow_drag
         self.sensitivity = sensitivity
+        self.dwell_click = dwell_click
+        self.dwell_anchor = self.dwell_start = None
+        self.dwell_fired = False
         self.active = self.latched = self.dragging = False
         self.last = self.palm = self.cursor = self.seen = None
         self.filtered_target = None
@@ -35,6 +38,8 @@ class Controller:
         result = [('up',)] if self.dragging else []
         self.dragging = self.armed = False
         self.pinching = self.start = self.pointing = self.scroll_y = None
+        self.dwell_anchor = self.dwell_start = None
+        self.dwell_fired = False
         return result
 
     def pause(self):
@@ -115,6 +120,7 @@ class Controller:
 
         if self.armed and left < .26 and (left <= right or not high) and not (ring or pinky):
             self.pinching, self.start = 'click', now
+            self.dwell_anchor = self.dwell_start = None
             return 'Pinca - segure para arrastar' if self.allow_drag else 'Solte para clicar', []
         if self.armed and right < .26 and index and high and not (ring or pinky):
             self.pinching, self.start = 'right', now
@@ -135,7 +141,18 @@ class Controller:
                 self.pointing = now
             self.armed = now - self.pointing >= .12
             if self.armed:
-                return 'Movendo', [self.move(xy, dt)]
+                movement = self.move(xy, dt)
+                if self.dwell_click:
+                    if self.dwell_anchor is None or math.dist(self.dwell_anchor, xy) > .025:
+                        self.dwell_anchor, self.dwell_start = xy, now
+                        self.dwell_fired = False
+                    elif not self.dwell_fired and now - self.dwell_start >= 1.4:
+                        self.dwell_fired = True
+                        return 'Clique por permanencia', [movement, ('click',)]
+                    if self.dwell_fired:
+                        return 'Mova o dedo para novo clique', [movement]
+                    return 'Mantenha o indicador parado para clicar', [movement]
+                return 'Movendo', [movement]
             return 'Indicador', []
         # Keep a short grace interval while fingers bend to form a pinch.
         if self.pointing is not None and self.armed:

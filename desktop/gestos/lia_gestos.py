@@ -128,7 +128,7 @@ def display(frame, points, active, status):
 def control(engine, api, args):
     import cv2
     import numpy as np
-    controller = Controller(not args.no_drag, args.sensitivity)
+    controller = Controller(not args.no_drag, args.sensitivity, args.dwell_click)
     mouse = Mouse(api)
     camera = Camera(args.camera)
     last = time.monotonic()
@@ -181,6 +181,7 @@ def main(model, argv):
     parser.add_argument('--check', action='store_true', help='Testar sem abrir a webcam ou mover o mouse')
     parser.add_argument('--camera', type=int, default=0)
     parser.add_argument('--no-drag', action='store_true')
+    parser.add_argument('--dwell-click', action='store_true', help='Clicar ao manter o indicador parado por 1.4 segundo')
     parser.add_argument('--sensitivity', type=float, default=1.)
     args = parser.parse_args(argv)
     if not .5 <= args.sensitivity <= 2:
