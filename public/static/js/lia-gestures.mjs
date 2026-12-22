@@ -130,30 +130,35 @@ export function mobilePointer(){
 // Never guess a nearby button: an off-target gesture must not open another screen.
 // Temporarily remove our top-layer overlays from hit-testing, so Safari can
 // see controls below the camera preview. No nearest-button guessing.
+// Resolve the real control under the cursor, including SVG icons and same-origin frames.
+// Never search for a nearby button: only elements at the cursor position qualify.
 export function gestureHitTarget(doc,x,y,depth=0){
  const overlays=[doc.getElementById('gestureMobileDock'),doc.getElementById('gestureMobilePointer')].filter(Boolean);
  const previous=overlays.map(el=>el.style.pointerEvents);
  overlays.forEach(el=>el.style.pointerEvents='none');
- let elements;
- try{elements=doc.elementsFromPoint(x,y);}
+ let elements=[];
+ try{elements=doc.elementsFromPoint(x,y);}catch{return null;}
  finally{overlays.forEach((el,i)=>el.style.pointerEvents=previous[i]);}
- const selector='button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="radio"],[tabindex]:not([tabindex="-1"]),label,summary';
+ const selector='button,a[href],input,select,textarea,label,summary,[role="button"],[role="tab"],[role="radio"],[role="menuitem"],[role="option"],[role="checkbox"],[role="switch"],[tabindex]:not([tabindex="-1"]),[data-action],[data-tab],[onclick]';
  for(const el of elements){
-  if(el.closest('#gestureMobileDock,#gestureMobilePointer'))continue;
-  const node=el.closest(selector);
-  if(node&&!node.disabled&&node.getClientRects().length&&node.getAttribute('aria-disabled')!=='true')return node;
-  // An external iframe is a security boundary: do not click controls behind it.
+  if(el.closest?.('#gestureMobileDock,#gestureMobilePointer'))continue;
   if(el.tagName==='IFRAME'){
-   if(depth>=2)return null;
+   if(depth>=3)return null;
    try{
     const inner=el.contentDocument;
-    if(!inner)return null;
+    if(!inner||!inner.defaultView)return null;
     const rect=el.getBoundingClientRect();
-    const localX=(x-rect.left-el.clientLeft)*(inner.defaultView.innerWidth/el.clientWidth);
-    const localY=(y-rect.top-el.clientTop)*(inner.defaultView.innerHeight/el.clientHeight);
+    const localX=(x-rect.left-el.clientLeft)*inner.defaultView.innerWidth/el.clientWidth;
+    const localY=(y-rect.top-el.clientTop)*inner.defaultView.innerHeight/el.clientHeight;
     return gestureHitTarget(inner,localX,localY,depth+1);
-   }catch{return null;} // Cross-origin frames cannot be controlled from Safari.
+   }catch{return null;}
   }
+  let node=el.closest?.(selector);
+  if(!node&&el.getRootNode?.() instanceof ShadowRoot){
+   const host=el.getRootNode().host;
+   node=host?.closest?.(selector)||null;
+  }
+  if(node&&node.getClientRects().length&&!node.disabled&&node.getAttribute('aria-disabled')!=='true'&&!node.closest('[inert]'))return node;
  }
  return null;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {trainer,mobilePointer,gestureDwell} from '../public/static/js/lia-gestures.mjs';
+import {trainer,mobilePointer,gestureDwell,gestureHitTarget} from '../public/static/js/lia-gestures.mjs';
 
 function sample(x,y,gap=60){
  const points=Array.from({length:21},()=>({x,y:y+100}));
@@ -61,4 +61,16 @@ test('Pointing at one target activates it once per visit',()=>{
  assert.equal(dwell(null,1800).click,false);
  assert.equal(dwell(a,1900).click,false);
  assert.equal(dwell(a,2550).click,true);
+});
+
+test('Gesture hit target selects the exact custom button under cursor',()=>{
+ const button={disabled:false,getClientRects:()=>[{}],getAttribute:()=>null,closest:()=>null};
+ const icon={tagName:'SVG',closest:selector=>selector.includes('[data-action]')?button:null};
+ const doc={getElementById:()=>null,elementsFromPoint:()=>[icon]};
+ assert.equal(gestureHitTarget(doc,40,70),button);
+});
+test('Gesture hit target does not select buttons behind cross-origin frames',()=>{
+ const frame={tagName:'IFRAME',closest:()=>null,get contentDocument(){throw new Error('cross-origin');}};
+ const doc={getElementById:()=>null,elementsFromPoint:()=>[frame]};
+ assert.equal(gestureHitTarget(doc,40,70),null);
 });
