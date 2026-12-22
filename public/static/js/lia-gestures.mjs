@@ -119,7 +119,13 @@ export function mobilePointer(){
 export function setupGestures(by){
  const intro=by('gestureIntro'),stage=by('gestureStage'),canvas=by('gestureView'),video=by('gestureVideo');
  const button=by('gestureStart'),feedback=by('gestureStatus'),initial=feedback.textContent;
- const mobileButton=by('gestureMobileStart'),pointer=by('gestureMobilePointer');
+ const mobileButton=by('gestureMobileStart'),pointer=by('gestureMobilePointer'),exit=by('gestureMobileExit');
+ const modal=by('liaModes'),originalCanvasParent=canvas.parentNode;
+ const dock=document.createElement('div');dock.id='gestureMobileDock';dock.hidden=true;
+ const label=document.createElement('span');label.textContent='LIA Gestos · câmera ativa';dock.append(label);
+ const end=document.createElement('button');end.type='button';end.textContent='Encerrar gestos';dock.append(end);
+ document.body.append(dock);
+ if(pointer)document.body.append(pointer);
  let mobile=false;
  let live;
  function status(value){if(feedback.textContent!==value)feedback.textContent=value;}
@@ -135,9 +141,13 @@ export function setupGestures(by){
   }
   intro.hidden=false;stage.hidden=true;button.textContent='Treinar com a câmera';
   if(pointer)pointer.hidden=true;
+  dock.hidden=true;originalCanvasParent.append(canvas);
+  if(exit)exit.hidden=true;
   mobile=false;status(message);
  }
  function stopped(){stop('Treino encerrado. Câmera desligada.');}
+ end.onclick=()=>stop('Gestos encerrados. Câmera desligada.');
+ if(exit)exit.onclick=end.onclick;
  if(mobileButton)mobileButton.onclick=()=>{if(live){stop();return;}mobile=true;button.click();};
  button.onclick=async()=>{
   if(live){stopped();return;}
@@ -163,6 +173,7 @@ export function setupGestures(by){
    clearTimeout(session.timeout);
    const ctx=canvas.getContext('2d',{alpha:false}),exercise=trainer(),control=mobilePointer();
    intro.hidden=true;stage.hidden=false;
+   if(mobile){dock.insertBefore(canvas,end);dock.hidden=false;if(exit)exit.hidden=false;modal?.close();}
    button.textContent='Desligar câmera';by('gestureScore').textContent='0 de 3';
    let last=-1,stamp=-1,signal=performance.now();
    function update(now){
@@ -184,7 +195,7 @@ export function setupGestures(by){
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
         if(position.click){
          const target=document.elementFromPoint(px,py);
-         if(target&&target.closest('button,a,input,select,textarea,[role="button"]')&&!target.closest('#gestureMobileStart,#gestureStart'))target.click();
+         if(target&&!target.closest('#gestureMobileDock,#gestureMobilePointer')&&target.closest('button,a,input,select,textarea,[role="button"]'))target.click();
         }
        }
        status('Gestos ativos somente na LIA. Mantenha o indicador parado para clicar.');
@@ -201,6 +212,8 @@ export function setupGestures(by){
    if(live===session)stop(err.name==='NotAllowedError'?'Acesso à câmera negado. Autorize a câmera nas permissões do site para treinar.':problem);
   }
  };
+ const windows=by('gestureWindowsOnly');
+ if(windows&&!/Windows NT/i.test(navigator.userAgent))windows.hidden=true;
  by('gestureDownload').addEventListener('click',()=>{if(live)stopped();});
  window.addEventListener('pagehide',()=>{if(live)stopped();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&live)stopped();});
