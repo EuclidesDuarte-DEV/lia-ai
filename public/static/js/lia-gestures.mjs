@@ -263,8 +263,8 @@ export function setupGestures(by){
         if(position.pinched&&(pinchTarget===null||pinchTarget===false)&&clickable)pinchTarget=clickable;
         // The pinch hold, not the legacy dwell timer, owns the progress ring.
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
-        if(now-lastScroll>650)diagnostic.textContent=clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Aponte para um botão da LIA';
-        pointer.style.borderColor=clickable?'#37ff91':'#69e8cf';
+        if(now-lastScroll>650)diagnostic.textContent=position.pinched?(pinchTarget?'Segure a pinça: '+Math.round(position.progress*100)+'%':'Pinça ativa: mova o cursor até um botão'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Cursor fora de um botão. Mova o indicador até o controle.');
+        pointer.style.borderColor=(pinchTarget||clickable)?'#37ff91':'#ffba66';
         if(position.click){
          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:null;
          pinchTarget=null;
