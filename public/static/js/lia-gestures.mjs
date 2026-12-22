@@ -118,9 +118,11 @@ export function mobilePointer(){
   const pinched=pressed?ratio<.72:ratio<.45;
   let click=false;
   if(pinched&&!pressed){pressed=true;pinchStart=now;clicked=false;locked={...smoothed};}
-  else if(!pinched&&pressed){pressed=false;pinchStart=0;clicked=false;locked=null;}
-  if(pressed&&!clicked&&now-pinchStart>=1500){click=true;clicked=true;}
-  return {x:pressed?locked.x:smoothed.x,y:pressed?locked.y:smoothed.y,click,pinched:pressed,progress:pressed?Math.min(1,(now-pinchStart)/1500):0};
+  else if(!pinched&&pressed){click=now-pinchStart>=120&&now-pinchStart<=3000;pressed=false;pinchStart=0;clicked=false;}
+  // Click on releasing the fingers, not after a long hold.
+  const result={x:pressed||click?locked.x:smoothed.x,y:pressed||click?locked.y:smoothed.y,click,pinched:pressed,progress:pressed?1:0};
+  if(!pressed)locked=null;
+  return result;
  };
 }
 
@@ -275,7 +277,7 @@ export function setupGestures(by){
         if(position.pinched&&(pinchTarget===null||pinchTarget===false)&&clickable)pinchTarget=clickable;
         // The pinch hold, not the legacy dwell timer, owns the progress ring.
         pointer.style.setProperty('--progress',Math.round(position.progress*100)+'%');
-        if(now-lastScroll>650)diagnostic.textContent=position.pinched?(pinchTarget?'Segure a pinça: '+Math.round(position.progress*100)+'%':'Sem alvo. Solte a pinça e aponte o cursor para um botão.'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Mova o cursor para um botão antes de fechar a pinça.');
+        if(now-lastScroll>650)diagnostic.textContent=position.pinched?(pinchTarget?'Solte a pinça para clicar':'Pinça ativa sem botão. Solte e aponte novamente.'):(clickable?'Alvo: '+(clickable.textContent||clickable.getAttribute('aria-label')||clickable.tagName).trim().slice(0,26):'Mova o cursor para um botão antes de fechar a pinça.');
         pointer.style.borderColor=(pinchTarget||clickable)?'#37ff91':'#ffba66';
         if(position.click){
          const actionable=pinchTarget&&pinchTarget.isConnected?pinchTarget:clickable;
