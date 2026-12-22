@@ -143,15 +143,13 @@ class Gestures(unittest.TestCase):
     def test_dwell_click_once_and_rearm_on_movement(self):
         self.c = Controller(dwell_click=True)
         self.arm()
-        for _ in range(15):
-            events = self.frame(hand())
-        self.assertEqual(events[-1], ('click',))
+        first = [event for _ in range(15) for event in self.frame(hand())]
+        self.assertEqual(first.count(('click',)), 1)
         for _ in range(20):
             self.assertNotIn(('click',), self.frame(hand()))
         self.frame(hand(x=.55))
-        for _ in range(15):
-            events = self.frame(hand(x=.55))
-        self.assertEqual(events[-1], ('click',))
+        second = [event for _ in range(15) for event in self.frame(hand(x=.55))]
+        self.assertEqual(second.count(('click',)), 1)
 
     def test_dwell_cancels_when_tracking_lost(self):
         self.c = Controller(dwell_click=True)
