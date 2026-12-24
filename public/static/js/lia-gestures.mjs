@@ -264,28 +264,28 @@ export function setupGestures(by){
  nativeStart.type='button';
  nativeStart.textContent='Ativar gestos em todo o Windows';
  const nativeHelp=document.createElement('p');
- nativeHelp.textContent='Primeira vez? Instale a integração uma única vez. Depois, ative diretamente por aqui.';
+ nativeHelp.textContent='Clique em ativar. Se for seu primeiro acesso, use o instalador simples exibido abaixo. Ele abre o controle automaticamente ao terminar.';
  const nativeDownload=document.createElement('a');
  nativeDownload.href='/static/Instalar-LIA-Gestos-Windows.cmd';
  nativeDownload.download='Instalar-LIA-Gestos-Windows.cmd';
- nativeDownload.textContent='Instalar integração Windows (uma única vez)';
+ nativeDownload.textContent='Preparar meu computador (uma única vez)';
  const nativeInstructions=document.createElement('p');
- nativeInstructions.textContent='Na primeira vez, baixe e execute o instalador, confirme S e aguarde. Depois, clique em Ativar gestos em todo o Windows. O Chrome pedirá autorização para abrir o controlador local. A webcam e o mouse ficam sob controle do Windows.';
- nativePanel.append(nativeStart,nativeHelp,nativeDownload,nativeInstructions);
+ nativeInstructions.textContent='Se o controle não abrir: clique em Preparar meu computador, abra o arquivo baixado e confirme a execução. Ao concluir, a LIA Gestos inicia sozinha. O Windows pode pedir confirmação de segurança.';
+ const nativeFeedback=document.createElement('p');
+ nativeFeedback.setAttribute('role','status');
+ nativeFeedback.hidden=true;
+ nativePanel.append(nativeStart,nativeHelp,nativeDownload,nativeInstructions,nativeFeedback);
  desktopButton.insertAdjacentElement('afterend',nativePanel);
  const isWindows=/Windows NT/i.test(navigator.userAgent);
  nativePanel.hidden=!isWindows;
  nativeStart.onclick=()=>{
   if(!isWindows)return;
-  // Avoid two simultaneous webcam consumers.
   if(live)stop('Câmera web desligada para iniciar o controlador Windows.');
-  status('Confirme no Chrome a abertura da LIA Gestos. Se não abrir, instale a integração uma vez.');
-  const launch=document.createElement('a');
-  launch.href='lia-gestos://iniciar';
-  launch.style.display='none';
-  document.body.append(launch);
-  launch.click();
-  launch.remove();
+  nativeFeedback.hidden=false;
+  nativeFeedback.textContent='Aguardando autorização do navegador para abrir a LIA Gestos. Se nada abrir, clique em Preparar meu computador e execute o arquivo baixado uma vez.';
+  status('Se o controlador não abrir, prepare o computador uma única vez.');
+  // Explicit user gesture: browser may ask permission for custom protocol.
+  window.location.href='lia-gestos://iniciar';
  };
 
 
