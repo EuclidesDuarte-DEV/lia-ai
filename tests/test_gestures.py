@@ -45,7 +45,7 @@ class Gestures(unittest.TestCase):
         self.arm()
         for _ in range(24):
             self.assertEqual(self.frame(palm), [])
-        self.assertFalse(self.c.active)
+        self.assertTrue(self.c.active)
         self.frame(hand())
         for _ in range(12):
             self.frame(palm)
@@ -107,7 +107,7 @@ class Gestures(unittest.TestCase):
         self.assertIsNone(pose(p, 640, 480))
         p[0].y, p[8].x, p[8].y = .9, .9, .06
         p[4].x, p[4].y = .91, .06
-        fingers, gap, _, xy, _ = pose(p, 640, 480)
+        fingers, gap, _, xy, _, palm_xy = pose(p, 640, 480)
         self.assertEqual(fingers, (True, False, False, False))
         self.assertEqual(xy, (1, 0))
         self.assertAlmostEqual(gap, 6.4/168)
