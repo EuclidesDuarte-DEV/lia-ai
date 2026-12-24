@@ -471,3 +471,37 @@ body.lia-interface[data-theme=dark]{--page:#18181b;--nav:#202025;--panel:#24242b
   padding:6px 8px 8px;gap:5px;
  }
 }
+
+/* V116: keep conversation history and account controls in separate scroll regions. */
+.lia-interface .lia-sidebar{
+ display:flex;flex-direction:column;min-height:0;overflow-y:auto;overflow-x:hidden;
+}
+.lia-interface .lia-recent{
+ display:flex;flex-direction:column;flex:1 1 auto;min-height:145px;overflow:hidden;
+}
+.lia-interface .lia-recent h2,
+.lia-interface .lia-recent > input,
+.lia-interface .lia-recent > label{flex-shrink:0}
+.lia-interface .lia-recent #liaRecentList{
+ flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+ align-content:start;grid-auto-rows:max-content;scrollbar-width:thin;
+}
+.lia-interface .lia-recent #liaRecentList > *,
+.lia-interface .lia-recent button{
+ min-width:0;max-width:100%;height:auto;min-height:34px;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.lia-interface .lia-sidebar-footer{
+ position:relative;z-index:1;flex:0 0 auto;
+ min-height:0;margin-top:0;padding-top:12px;
+ background:var(--nav);border-top:1px solid var(--line);
+}
+.lia-interface .lia-sidebar-footer > *,
+.lia-interface .lia-sidebar-footer button{
+ position:relative;max-width:100%;min-width:0;
+}
+.lia-interface .lia-sidebar-footer .lia-premium-profile{margin-top:8px}
+@media(max-height:620px){
+ .lia-interface .lia-recent{min-height:90px}
+ .lia-interface .lia-sidebar{gap:8px}
+}
