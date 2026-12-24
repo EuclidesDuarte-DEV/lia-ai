@@ -28,7 +28,7 @@ $progress.SetBounds(33,185,454,15)
 $progress.Style='Continuous'
 $form.Controls.Add($progress)
 $button=New-Object Windows.Forms.Button
-$button.Text='Instalar / Atualizar'
+$button.Text='Remover antigo e instalar novo'
 $button.SetBounds(33,223,214,43)
 $button.BackColor=[Drawing.Color]::FromArgb(132,228,111)
 $button.ForeColor=[Drawing.Color]::Black
@@ -48,7 +48,11 @@ $button.Add_Click({
  try {
   $ErrorActionPreference='Stop'
   $dir=Join-Path $env:LOCALAPPDATA 'LIA\Gestos\integracao'
-  [IO.Directory]::CreateDirectory($dir)|Out-Null
+  $parent=Split-Path $dir -Parent
+  [IO.Directory]::CreateDirectory($parent)|Out-Null
+  $stage=Join-Path $parent ('integracao-nova-'+[guid]::NewGuid().ToString('N'))
+  $backup=Join-Path $parent ('integracao-anterior-'+[guid]::NewGuid().ToString('N'))
+  [IO.Directory]::CreateDirectory($stage)|Out-Null
   $repo='EuclidesDuarte-DEV/lia-ai'
   $api='https://api.github.com/repos/'+$repo+'/commits/v2-cloud-rc1'
   $revision=(Invoke-RestMethod -Uri $api -Headers @{'User-Agent'='LIA-Gestos-Installer'}).sha
@@ -58,11 +62,22 @@ $button.Add_Click({
   foreach($name in $files){
    $status.Text='Instalando '+$name
    $form.Refresh()
-   $target=Join-Path $dir $name
+   $target=Join-Path $stage $name
    $tmp=$target+'.download'
    Invoke-WebRequest -UseBasicParsing -Uri ($base+$name) -OutFile $tmp
    if((Get-Item $tmp).Length -lt 100){throw 'Download incompleto: '+$name}
    Move-Item -Force $tmp $target
+  }
+  Set-Content -Path (Join-Path $stage 'version.txt') -Value $revision
+  $status.Text='Substituindo a instalacao anterior...'
+  $form.Refresh()
+  # Do not remove unrelated folders or the private Python runtime.
+  # Preserve the previous integration until the new one is in place.
+  if(Test-Path -LiteralPath $dir){Move-Item -LiteralPath $dir -Destination $backup -ErrorAction Stop}
+  try {Move-Item -LiteralPath $stage -Destination $dir -ErrorAction Stop}
+  catch {
+   if(Test-Path -LiteralPath $backup){Move-Item -LiteralPath $backup -Destination $dir -ErrorAction SilentlyContinue}
+   throw
   }
   $root='HKCU:\Software\Classes\lia-gestos'
   New-Item -Path ($root+'\shell\open\command') -Force|Out-Null
@@ -70,10 +85,11 @@ $button.Add_Click({
   New-ItemProperty -Path $root -Name 'URL Protocol' -Value '' -PropertyType String -Force|Out-Null
   $launcher=Join-Path $dir 'Iniciar-LIA-Gestos.cmd'
   Set-Item -Path ($root+'\shell\open\command') -Value ('"'+$launcher+'" --dwell-click')
-  Set-Content -Path (Join-Path $dir 'version.txt') -Value $revision
+  if(Test-Path -LiteralPath $backup){Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction Stop}
   $status.Text='LIA Gestos instalada e atualizada!'
-  [Windows.Forms.MessageBox]::Show('Instalacao concluida. Abra a LIA para iniciar os gestos.','LIA AI')|Out-Null
+  [Windows.Forms.MessageBox]::Show('Controlador antigo substituido pela versao atual. Abra a LIA para iniciar os gestos.','LIA AI')|Out-Null
  } catch {
+  if($stage -and (Test-Path -LiteralPath $stage)){Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue}
   $status.Text='Falha na instalacao.'
   [Windows.Forms.MessageBox]::Show($_.Exception.Message,'LIA AI - Erro')|Out-Null
  } finally {
