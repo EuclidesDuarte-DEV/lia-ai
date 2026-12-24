@@ -266,11 +266,11 @@ export function setupGestures(by){
  const nativeHelp=document.createElement('p');
  nativeHelp.textContent='Primeira vez? Instale a integração uma única vez. Depois, ative diretamente por aqui.';
  const nativeDownload=document.createElement('a');
- nativeDownload.href='/static/LIA-Gestos-Windows.zip';
- nativeDownload.download='LIA-Gestos-Windows.zip';
- nativeDownload.textContent='Baixar integração para Windows (primeira vez)';
+ nativeDownload.href='https://github.com/EuclidesDuarte-DEV/lia-ai/archive/refs/heads/v2-cloud-rc1.zip';
+ nativeDownload.rel='noopener noreferrer';
+ nativeDownload.textContent='Baixar arquivos da LIA (primeira vez)';
  const nativeInstructions=document.createElement('p');
- nativeInstructions.textContent='Extraia o ZIP, execute Instalar-Integracao-LIA.cmd e confirme S. Nas próximas vezes, use apenas o botão acima. O Chrome pedirá autorização para abrir a LIA Gestos.';
+ nativeInstructions.textContent='Extraia o ZIP e abra a pasta desktop/gestos. Execute Instalar-Integracao-LIA.cmd e confirme S. Nas próximas vezes, use apenas o botão acima. O Chrome pedirá autorização para abrir a LIA Gestos.';
  nativePanel.append(nativeStart,nativeHelp,nativeDownload,nativeInstructions);
  desktopButton.insertAdjacentElement('afterend',nativePanel);
  const isWindows=/Windows NT/i.test(navigator.userAgent);
