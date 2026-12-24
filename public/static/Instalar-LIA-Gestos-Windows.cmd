@@ -2,7 +2,7 @@
 setlocal
 title LIA AI - Instalador visual
 set "LIA_INSTALLER=%TEMP%\LIA-Gestos-Instalador.ps1"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/EuclidesDuarte-DEV/lia-ai/bdd192915624e1955960c606dda709d1fb56ff59/public/static/Instalar-LIA-Gestos-Windows.ps1' -OutFile $env:LIA_INSTALLER"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/EuclidesDuarte-DEV/lia-ai/v2-cloud-rc1/public/static/Instalar-LIA-Gestos-Windows.ps1' -OutFile $env:LIA_INSTALLER"
 if errorlevel 1 (
  echo Nao foi possivel abrir o instalador. Verifique sua internet.
  pause
