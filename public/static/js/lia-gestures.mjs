@@ -264,17 +264,21 @@ export function setupGestures(by){
  nativeStart.type='button';
  nativeStart.textContent='Ativar gestos em todo o Windows';
  const nativeHelp=document.createElement('p');
- nativeHelp.textContent='Clique em ativar. Se for seu primeiro acesso, use o instalador simples exibido abaixo. Ele abre o controle automaticamente ao terminar.';
+ nativeHelp.textContent='Controle outras abas e aplicativos com a câmera do Windows. Clique para iniciar.';
+ const nativeSetup=document.createElement('details');
+ const nativeSetupTitle=document.createElement('summary');
+ nativeSetupTitle.textContent='O controlador não abriu? Configurar uma única vez';
+ const nativeInstructions=document.createElement('p');
+ nativeInstructions.textContent='Se já possui a LIA Gestos antiga, abra a pasta dela e execute Instalar-Integracao-LIA.cmd uma única vez para conectar ao botão. Se ainda não possui, use o instalador abaixo. O navegador pode pedir autorização para abrir o aplicativo.';
  const nativeDownload=document.createElement('a');
  nativeDownload.href='/static/Instalar-LIA-Gestos-Windows.cmd';
  nativeDownload.download='Instalar-LIA-Gestos-Windows.cmd';
- nativeDownload.textContent='Preparar meu computador (uma única vez)';
- const nativeInstructions=document.createElement('p');
- nativeInstructions.textContent='Se o controle não abrir: clique em Preparar meu computador, abra o arquivo baixado e confirme a execução. Ao concluir, a LIA Gestos inicia sozinha. O Windows pode pedir confirmação de segurança.';
+ nativeDownload.textContent='Instalar integração no Windows';
+ nativeSetup.append(nativeSetupTitle,nativeInstructions,nativeDownload);
  const nativeFeedback=document.createElement('p');
  nativeFeedback.setAttribute('role','status');
  nativeFeedback.hidden=true;
- nativePanel.append(nativeStart,nativeHelp,nativeDownload,nativeInstructions,nativeFeedback);
+ nativePanel.append(nativeStart,nativeHelp,nativeFeedback,nativeSetup);
  desktopButton.insertAdjacentElement('afterend',nativePanel);
  const isWindows=/Windows NT/i.test(navigator.userAgent);
  nativePanel.hidden=!isWindows;
@@ -282,10 +286,11 @@ export function setupGestures(by){
   if(!isWindows)return;
   if(live)stop('Câmera web desligada para iniciar o controlador Windows.');
   nativeFeedback.hidden=false;
-  nativeFeedback.textContent='Aguardando autorização do navegador para abrir a LIA Gestos. Se nada abrir, clique em Preparar meu computador e execute o arquivo baixado uma vez.';
-  status('Se o controlador não abrir, prepare o computador uma única vez.');
-  // Explicit user gesture: browser may ask permission for custom protocol.
-  window.location.href='lia-gestos://iniciar';
+  nativeFeedback.textContent='Solicitando abertura da LIA Gestos ao Windows. Confirme a janela do navegador, se aparecer. Se não abrir, expanda Configurar uma única vez.';
+  status('A LIA solicitou ao Windows a abertura do controlador local.');
+  // Direct protocol navigation in the click handler preserves browser user activation.
+  // Browsers do not expose a reliable installed-handler check.
+  window.location.assign('lia-gestos://iniciar');
  };
 
 
