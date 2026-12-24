@@ -4,6 +4,7 @@ import ctypes as ct
 import sys
 import threading
 import time
+import queue
 from ctypes import wintypes as win
 
 from gestures import Controller, pose
@@ -54,6 +55,75 @@ class Mouse:
                 self.held = 16 if action == 'right' else 4
                 if action != 'down':
                     self.release()
+
+
+
+class FloatingBall:
+    """Click-through Windows cursor indicator, drawn by Tk on its own UI thread."""
+    def __init__(self):
+        self.positions = queue.Queue(maxsize=1)
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self.run, daemon=True)
+
+    def start(self):
+        self.thread.start()
+
+    def move(self, x, y):
+        try:
+            self.positions.put_nowait((x, y))
+        except queue.Full:
+            try:
+                self.positions.get_nowait()
+            except queue.Empty:
+                pass
+            self.positions.put_nowait((x, y))
+
+    def close(self):
+        self.stop.set()
+        if self.thread.is_alive():
+            self.thread.join(timeout=1)
+
+    def run(self):
+        import tkinter as tk
+        root = tk.Tk()
+        root.overrideredirect(True)
+        root.attributes('-topmost', True)
+        root.configure(bg='#010203')
+        root.wm_attributes('-transparentcolor', '#010203')
+        diameter = 36
+        canvas = tk.Canvas(root, width=diameter, height=diameter,
+                           bg='#010203', highlightthickness=0)
+        canvas.pack()
+        canvas.create_oval(2, 2, 34, 34, fill='#90f55a', outline='white', width=2)
+        root.geometry('36x36+0+0')
+        root.update_idletasks()
+        hwnd = ct.windll.user32.GetParent(root.winfo_id())
+        GWL_EXSTYLE = -20
+        WS_EX_TRANSPARENT = 0x20
+        WS_EX_LAYERED = 0x80000
+        get_style = ct.windll.user32.GetWindowLongW
+        set_style = ct.windll.user32.SetWindowLongW
+        set_style(hwnd, GWL_EXSTYLE, get_style(hwnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_LAYERED)
+        root.withdraw()
+
+        def tick():
+            if self.stop.is_set():
+                root.destroy()
+                return
+            latest = None
+            while True:
+                try:
+                    latest = self.positions.get_nowait()
+                except queue.Empty:
+                    break
+            if latest is not None:
+                x, y = latest
+                root.geometry(f'36x36+{max(0, x-18)}+{max(0, y-18)}')
+                root.deiconify()
+                root.lift()
+            root.after(25, tick)
+        root.after(25, tick)
+        root.mainloop()
 
 
 def detector(model):
@@ -133,6 +203,8 @@ def control(engine, api, args):
     controller = Controller(not args.no_drag, args.sensitivity, args.dwell_click)
     mouse = Mouse(api)
     camera = Camera(args.camera)
+    ball = FloatingBall()
+    ball.start()
     last = time.monotonic()
     stamp = -1
     cv2.namedWindow(TITLE, cv2.WINDOW_AUTOSIZE)
@@ -166,9 +238,13 @@ def control(engine, api, args):
                 points = None
             status, events = controller.update(pose(points, frame.shape[1], frame.shape[0]), now)
             mouse.apply(events)
+            for event in events:
+                if event[0] == 'move':
+                    ball.move(round(event[1] * mouse.x), round(event[2] * mouse.y))
             display(frame, points, controller.active, status)
     finally:
         camera.done.set()
+        ball.close()
         try:
             mouse.release()
         finally:
