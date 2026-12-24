@@ -255,6 +255,39 @@ export function setupGestures(by){
  desktopButton.setAttribute('aria-label','Ativar controle da LIA pela webcam no computador');
  button.insertAdjacentElement('afterend',desktopButton);
  desktopButton.onclick=()=>{if(live){stop();return;}mobile=true;button.click();};
+ // Windows-wide control requires a user-installed local protocol handler.
+ // A web page cannot silently install software or control other browser tabs.
+ const nativePanel=document.createElement('section');
+ nativePanel.id='gestureNativeWindows';
+ nativePanel.setAttribute('aria-label','Controle de gestos em todo o Windows');
+ const nativeStart=document.createElement('button');
+ nativeStart.type='button';
+ nativeStart.textContent='Ativar gestos em todo o Windows';
+ const nativeHelp=document.createElement('p');
+ nativeHelp.textContent='Primeira vez? Instale a integração uma única vez. Depois, ative diretamente por aqui.';
+ const nativeDownload=document.createElement('a');
+ nativeDownload.href='https://github.com/EuclidesDuarte-DEV/lia-ai/archive/refs/heads/v2-cloud-rc1.zip';
+ nativeDownload.rel='noopener noreferrer';
+ nativeDownload.textContent='Baixar arquivos da LIA (primeira vez)';
+ const nativeInstructions=document.createElement('p');
+ nativeInstructions.textContent='Extraia o ZIP e abra a pasta desktop/gestos. Execute Instalar-Integracao-LIA.cmd e confirme S. Nas próximas vezes, use apenas o botão acima. O Chrome pedirá autorização para abrir a LIA Gestos.';
+ nativePanel.append(nativeStart,nativeHelp,nativeDownload,nativeInstructions);
+ desktopButton.insertAdjacentElement('afterend',nativePanel);
+ const isWindows=/Windows NT/i.test(navigator.userAgent);
+ nativePanel.hidden=!isWindows;
+ nativeStart.onclick=()=>{
+  if(!isWindows)return;
+  // Avoid two simultaneous webcam consumers.
+  if(live)stop('Câmera web desligada para iniciar o controlador Windows.');
+  status('Confirme no Chrome a abertura da LIA Gestos. Se não abrir, instale a integração uma vez.');
+  const launch=document.createElement('a');
+  launch.href='lia-gestos://iniciar';
+  launch.style.display='none';
+  document.body.append(launch);
+  launch.click();
+  launch.remove();
+ };
+
 
  button.onclick=async()=>{
   if(live){stopped();return;}
