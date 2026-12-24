@@ -77,7 +77,8 @@ class Controller:
                 return 'Pausado - mostre a palma', self.pause()
             return 'Mostre uma mao por inteiro', self.cancel()
         self.seen = now
-        straight, left, right, xy, high, palm_xy = hand
+        straight, left, right, xy, high = hand[:5]
+        palm_xy = hand[5] if len(hand) > 5 else xy
         index, middle, ring, pinky = straight
 
         if all(straight) and min(left, right) > .43:
