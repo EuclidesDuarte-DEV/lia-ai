@@ -123,6 +123,8 @@ def display(frame, points, active, status):
     ]:
         cv2.putText(view, text, (17, y), cv2.FONT_HERSHEY_SIMPLEX, size, color, 1, cv2.LINE_AA)
     cv2.imshow(TITLE, view)
+    # Keep the camera preview visible when another application receives a click.
+    cv2.setWindowProperty(TITLE, cv2.WND_PROP_TOPMOST, 1)
 
 
 def control(engine, api, args):

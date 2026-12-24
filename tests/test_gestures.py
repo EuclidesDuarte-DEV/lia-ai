@@ -102,12 +102,21 @@ class Gestures(unittest.TestCase):
         self.assertEqual(self.frame(hand('1100', y=.5)), [('scroll', -1)])
         self.assertEqual(self.frame(hand('1100', y=.51)), [])
 
+    def test_index_middle_fingertip_click(self):
+        self.arm()
+        self.frame(hand())
+        fingers = (True, True, False, False)
+        touching = (fingers, .9, .8, (.45, .48), True, (.45, .48), .15)
+        released = (fingers, .9, .8, (.45, .48), True, (.45, .48), .65)
+        self.assertEqual(self.frame(touching), [])
+        self.assertEqual(self.frame(released), [('click',)])
+
     def test_coordinates_and_distance(self):
         p = [SimpleNamespace(x=.5, y=.55) for _ in range(21)]
         self.assertIsNone(pose(p, 640, 480))
         p[0].y, p[8].x, p[8].y = .9, .9, .06
         p[4].x, p[4].y = .91, .06
-        fingers, gap, _, xy, _, palm_xy = pose(p, 640, 480)
+        fingers, gap, _, xy, _, palm_xy, tip_gap = pose(p, 640, 480)
         self.assertEqual(fingers, (True, False, False, False))
         self.assertEqual(xy, (1, 0))
         self.assertAlmostEqual(gap, 6.4/168)
