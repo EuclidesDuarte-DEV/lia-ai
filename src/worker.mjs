@@ -161,7 +161,7 @@ async function handle(r,e,allowGuestBootstrap=true,shortcut=null){const u=new UR
  }
  const cloudToolResponse=await publicTools(r,e,p,m);if(cloudToolResponse)return cloudToolResponse;
  // Internal architecture and neural diagnostics are owner-only, even for authenticated visitors.
- if(['/api/neural','/api/neural/graph','/api/neural/sync','/api/status','/api/assistant/capabilities'].includes(p)&&!isOwner(e))return err(403,'Recurso privado.','private_resource');
+ if(['/api/neural/graph','/api/neural/sync','/api/status'].includes(p)&&!isOwner(e))return err(403,'Recurso privado.','private_resource');
  if(p==='/api/neural/preferences'&&m==='GET')return j(await learningStats(e));
  if(p==='/api/neural/preferences'&&m==='POST'){const d=await body(r,1000);const saved=await setPreferences(e,d);return saved?j(saved):err(422,'Preferências inválidas.');}
  if(p==='/api/neural/graph'&&m==='GET'){const rows=(await db(e,'SELECT id,title,source,status FROM lia2_kb WHERE status=\'published\' LIMIT 350').all()).results;return j(graph(rows));}
