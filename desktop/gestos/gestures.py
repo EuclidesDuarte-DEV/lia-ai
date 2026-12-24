@@ -19,7 +19,8 @@ def pose(points, width, height):
     straight = tuple(p[i][1] < p[i-2][1] - .12 * scale and
                      length(0, i) > length(0, i-2) for i in (8, 12, 16, 20))
     xy = (clamp((points[8].x - .16) / .68), clamp((points[8].y - .14) / .68))
-    return straight, length(4, 8) / scale, length(4, 12) / scale, xy, p[12][1] < p[9][1] - .08 * scale
+    palm_xy = (clamp((points[9].x - .16) / .68), clamp((points[9].y - .14) / .68))
+    return straight, length(4, 8) / scale, length(4, 12) / scale, xy, p[12][1] < p[9][1] - .08 * scale, palm_xy
 
 
 class Controller:
@@ -30,7 +31,7 @@ class Controller:
         self.dwell_anchor = self.dwell_start = None
         self.dwell_fired = False
         self.active = self.latched = self.dragging = False
-        self.last = self.palm = self.cursor = self.seen = None
+        self.last = self.palm = self.cursor = self.seen = self.open_palm_y = None
         self.filtered_target = None
         self.cancel()
 
@@ -44,7 +45,7 @@ class Controller:
 
     def pause(self):
         self.active = False
-        self.palm = self.cursor = self.filtered_target = None
+        self.palm = self.cursor = self.filtered_target = self.open_palm_y = None
         return self.cancel()
 
     def move(self, xy, dt):
@@ -76,21 +77,29 @@ class Controller:
                 return 'Pausado - mostre a palma', self.pause()
             return 'Mostre uma mao por inteiro', self.cancel()
         self.seen = now
-        straight, left, right, xy, high = hand
+        straight, left, right, xy, high, palm_xy = hand
         index, middle, ring, pinky = straight
 
         if all(straight) and min(left, right) > .43:
             actions = self.cancel()
-            if self.palm is None:
-                self.palm = now
-            if not self.latched:
-                elapsed = now - self.palm
-                if elapsed < .9:
-                    return ('Pausar' if self.active else 'Ativar') + f'  {int(elapsed / .009)}%', actions
-                self.latched = True
-                self.active = not self.active
+            if not self.active:
+                if self.palm is None:
+                    self.palm = now
+                if now - self.palm < .9:
+                    return 'Ativar  ' + str(int((now-self.palm)/.009)) + '%', actions
+                self.active = True
                 self.cursor = self.filtered_target = None
-            return ('Ativo - aponte o indicador' if self.active else 'Pausado - abaixe a mao'), actions
+                self.open_palm_y = palm_xy[1]
+                return 'Ativo - mova a palma para rolar', actions
+            # Open palm is scroll mode when active, not a toggle that pauses accidentally.
+            if self.open_palm_y is None:
+                self.open_palm_y = palm_xy[1]
+            delta = self.open_palm_y - palm_xy[1]
+            if abs(delta) >= .055:
+                self.open_palm_y = palm_xy[1]
+                return 'Palma - rolando pagina', [('scroll', 1 if delta > 0 else -1)]
+            return 'Palma aberta - suba ou desca para rolar', actions
+        self.open_palm_y = None
         self.palm = None
         self.latched = False
         if not self.active:

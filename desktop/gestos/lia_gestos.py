@@ -119,7 +119,7 @@ def display(frame, points, active, status):
     for y, text, size, color in [
         (29, 'LIA   /   GESTOS', .55, (252, 252, 252)),
         (bottom-45, ('ATIVO   ' if active else 'PAUSA   ') + status, .56, accent),
-        (bottom-16, 'Palma 1s: ligar/pausar    |    F9: pausar    |    Esc: sair', .48, (218, 209, 208))
+        (bottom-16, 'Palma 1s: ativar  |  Palma: rolar  |  F9: pausar  |  Esc: sair', .48, (218, 209, 208))
     ]:
         cv2.putText(view, text, (17, y), cv2.FONT_HERSHEY_SIMPLEX, size, color, 1, cv2.LINE_AA)
     cv2.imshow(TITLE, view)
