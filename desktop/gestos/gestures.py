@@ -31,7 +31,7 @@ class Controller:
         self.dwell_anchor = self.dwell_start = None
         self.dwell_fired = False
         self.active = self.latched = self.dragging = False
-        self.last = self.palm = self.cursor = self.seen = None
+        self.last = self.palm = self.cursor = self.seen = self.open_palm_y = None
         self.filtered_target = None
         self.cancel()
 
@@ -39,14 +39,13 @@ class Controller:
         result = [('up',)] if self.dragging else []
         self.dragging = self.armed = False
         self.pinching = self.start = self.pointing = self.scroll_y = None
-        self.open_palm_y = None
         self.dwell_anchor = self.dwell_start = None
         self.dwell_fired = False
         return result
 
     def pause(self):
         self.active = False
-        self.palm = self.cursor = self.filtered_target = None
+        self.palm = self.cursor = self.filtered_target = self.open_palm_y = None
         return self.cancel()
 
     def move(self, xy, dt):
