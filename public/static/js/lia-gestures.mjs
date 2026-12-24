@@ -196,16 +196,27 @@ export function setupGestures(by){
  if(pointer){pointer.setAttribute('popover','manual');document.body.append(pointer);}
  // A modal dialog occupies the browser top layer; fixed overlays in body are hidden behind it.
  // Keep gesture UI inside the currently open modal, and restore it on close.
+ let lastTopDialog=null;
  function syncGestureLayer(){
   if(!mobile||!live)return;
-  // Popovers are rendered in the browser top layer, above fullscreen modal dialogs.
-  try{if(!dock.matches(':popover-open'))dock.showPopover();}catch{}
-  try{if(pointer&&!pointer.matches(':popover-open'))pointer.showPopover();}catch{}
-  // Never reparent an open popover: moving it removes it from the top layer on iOS.
+  // Reparent BEFORE showing popovers: moving an open popover closes it.
   if(dock.parentNode!==document.body)document.body.append(dock);
   if(pointer&&pointer.parentNode!==document.body)document.body.append(pointer);
+  const dialogs=[...document.querySelectorAll('dialog[open]')];
+  const topDialog=dialogs.at(-1)||null;
+  // A dialog opened after the cursor becomes a new top-layer entry.
+  // Reopen the overlays only when the active dialog changes, not every video frame.
+  if(topDialog!==lastTopDialog){
+   for(const el of [dock,pointer]){
+    try{if(el?.matches(':popover-open'))el.hidePopover();}catch{}
+   }
+   lastTopDialog=topDialog;
+  }
+  for(const el of [dock,pointer]){
+   try{if(el&&!el.matches(':popover-open'))el.showPopover();}catch{}
+  }
  }
- const dialogObserver=new MutationObserver(syncGestureLayer);
+ const dialogObserver=new MutationObserver(()=>queueMicrotask(syncGestureLayer));
  dialogObserver.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['open']});
  document.addEventListener('click',()=>queueMicrotask(syncGestureLayer),true);
  let mobile=false;
@@ -229,7 +240,7 @@ export function setupGestures(by){
   if(dock.parentNode!==document.body)document.body.append(dock);
   if(pointer&&pointer.parentNode!==document.body)document.body.append(pointer);
   if(exit)exit.hidden=true;
-  mobile=false;status(message);
+  mobile=false;lastTopDialog=null;status(message);
  }
  function stopped(){stop('Treino encerrado. Câmera desligada.');}
  end.onclick=()=>stop('Gestos encerrados. Câmera desligada.');
