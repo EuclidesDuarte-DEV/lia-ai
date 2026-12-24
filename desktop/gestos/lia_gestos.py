@@ -88,6 +88,15 @@ class FloatingBall:
         user32 = ct.windll.user32
         gdi32 = ct.windll.gdi32
         kernel32 = ct.windll.kernel32
+        user32.CreateWindowExW.restype = win.HWND
+        user32.CreateWindowExW.argtypes = [win.DWORD, win.LPCWSTR, win.LPCWSTR, win.DWORD, ct.c_int, ct.c_int, ct.c_int, ct.c_int, win.HWND, win.HANDLE, win.HINSTANCE, ct.c_void_p]
+        user32.DefWindowProcW.restype = ct.c_ssize_t
+        user32.DefWindowProcW.argtypes = [win.HWND, win.UINT, win.WPARAM, win.LPARAM]
+        user32.SetWindowPos.argtypes = [win.HWND, win.HWND, ct.c_int, ct.c_int, ct.c_int, ct.c_int, win.UINT]
+        user32.BeginPaint.restype = win.HDC
+        user32.BeginPaint.argtypes = [win.HWND, ct.c_void_p]
+        gdi32.CreateSolidBrush.restype = win.HBRUSH
+        gdi32.SelectObject.restype = win.HANDLE
         LRESULT = ct.c_ssize_t
         WNDPROC = ct.WINFUNCTYPE(LRESULT, win.HWND, win.UINT, win.WPARAM, win.LPARAM)
 
