@@ -84,46 +84,69 @@ class FloatingBall:
             self.thread.join(timeout=1)
 
     def run(self):
-        import tkinter as tk
-        root = tk.Tk()
-        root.overrideredirect(True)
-        root.attributes('-topmost', True)
-        root.configure(bg='#010203')
-        root.wm_attributes('-transparentcolor', '#010203')
-        diameter = 36
-        canvas = tk.Canvas(root, width=diameter, height=diameter,
-                           bg='#010203', highlightthickness=0)
-        canvas.pack()
-        canvas.create_oval(2, 2, 34, 34, fill='#90f55a', outline='white', width=2)
-        root.geometry('36x36+0+0')
-        root.update_idletasks()
-        hwnd = ct.windll.user32.GetParent(root.winfo_id())
-        GWL_EXSTYLE = -20
-        WS_EX_TRANSPARENT = 0x20
-        WS_EX_LAYERED = 0x80000
-        get_style = ct.windll.user32.GetWindowLongW
-        set_style = ct.windll.user32.SetWindowLongW
-        set_style(hwnd, GWL_EXSTYLE, get_style(hwnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_LAYERED)
-        root.withdraw()
+        """Draw the indicator with built-in Win32 APIs; no Tk dependency."""
+        user32 = ct.windll.user32
+        gdi32 = ct.windll.gdi32
+        kernel32 = ct.windll.kernel32
+        LRESULT = ct.c_ssize_t
+        WNDPROC = ct.WINFUNCTYPE(LRESULT, win.HWND, win.UINT, win.WPARAM, win.LPARAM)
 
-        def tick():
-            if self.stop.is_set():
-                root.destroy()
-                return
-            latest = None
-            while True:
-                try:
-                    latest = self.positions.get_nowait()
-                except queue.Empty:
-                    break
-            if latest is not None:
-                x, y = latest
-                root.geometry(f'36x36+{max(0, x-18)}+{max(0, y-18)}')
-                root.deiconify()
-                root.lift()
-            root.after(25, tick)
-        root.after(25, tick)
-        root.mainloop()
+        class WNDCLASSW(ct.Structure):
+            _fields_ = [('style', win.UINT), ('lpfnWndProc', WNDPROC),
+                        ('cbClsExtra', ct.c_int), ('cbWndExtra', ct.c_int),
+                        ('hInstance', win.HINSTANCE), ('hIcon', win.HICON),
+                        ('hCursor', win.HANDLE), ('hbrBackground', win.HBRUSH),
+                        ('lpszMenuName', win.LPCWSTR), ('lpszClassName', win.LPCWSTR)]
+
+        @WNDPROC
+        def wndproc(hwnd, msg, wparam, lparam):
+            if msg == 0x000F:  # WM_PAINT
+                ps = ct.create_string_buffer(72)
+                hdc = user32.BeginPaint(hwnd, ps)
+                brush = gdi32.CreateSolidBrush(0x005AF590)
+                old = gdi32.SelectObject(hdc, brush)
+                gdi32.Ellipse(hdc, 2, 2, 34, 34)
+                gdi32.SelectObject(hdc, old)
+                gdi32.DeleteObject(brush)
+                user32.EndPaint(hwnd, ps)
+                return 0
+            return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+        name = 'LIAFloatingBall_' + str(kernel32.GetCurrentProcessId())
+        cls = WNDCLASSW()
+        cls.lpfnWndProc = wndproc
+        cls.hInstance = kernel32.GetModuleHandleW(None)
+        cls.lpszClassName = name
+        if not user32.RegisterClassW(ct.byref(cls)):
+            return
+        # WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+        exstyle = 0x80000 | 0x20 | 0x8 | 0x80 | 0x8000000
+        hwnd = user32.CreateWindowExW(exstyle, name, '', 0x80000000,
+                                      0, 0, 36, 36, None, None, cls.hInstance, None)
+        if not hwnd:
+            return
+        # Black is transparent; the green circle remains visible.
+        user32.SetLayeredWindowAttributes(hwnd, 0x000000, 255, 0x1)
+        point = None
+        msg = win.MSG()
+        try:
+            while not self.stop.is_set():
+                while user32.PeekMessageW(ct.byref(msg), None, 0, 0, 1):
+                    user32.TranslateMessage(ct.byref(msg))
+                    user32.DispatchMessageW(ct.byref(msg))
+                while True:
+                    try:
+                        point = self.positions.get_nowait()
+                    except queue.Empty:
+                        break
+                if point is not None:
+                    x, y = point
+                    user32.SetWindowPos(hwnd, -1, int(x)-18, int(y)-18, 36, 36,
+                                        0x0010 | 0x0040)  # NOACTIVATE | SHOWWINDOW
+                time.sleep(.025)
+        finally:
+            user32.DestroyWindow(hwnd)
+            user32.UnregisterClassW(name, cls.hInstance)
 
 
 def detector(model):
