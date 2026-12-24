@@ -409,3 +409,29 @@ body.lia-interface[data-theme=dark]{--page:#18181b;--nav:#202025;--panel:#24242b
 .lia-table th,.message .content pre{background:color-mix(in srgb,currentColor 6%,transparent)}
 .message .content pre{padding:14px;white-space:pre;font-size:.9em}
 .message .content a{color:inherit;text-decoration:underline}
+
+/* V114 — conversation-first redesign; no application behavior changed. */
+@media (min-width:1025px){
+ body.lia-interface{--page:#f9f9fc;--nav:#f6f5fa;--soft:#f1eef9;--line:#e9e7ef;--shadow:0 4px 18px #28204d0a}
+ body.lia-interface[data-theme=dark]{--page:#16151b;--nav:#1b1922;--soft:#282333;--line:#34303e}
+ .lia-interface .shell{grid-template-columns:248px minmax(0,1fr)}
+ .lia-interface .main{grid-template-columns:minmax(0,1fr) minmax(260px,300px)!important;gap:16px;padding:20px clamp(16px,2.3vw,38px)}
+ .lia-interface .conversation{max-width:none;min-width:0}
+ .lia-interface .chat{max-width:780px;padding:28px 18px 22px}
+ .lia-interface .welcome{max-width:640px}
+ .lia-interface .welcome h2{font-size:clamp(27px,3vw,40px);font-weight:650}
+ .lia-interface .composer{max-width:790px;border-radius:23px;padding:10px 12px;box-shadow:0 5px 25px #21164710}
+ .lia-interface .chat-suggestions{max-width:790px;gap:9px;flex-wrap:wrap}
+ .lia-interface .chat-suggestions button{box-shadow:none;border-radius:15px;max-width:none;flex:1 1 155px}
+ .lia-interface .studio{border-radius:20px;padding:12px;box-shadow:none}
+ .lia-interface .portrait{height:clamp(190px,44dvh,430px)!important;border-radius:15px}
+ .lia-interface .lia-sidebar{gap:12px;padding:18px 12px}
+ .lia-interface .lia-nav-main{border-radius:14px}
+ .lia-interface .topbar{background:var(--page)}
+}
+.lia-interface .chat-suggestions button{transition:background .18s,border-color .18s,transform .18s}
+.lia-interface .chat-suggestions button:hover{transform:translateY(-2px);border-color:var(--accent)}
+.lia-interface .composer{transition:border-color .2s,box-shadow .2s}
+.lia-interface .composer:focus-within{box-shadow:0 4px 25px #6944d820}
+.lia-interface .lia-nav a,.lia-interface .lia-nav button{transition:background .15s}
+@media (prefers-reduced-motion:reduce){.lia-interface .chat-suggestions button,.lia-interface .composer,.lia-interface .lia-nav a,.lia-interface .lia-nav button{transition:none}.lia-interface .chat-suggestions button:hover{transform:none}}
