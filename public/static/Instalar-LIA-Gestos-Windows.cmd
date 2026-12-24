@@ -12,7 +12,7 @@ choice /C SN /M "Instalar a integracao local"
 if errorlevel 2 exit /b 0
 if not defined LOCALAPPDATA goto fail
 set "LIA_GESTOS_DIR=%LOCALAPPDATA%\LIA\Gestos\integracao"
-set "LIA_GESTOS_REV=91724b9d55d13e6696372ee1184442b0c9dad124"
+set "LIA_GESTOS_REV=2dc2cc6867f0297b252c42cbbcdd4d2496615ff0"
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ^
  "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $dir=$env:LIA_GESTOS_DIR; New-Item -ItemType Directory -Path $dir -Force | Out-Null; $base='https://raw.githubusercontent.com/EuclidesDuarte-DEV/lia-ai/'+$env:LIA_GESTOS_REV+'/desktop/gestos/'; $files=@('Iniciar-LIA-Gestos.cmd','bootstrap.py','wheels.json','gestures.py','lia_gestos.py'); foreach($name in $files){$target=Join-Path $dir $name; $temp=$target+'.download'; Invoke-WebRequest -UseBasicParsing -Uri ($base+$name) -OutFile $temp; if((Get-Item $temp).Length -lt 100){throw 'Arquivo incompleto: '+$name}; Move-Item -Force $temp $target}; $launcher=Join-Path $dir 'Iniciar-LIA-Gestos.cmd'; $root='HKCU:\Software\Classes\lia-gestos'; New-Item -Path ($root+'\shell\open\command') -Force | Out-Null; Set-Item -Path $root -Value 'URL:LIA Gestos'; New-ItemProperty -Path $root -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null; Set-Item -Path ($root+'\shell\open\command') -Value ('"'+$launcher+'" --dwell-click'); Write-Host 'Integracao registrada. Agora abra a LIA e clique em Ativar gestos em todo o Windows.'"
 if errorlevel 1 goto fail
