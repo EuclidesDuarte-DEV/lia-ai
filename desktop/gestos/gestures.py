@@ -20,7 +20,7 @@ def pose(points, width, height):
                      length(0, i) > length(0, i-2) for i in (8, 12, 16, 20))
     xy = (clamp((points[8].x - .16) / .68), clamp((points[8].y - .14) / .68))
     palm_xy = (clamp((points[9].x - .16) / .68), clamp((points[9].y - .14) / .68))
-    return straight, length(4, 8) / scale, length(4, 12) / scale, xy, p[12][1] < p[9][1] - .08 * scale, palm_xy
+    return straight, length(4, 8) / scale, length(4, 12) / scale, xy, p[12][1] < p[9][1] - .08 * scale, palm_xy, length(8, 12) / scale
 
 
 class Controller:
@@ -79,6 +79,7 @@ class Controller:
         self.seen = now
         straight, left, right, xy, high = hand[:5]
         palm_xy = hand[5] if len(hand) > 5 else xy
+        fingertips_gap = hand[6] if len(hand) > 6 else 1.
         index, middle, ring, pinky = straight
 
         if all(straight) and min(left, right) > .43:
@@ -109,7 +110,9 @@ class Controller:
         # Pinches never click on loss of tracking. Only an observed release can click.
         if self.pinching:
             primary = self.pinching == 'click'
-            gap = left if primary else right
+            gap = min(left, fingertips_gap) if primary else right
+            if primary and fingertips_gap >= .43 and left >= .43:
+                gap = .43
             held = now - self.start
             if gap >= .43:
                 action = self.pinching
@@ -128,14 +131,14 @@ class Controller:
                 return 'Arrastando', actions + [self.move(xy, dt)]
             return 'Solte a pinca', []
 
-        if self.armed and left < .26 and (left <= right or not high) and not (ring or pinky):
+        if self.armed and ((left < .26 and (left <= right or not high)) or fingertips_gap < .22) and not (ring or pinky):
             self.pinching, self.start = 'click', now
             self.dwell_anchor = self.dwell_start = None
             return 'Pinca - segure para arrastar' if self.allow_drag else 'Solte para clicar', []
         if self.armed and right < .26 and index and high and not (ring or pinky):
             self.pinching, self.start = 'right', now
             return 'Solte para o botao direito', []
-        if index and middle and not ring and not pinky and min(left, right) > .46:
+        if index and middle and not ring and not pinky and min(left, right) > .46 and fingertips_gap > .35:
             self.armed = False
             self.pointing = None
             if self.scroll_y is None:
