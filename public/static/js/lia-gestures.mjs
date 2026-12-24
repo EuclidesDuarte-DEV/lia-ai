@@ -266,11 +266,11 @@ export function setupGestures(by){
  const nativeHelp=document.createElement('p');
  nativeHelp.textContent='Primeira vez? Instale a integração uma única vez. Depois, ative diretamente por aqui.';
  const nativeDownload=document.createElement('a');
- nativeDownload.href='https://github.com/EuclidesDuarte-DEV/lia-ai/archive/refs/heads/v2-cloud-rc1.zip';
- nativeDownload.rel='noopener noreferrer';
- nativeDownload.textContent='Baixar arquivos da LIA (primeira vez)';
+ nativeDownload.href='/static/Instalar-LIA-Gestos-Windows.cmd';
+ nativeDownload.download='Instalar-LIA-Gestos-Windows.cmd';
+ nativeDownload.textContent='Instalar integração Windows (uma única vez)';
  const nativeInstructions=document.createElement('p');
- nativeInstructions.textContent='Extraia o ZIP e abra a pasta desktop/gestos. Execute Instalar-Integracao-LIA.cmd e confirme S. Nas próximas vezes, use apenas o botão acima. O Chrome pedirá autorização para abrir a LIA Gestos.';
+ nativeInstructions.textContent='Na primeira vez, baixe e execute o instalador, confirme S e aguarde. Depois, clique em Ativar gestos em todo o Windows. O Chrome pedirá autorização para abrir o controlador local. A webcam e o mouse ficam sob controle do Windows.';
  nativePanel.append(nativeStart,nativeHelp,nativeDownload,nativeInstructions);
  desktopButton.insertAdjacentElement('afterend',nativePanel);
  const isWindows=/Windows NT/i.test(navigator.userAgent);
