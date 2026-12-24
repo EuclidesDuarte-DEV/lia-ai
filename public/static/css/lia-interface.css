@@ -435,3 +435,39 @@ body.lia-interface[data-theme=dark]{--page:#18181b;--nav:#202025;--panel:#24242b
 .lia-interface .composer:focus-within{box-shadow:0 4px 25px #6944d820}
 .lia-interface .lia-nav a,.lia-interface .lia-nav button{transition:background .15s}
 @media (prefers-reduced-motion:reduce){.lia-interface .chat-suggestions button,.lia-interface .composer,.lia-interface .lia-nav a,.lia-interface .lia-nav button{transition:none}.lia-interface .chat-suggestions button:hover{transform:none}}
+
+/* V115: the composer and companion toolbar are one aligned surface. */
+.lia-interface .conversation .composer:has(+ .lia-premium-accompany){
+ box-sizing:border-box;width:calc(100% - 24px);max-width:790px;
+ align-self:center;margin:8px auto 0!important;
+ border:1px solid var(--line);border-bottom:0;
+ border-radius:22px 22px 0 0;box-shadow:none;
+}
+.lia-interface .conversation .composer + .lia-premium-accompany{
+ box-sizing:border-box;width:calc(100% - 24px);max-width:790px;
+ align-self:center;margin:0 auto 6px!important;
+ padding:7px 12px 10px;min-width:0;
+ border:1px solid var(--line);border-top:0;
+ border-radius:0 0 22px 22px;background:var(--panel);
+ box-shadow:0 9px 24px #2116470c;
+}
+.lia-interface .conversation .composer + .lia-premium-accompany > button{
+ max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;
+}
+.lia-interface .conversation .composer:focus-within + .lia-premium-accompany{
+ border-color:var(--accent);
+}
+@media(min-width:1025px){
+ .lia-interface .conversation:has(#chat .welcome) .chat{max-width:790px}
+ .lia-interface .conversation:has(#chat .welcome) .chat-suggestions{max-width:790px}
+ .lia-interface .conversation:has(#chat .welcome) .composer{margin-top:8px!important}
+}
+@media(max-width:600px){
+ .lia-interface .conversation .composer:has(+ .lia-premium-accompany),
+ .lia-interface .conversation .composer + .lia-premium-accompany{
+  width:calc(100% - 16px);max-width:100%;
+ }
+ .lia-interface .conversation .composer + .lia-premium-accompany{
+  padding:6px 8px 8px;gap:5px;
+ }
+}
