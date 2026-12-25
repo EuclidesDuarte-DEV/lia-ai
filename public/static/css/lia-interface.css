@@ -505,3 +505,11 @@ body.lia-interface[data-theme=dark]{--page:#18181b;--nav:#202025;--panel:#24242b
  .lia-interface .lia-recent{min-height:90px}
  .lia-interface .lia-sidebar{gap:8px}
 }
+
+/* V122: integrated, accessible Libras capture. */
+.lia-interface .lia-libras-trigger{align-self:flex-start;margin:8px 0;padding:9px 15px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);cursor:pointer}
+.lia-interface .lia-libras-panel:not([hidden]){display:grid;gap:10px;max-width:790px;width:100%;box-sizing:border-box;margin:8px auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.lia-interface .lia-libras-panel[hidden]{display:none}
+.lia-interface .lia-libras-panel video{max-width:100%;width:min(100%,400px);aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#17151f;transform:scaleX(-1)}
+.lia-interface .lia-libras-panel textarea{width:100%;min-height:70px;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--page);color:var(--text);font:inherit}
+.lia-interface .lia-libras-panel button{width:fit-content;max-width:100%;padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--text);cursor:pointer}
