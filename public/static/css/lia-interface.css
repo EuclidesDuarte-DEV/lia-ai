@@ -513,3 +513,7 @@ body.lia-interface[data-theme=dark]{--page:#18181b;--nav:#202025;--panel:#24242b
 .lia-interface .lia-libras-panel video{max-width:100%;width:min(100%,400px);aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#17151f;transform:scaleX(-1)}
 .lia-interface .lia-libras-panel textarea{width:100%;min-height:70px;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--page);color:var(--text);font:inherit}
 .lia-interface .lia-libras-panel button{width:fit-content;max-width:100%;padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--text);cursor:pointer}
+
+/* V123: landmarks share the camera preview coordinate system. */
+.lia-interface .lia-libras-panel video{grid-row:auto}
+.lia-interface .lia-libras-landmarks{width:min(100%,400px);max-width:100%;height:auto;border-radius:12px;background:transparent;transform:scaleX(-1)}
