@@ -51,6 +51,31 @@ export function setupInterface(doc=document,win=window){
  const by=id=>doc.getElementById(id),body=doc.body,chat=by('chat');
  if(!body?.classList.contains('lia-interface')||!chat)return;
  premiumChrome(doc,win);
+ // V122: opt-in Libras capture inside the existing conversation.
+ // Camera frames never leave this component; do not invent sign recognition.
+ const librasButton=doc.createElement('button');librasButton.type='button';
+ librasButton.className='lia-libras-trigger';librasButton.textContent='🤟 Libras';
+ librasButton.setAttribute('aria-expanded','false');
+ const librasPanel=doc.createElement('section');librasPanel.className='lia-libras-panel';
+ librasPanel.hidden=true;librasPanel.setAttribute('aria-label','LIA Libras experimental');
+ const librasTitle=doc.createElement('strong');librasTitle.textContent='LIA Libras · experimental';
+ const librasHelp=doc.createElement('p');librasHelp.textContent='A câmera permite mostrar sinais. O reconhecimento automático de frases em Libras ainda não está disponível. Confirme o texto antes de conversar com a LIA.';
+ const librasVideo=doc.createElement('video');librasVideo.autoplay=true;librasVideo.muted=true;librasVideo.playsInline=true;librasVideo.setAttribute('aria-label','Prévia da câmera para Libras');
+ const librasText=doc.createElement('textarea');librasText.placeholder='Digite ou confirme aqui a mensagem em português';librasText.setAttribute('aria-label','Mensagem confirmada');
+ const librasStart=doc.createElement('button');librasStart.type='button';librasStart.textContent='Ativar câmera';
+ const librasStop=doc.createElement('button');librasStop.type='button';librasStop.textContent='Desligar câmera';
+ const librasSend=doc.createElement('button');librasSend.type='button';librasSend.textContent='Usar mensagem no chat';
+ const librasStatus=doc.createElement('p');librasStatus.setAttribute('role','status');
+ librasPanel.append(librasTitle,librasHelp,librasVideo,librasText,librasStart,librasStop,librasSend,librasStatus);
+ let librasStream=null;
+ const stopLibras=()=>{librasStream?.getTracks().forEach(t=>t.stop());librasStream=null;librasVideo.srcObject=null;librasStatus.textContent='Câmera desligada.';};
+ librasStart.onclick=async()=>{if(librasStream)return;try{librasStream=await win.navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});librasVideo.srcObject=librasStream;librasStatus.textContent='Câmera ativa somente neste dispositivo. Reconhecimento automático ainda indisponível.';}catch{librasStatus.textContent='Permissão da câmera negada ou câmera indisponível.';}};
+ librasStop.onclick=stopLibras;
+ librasButton.onclick=()=>{librasPanel.hidden=!librasPanel.hidden;librasButton.setAttribute('aria-expanded',String(!librasPanel.hidden));if(librasPanel.hidden)stopLibras();};
+ librasSend.onclick=()=>{const value=librasText.value.trim();if(!value){librasStatus.textContent='Confirme uma mensagem primeiro.';return;}const input=by('userInput');if(!input)return;input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();librasStatus.textContent='Mensagem pronta. Revise e pressione Enviar.';};
+ win.addEventListener('pagehide',stopLibras);
+ const librasAnchor=doc.querySelector('.chat-suggestions')||by('userInput')?.closest('.composer');
+ if(librasAnchor){librasAnchor.after(librasPanel);librasAnchor.before(librasButton);}
  const media=win.matchMedia('(max-width: 1024px), (max-width: 1366px) and (pointer: coarse)');
  const storage=(k,v)=>{try{if(v===undefined)return win.localStorage.getItem(k);win.localStorage.setItem(k,v);}catch{}};
  const toggle=(key,value,button)=>{body.dataset[key]=value?'open':'closed';by(button)?.setAttribute('aria-expanded',String(value));};
