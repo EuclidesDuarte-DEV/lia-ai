@@ -1,0 +1,207 @@
+/* V60. Three stills distributed as one local contact sheet. */
+.cin-still{display:block;position:relative;overflow:hidden;isolation:isolate;background:#15252e;aspect-ratio:2}
+.cin-still::before{content:"";position:absolute;inset:0;z-index:-2;background:url(/static/img/lia-cinema.webp) center var(--position,0%) / 100% 300% no-repeat;transition:transform .4s ease}
+.cin-still[data-poster=oceano]{--position:50%}
+.cin-still[data-poster=estrada]{--position:100%}
+.cin-mark{width:60px;height:auto;display:inline-block;filter:drop-shadow(0 4px 9px #8061eb30)}
+/* Chat */
+body.lia-interface:not([data-theme=dark]){--page:#f8f8fd;--nav:#f1f0fa;--ink:#201f37;--accent:#6946da;--line:#e4e2f0}
+body.lia-interface .main{background:radial-gradient(ellipse at 36% 20%,#9e8af018,transparent 54%)}
+.lia-interface .lia-nav [data-open-cinema] svg{width:19px;color:var(--accent)}
+.lia-interface .lia-nav [data-open-cinema]{color:var(--ink);font-weight:600}
+.lia-interface #liaGoChat,.lia-interface #sendButton{background:linear-gradient(115deg,#613ad2,#835aef);box-shadow:0 4px 12px #6036c91c;color:white}
+.lia-interface .lia-sidebar{border-right-color:var(--line)}
+.lia-interface .conversation #composer{border-radius:22px 22px 0 0;box-shadow:0 10px 30px #31185a09,0 2px 6px #3d266105}
+.lia-interface .conversation #composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #9475ef22}
+.lia-interface #chat .welcome{padding:4px 0 8px;line-height:1.15}
+.lia-interface #chat .welcome h2{margin:10px 0 6px;font-size:clamp(28px,2.6vw,40px);letter-spacing:-.045em}
+.lia-interface #chat .welcome p{font-size:16px}
+.lia-interface #chat .message.user .content{border-radius:18px 18px 5px 18px}
+.lia-interface #chat .message.assistant .chat-result video{border-radius:16px;background:#101017;max-height:64dvh}
+.lia-interface .conversation:has(#chat .welcome) .chat-suggestions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:8px}
+.lia-interface .conversation:has(#chat .welcome) .chat-suggestions button{max-width:none;min-height:55px;gap:6px;font-size:12px;font-weight:500;border-radius:14px;padding:9px 3px}
+.lia-interface .chat-suggestions .cin-invite{grid-column:1/-1;order:-1;align-self:center;position:relative;isolation:isolate;text-decoration:none;background:#16142c;overflow:hidden;border-radius:18px;padding:18px 24px;display:flex;flex-direction:column;justify-content:center;min-height:clamp(100px,14vh,132px);color:#fff;text-align:left}
+.cin-invite .cin-still{position:absolute;z-index:-2;right:0;top:50%;width:max(60%,250px);transform:translateY(-50%)}
+.cin-invite::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(95deg,#181630 5%,#25203b 34%,#15112500 69%)}
+.cin-invite>span{display:flex;gap:10px;align-items:center;font-weight:650;letter-spacing:-.03em;font-size:clamp(18px,1.5vw,23px)}
+.cin-invite>span svg{color:#cfbaff}
+.cin-invite small{font-size:13px;margin-top:8px;color:#e2dff4}
+.cin-invite b{position:absolute;right:14px;top:14px;background:#18142e77;border:1px solid #ffffff52;border-radius:50%;width:34px;height:34px;display:grid;place-items:center}
+.cin-invite b svg{width:17px}
+@media(max-width:1024px),(max-width:1366px) and (pointer:coarse){
+ .lia-interface .conversation:has(#chat .welcome) .chat-suggestions{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px;max-width:540px}
+ .lia-interface .conversation:has(#chat .welcome) .chat-suggestions button{padding:8px 10px;min-height:42px;border-radius:12px}
+ .lia-interface .conversation:has(#chat .welcome) #chat{display:flex;flex:1 1 0;min-height:0;overflow:auto;padding:6px 0}
+ .lia-interface #chat .welcome .cin-mark{width:48px}
+ .lia-interface #chat .welcome p{font-size:14px}
+ .lia-interface .chat-suggestions .cin-invite{padding:14px 16px;min-height:104px}
+ .cin-invite .cin-still{width:69%}
+ .cin-invite::before{background:linear-gradient(95deg,#19172f 10%,#24203bef 34%,#15112500 75%)}
+ .cin-invite>span{max-width:42%;line-height:1.08;font-size:19px}
+ .cin-invite>span svg{display:none}
+ .cin-invite small{display:none}
+ .cin-invite b{right:7px;top:7px;width:26px;height:26px}
+}
+@media(max-height:740px){
+ .lia-interface #chat .welcome .cin-mark{display:none}
+ .lia-interface #chat .welcome h2{margin:0 0 3px;font-size:24px}
+ .lia-interface .chat-suggestions .cin-invite{min-height:80px}
+}
+@media(max-height:630px) and (max-width:1024px){
+ .lia-interface .conversation:has(#chat .welcome) .chat-suggestions button{display:none}
+ .lia-interface .conversation:has(#chat .welcome) .lia-mobile-preview{display:none!important}
+}
+@media(max-height:470px){
+ .lia-interface .conversation:has(#chat .welcome) .chat-suggestions{display:none}
+}
+/* Creative workspace */
+#liaCinema{background:#161622;color:#f8f7ff;border:1px solid #ffffff21;border-radius:24px;color-scheme:dark;margin:auto;padding:0;width:min(960px,96vw);max-width:100vw;max-height:94dvh;box-shadow:0 40px 120px #07041270;font:inherit;overflow:auto;overscroll-behavior:contain}
+#liaCinema::backdrop{background:#0b091a99;backdrop-filter:blur(9px)}
+#liaCinema :is(button,textarea){font:inherit;color:inherit}
+#liaCinema :is(button,label){cursor:pointer}
+#liaCinema :is(button,textarea):focus-visible,#liaCinema input:focus-visible+span{outline:2px solid #c2b2ff;outline-offset:2px}
+#liaCinema .cin-top{display:flex;align-items:center;justify-content:space-between;padding:15px 24px;border-bottom:1px solid #ffffff17;position:sticky;top:0;z-index:3;background:#161622}
+#liaCinema h2{margin:0;display:flex;align-items:center;gap:10px;color:inherit;font-size:20px;font-weight:650;letter-spacing:-.6px}
+#liaCinema h2 svg{color:#beadff}
+#liaCinema [data-dismiss]{background:#ffffff0e;padding:0;border:1px solid #ffffff1a;border-radius:50%;display:grid;place-items:center;width:36px;height:36px}
+#liaCinema .cin-body{display:grid;grid-template-columns:1.04fr 1fr}
+#liaCinema .cin-gallery{padding:28px;min-width:0;background:linear-gradient(165deg,#27253c,#151521)}
+#liaCinema .cin-cover{border-radius:15px;display:flex;flex-direction:column;justify-content:flex-end;padding:19px}
+#liaCinema .cin-cover::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#10101cdb,transparent 60%)}
+#liaCinema .cin-cover span{font-size:10px;letter-spacing:.16em;font-weight:600;color:#ddd7ff}
+#liaCinema .cin-cover strong{font-size:26px;letter-spacing:-.04em;margin-top:4px}
+#liaCinema h3{margin:26px 0 14px;font-size:15px;color:inherit;letter-spacing:-.02em}
+#liaCinema .cin-thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#liaCinema .cin-thumbs button{padding:4px 4px 8px;background:#ffffff06;border:1px solid #ffffff24;border-radius:12px;display:block;font-size:12px;font-weight:550;min-width:0}
+#liaCinema .cin-thumbs i{border-radius:8px;margin-bottom:8px}
+#liaCinema .cin-thumbs button[aria-pressed=true],#liaCinema .cin-thumbs button:hover{background:#b4a0ff1a;border-color:#baabff}
+#liaCinema p{margin:14px 0 0;font-size:12px;line-height:1.5;color:#bdbbcf}
+#liaCinema form{padding:26px 28px 28px;min-width:0;display:block}
+#liaCinema .cin-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+#liaCinema .cin-label label,#liaCinema legend{font-weight:600;font-size:14px;color:#f6f6ff}
+#liaCinema output,#liaCinema [data-camera-note]{font-size:11px;color:#beb8dc}
+#liaCinema textarea{display:block;width:100%;border:1px solid #414056;background:#10101b;border-radius:12px;font-size:14px;line-height:1.45;resize:vertical;padding:12px;min-height:95px;max-height:32vh}
+#liaCinema textarea::placeholder{color:#9f9cb4}
+#liaCinema fieldset{min-width:0;padding:0;border:0;margin:16px 0 0}
+#liaCinema legend{margin:0 0 7px;padding:0}
+#liaCinema fieldset div{display:flex;gap:3px;align-items:stretch;padding:3px;border-radius:11px;background:#252536}
+#liaCinema fieldset label{flex:1;position:relative;min-width:0;display:flex}
+#liaCinema fieldset input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+#liaCinema fieldset span{width:100%;text-align:center;font-size:13px;padding:10px 1px;border-radius:8px;color:#c0bed2}
+#liaCinema fieldset label:hover span{color:white;background:#ffffff09}
+#liaCinema fieldset input:checked+span{background:#4b406f;box-shadow:inset 0 0 0 1px #9984ea;color:#fff;font-weight:600}
+#liaCinema fieldset:disabled{opacity:.45}
+#liaCinema [role=status]{color:#fec1a5;font-size:13px}
+#liaCinema [role=status]:empty{display:none}
+#liaCinema [type=submit]{width:100%;margin-top:16px;padding:14px;border:0;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:650;border-radius:13px;background:#beabff;color:#1b1530}
+#liaCinema [type=submit]:hover{background:#d1c4ff}
+#liaCinema [type=submit]:disabled{opacity:.6}
+@media(max-width:780px){
+ #liaCinema{border:0;width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+ #liaCinema .cin-top{padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+ #liaCinema .cin-body{display:block;width:min(100%,540px);margin:auto}
+ #liaCinema .cin-gallery{padding:14px 16px 12px}
+ #liaCinema .cin-cover{display:none}
+ #liaCinema h3{font-size:13px;margin:0 0 8px}
+ #liaCinema .cin-thumbs{gap:7px}
+ #liaCinema .cin-thumbs button{padding:3px 3px 6px}
+ #liaCinema .cin-thumbs i{margin-bottom:5px}
+ #liaCinema p{font-size:11.5px;margin:9px 0 0}
+ #liaCinema form{padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
+ #liaCinema textarea{font-size:16px;height:104px}
+ #liaCinema fieldset{margin-top:12px}
+ #liaCinema fieldset span{font-size:clamp(11px,3.3vw,13px)}
+ #liaCinema [type=submit]{margin-top:12px}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .cin-invite:hover .cin-still::before,.cin-grid a:hover .cin-still::before{transform:scale(1.06)}
+}
+@media(prefers-reduced-motion:reduce){.cin-still::before{transition:none}}
+/* Public landing page */
+body.cin-home{background:#101017;color:#f6f6fb;--line:#ffffff18;--muted:#bbb8cc;--violet:#b9a7ff}
+.cin-home header{background:#101017ee}
+.cin-home .nav{min-height:76px}
+.cin-home .cin-mark{width:39px}
+.cin-home .links .cta,.cin-home .cin-actions a:first-child{background:#c5b3ff;color:#19132b!important;box-shadow:none;border:0;border-radius:100px}
+.cin-home .cin-hero{display:flex;position:relative;isolation:isolate;overflow:hidden;margin:28px 0 42px;border-radius:30px;min-height:510px;align-items:center;background:#191925;box-shadow:0 0 0 1px #ffffff19}
+.cin-home .cin-hero .cin-still{position:absolute;top:50%;right:0;width:max(90%,1080px);transform:translateY(-50%);z-index:-2}
+.cin-home .cin-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(95deg,#191925 8%,#191925ed 20%,#191925a0 35%,transparent 62%);z-index:-1}
+.cin-home .cin-hero-copy{padding:52px;max-width:490px}
+.cin-home .cin-eyebrow{font:600 11px/1.4 'DM Sans',sans-serif;letter-spacing:.16em;color:#ddd5ff}
+.cin-home h1{font:700 clamp(76px,7.25vw,110px)/.96 Manrope,sans-serif;letter-spacing:-.061em;word-spacing:.065em;margin:21px 0}
+.cin-home h1 em{font:italic 1.08em/.88 Georgia,serif;color:#c5b3ff;letter-spacing:-.045em}
+.cin-home .cin-hero-copy p{font-size:17px;color:#edeaf9;line-height:1.55;max-width:360px;margin:0 0 28px}
+.cin-home .cin-actions{display:flex;gap:12px}
+.cin-home .cin-actions a{display:inline-flex;gap:10px;align-items:center;justify-content:center;font-size:15px;font-weight:650;padding:14px 22px;border:1px solid #ffffff4f;border-radius:50px;background:#19192577}
+.cin-home .cin-actions a:hover,.cin-home .links .cta:hover{background:#dfd4ff;color:#19132b}
+.cin-home .cin-actions svg{width:19px}
+.cin-home .cin-collection{margin-bottom:60px}
+.cin-home .cin-collection h2{font:650 clamp(25px,3vw,36px)/1.2 Manrope,sans-serif;letter-spacing:-.045em;margin:0 0 6px}
+.cin-home .cin-collection p{color:#bdbbcc;margin:0}
+.cin-home .cin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:24px}
+.cin-home .cin-grid i{border-radius:18px}
+.cin-home .cin-grid span{display:flex;align-items:center;gap:12px;margin:12px 2px;font-weight:600;font-size:18px;letter-spacing:-.02em}
+.cin-home .cin-grid small{font-size:12px;font-weight:500;color:#bfaaff}
+.cin-home .cin-grid svg{margin-left:auto;width:18px;color:#c5b3ff}
+.cin-home .cin-grid a:hover span{color:#c5b3ff}
+@media(max-width:1060px){
+ .cin-home .cin-hero .cin-still{right:-12%}
+ .cin-home .cin-hero-copy{padding:36px}
+ .cin-home .cin-hero::before{background:linear-gradient(95deg,#191925 1%,#191925cc 28%,transparent 80%)}
+}
+@media(max-width:800px){
+ .cin-home .shell{padding:0 18px}
+ .cin-home .nav{min-height:64px}
+ .cin-home .cin-hero{display:block;padding-top:41vw;margin:18px 0 30px;min-height:auto;border-radius:22px}
+ .cin-home .cin-hero .cin-still{top:0;right:0;width:100%;transform:none}
+ .cin-home .cin-hero::before{background:linear-gradient(0deg,#191925,transparent);inset:calc((100vw - 36px)*.24) 0 auto;height:calc((100vw - 36px)*.265)}
+ .cin-home .cin-hero-copy{padding:0 22px 24px}
+ .cin-home .cin-eyebrow{font-size:9px}
+ .cin-home h1{font-size:clamp(44px,12vw,72px);margin:12px 0 16px}
+ .cin-home h1 br{display:none}
+ .cin-home .cin-hero-copy p{font-size:15px;margin-bottom:20px}
+ .cin-home .cin-actions{gap:8px}
+ .cin-home .cin-actions a{font-size:14px;padding:12px 13px;gap:6px}
+ .cin-home .cin-collection p{font-size:14px}
+ .cin-home .cin-grid{margin-top:18px;grid-template-columns:1fr;gap:14px}
+ .cin-home .cin-grid span{font-size:17px}
+}
+@media(max-width:375px){
+ .cin-home .cin-hero-copy{padding:0 16px 19px}
+ .cin-home .cin-actions a{font-size:13px;padding:10px 13px}
+ .cin-home .cin-actions a svg{display:none}
+}
+
+.lia-interface .message .lia-scene-options{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.lia-interface .message .lia-scene-options button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px 18px;min-height:44px;display:inline-flex;align-items:center;gap:9px;font:inherit;font-weight:600}
+.lia-interface .message .lia-scene-options button:hover{background:var(--soft);border-color:var(--accent)}
+.lia-scene-options button::before{content:"";width:17px;height:14px;border:2px solid var(--accent);border-radius:4px;box-sizing:border-box;background:radial-gradient(circle at 70% 30%,var(--accent) 1.3px,transparent 1.8px),linear-gradient(135deg,transparent 50%,var(--accent) 51%) left bottom / 7px 7px no-repeat}
+.lia-scene-options button+button::before{width:15px;height:17px;clip-path:polygon(8% 0,100% 50%,8% 100%);background:var(--accent);border:0}
+
+/* Reference editor embedded in the conversation */
+.lia-interface .lia-cast{box-sizing:border-box;display:grid;gap:12px;margin-top:12px;max-width:100%;width:min(100%,510px);padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.lia-interface .lia-cast>*{min-width:0}
+.lia-interface .lia-cast p{font-size:13px;line-height:1.45;margin:0;text-wrap:pretty}
+.lia-interface .lia-cast-title,.lia-interface .lia-cast-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lia-interface .lia-cast-title{justify-content:space-between;font-size:16px}
+.lia-interface .lia-cast-title span{font-size:12px;color:var(--accent);font-weight:650;letter-spacing:.015em}
+.lia-interface .lia-cast-list{display:grid}
+.lia-interface .lia-cast-row{display:grid;align-items:center;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.lia-interface .lia-cast-slot{background:var(--soft);border-radius:13px;outline:1px solid var(--line);width:46px;height:46px;display:grid;place-items:center;color:var(--accent);font-weight:650}
+.lia-interface .lia-cast-slot img{height:46px;width:46px;object-fit:cover;border-radius:inherit}
+.lia-interface .lia-cast-name{display:grid;gap:2px}
+.lia-interface .lia-cast-name small{font-size:12px;opacity:.82}
+.lia-interface .lia-cast button,.lia-interface .lia-cast-actions button{box-sizing:border-box;display:block;color:var(--ink);background:var(--soft);font:inherit;font-weight:600;font-size:13px;line-height:1.3;min-height:42px;border:1px solid var(--line);border-radius:12px;cursor:pointer;padding:9px 13px;white-space:normal;overflow-wrap:anywhere}
+.lia-interface .lia-cast button.primary{background:#6441cf;color:white;border-color:transparent;flex:1}
+.lia-interface .lia-cast button:disabled{cursor:default;opacity:.52}
+.lia-interface .lia-cast button:not(:disabled):hover,.lia-interface .lia-cast-actions button:hover{border-color:var(--accent)}
+.lia-interface .lia-cast button.lia-cast-original{background:none;border:none;text-decoration:underline;text-underline-offset:4px}
+.lia-interface .lia-cast-status:empty{display:none}
+.lia-interface .lia-cast-frame{max-width:100%;width:100%;height:auto;max-height:min(35dvh,300px);object-fit:contain;border-radius:13px;background:var(--soft)}
+.lia-interface .lia-cast-row input[hidden]{display:none}
+@media(max-width:450px){
+ .lia-interface .lia-cast{padding:12px;gap:8px}
+ .lia-interface .lia-cast-row{gap:8px;grid-template-columns:38px minmax(0,1fr) auto}
+ .lia-interface .lia-cast-slot,.lia-interface .lia-cast-slot img{width:38px;height:38px}
+ .lia-interface .lia-cast button{padding:8px 10px;min-height:44px}
+}

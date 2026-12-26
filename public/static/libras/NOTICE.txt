@@ -1,0 +1,60 @@
+LIA · experimental classifiers
+
+az.json (GPL-3.0, see GPL-3.0.txt) contains newly computed class centers.
+Training data: Heitor Câmara Fernandes, LibraSign, GPL 3
+https://www.kaggle.com/datasets/heitorccf/librasign
+and Gabiru420, Brazilian Sign Language - Alphabet Landmarks, MIT
+https://www.kaggle.com/datasets/gabiru420/brazilian-sign-language-alphabet-landmarks
+Source and training recipe:
+https://github.com/EuclidesDuarte-DEV/lia-ai/blob/v2-cloud-rc1/tools/train_libras_az.py
+
+words.json contains classifier coefficients and class summaries computed from
+MINDS-Libras landmarks by João Pedro Santos (MIT), based on MINDS-Libras,
+Tamires M. Rezende et al.
+https://www.kaggle.com/datasets/j0aopsantos/minds-libras-landmarks
+https://github.com/EuclidesDuarte-DEV/lia-ai/blob/v2-cloud-rc1/tools/train_minds.py
+
+MIT License
+Copyright (c) Gabiru420 and João Pedro Santos, respective datasets
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+extra133.json contains coefficients and pooled statistics trained using the
+MINDS landmarks credited above and two additional MIT-licensed repositories.
+The MIT terms above apply with the following original copyright notices.
+
+Copyright (c) 2026 Juan Duarte Moura
+https://github.com/VisuAll2K26/VisuAll2K26.github.io/tree/dece557d58a36c8db499c7bf390b08806b6f98d5
+computer/treino/pontos/palavras (only *_meu_*.npz)
+
+Copyright (c) 2021 IA Senac - Equipe 6
+https://github.com/ia-equipe-6/libras-dataset-transform/tree/5980783aeda944a1ed97a6a40eb2f5b1ecd053f0
+words_dataset.csv
+
+Training and simulation code: tools/train_more_signs.py
+
+motion134.json includes logistic regression weights and class statistics derived
+from the same sources above and three additional MIT-licensed files from
+talking-hands (Adeus.h5, Maquina.h5 and Aprendizado.h5).
+Copyright (c) [2024] [Adriano Coelho Leão Filho]
+https://github.com/AdrianoCLeao/talking-hands/tree/34ed395b93c2888d84ed101fe15a0eb2d070f4dc
+The MIT terms above apply. Training code: tools/train_motion.py.
+
+V135 motion134.json also uses VisuAll2K26.github.io 20*.npz samples for
+PESSOA, SURDO and NEUTRO under the Juan Duarte Moura MIT notice above.

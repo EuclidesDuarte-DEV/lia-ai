@@ -1,0 +1,17 @@
+name: LIA live free video diagnostic
+on:
+  push:
+    branches: [v2-cloud-rc1]
+    paths: ['tools/probe-free-video.mjs']
+permissions:
+  contents: read
+jobs:
+  live-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/probe-free-video.mjs

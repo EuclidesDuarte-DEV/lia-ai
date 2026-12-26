@@ -1,0 +1,121 @@
+#liaModes [data-mode=gestures] i{background:#def6f1;color:#116c62}
+#liaModes [data-pane=gestures] h3{margin:0;font-weight:680;letter-spacing:-.035em;line-height:1.14;font-size:19px}
+#liaModes .gest-intro,#liaModes .gest-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 86% 80%,#433481,transparent 67%),#18162f;color:#fff}
+#liaModes .gest-intro{display:flex;align-items:center;padding:24px 25px;min-height:192px}
+#liaModes .gest-intro>div{width:57%}
+#liaModes .gest-intro small{color:#88f9df;font-size:11px;font-weight:680;letter-spacing:.11em;text-transform:uppercase}
+#liaModes .gest-intro h3{color:#fff;font-size:clamp(23px,4.8vw,31px);margin:10px 0}
+#liaModes .gest-intro p{color:#e6e1fa;max-width:270px;line-height:1.45}
+#liaModes .gest-intro svg{position:absolute;bottom:0;right:3%;height:98%;max-width:45%;z-index:-1}
+#liaModes .gest-actions,#liaModes .gest-download{display:flex;align-items:center;gap:15px}
+#liaModes .gest-actions button{flex:none;min-height:46px}
+#liaModes .gest-actions p,#liaModes .gest-pc p{font-size:13px;line-height:1.48}
+#liaModes .gest-stage{background:#17162b}
+#liaModes #gestureView{display:block;max-width:100%;width:auto;height:auto;max-height:40dvh;margin:auto}
+#liaModes #gestureScore{position:absolute;top:10px;right:10px;border-radius:20px;background:#161329df;padding:5px 12px;font-size:13px;font-weight:600}
+#liaModes .gest-pc{border-top:1px solid var(--line);padding-top:17px;display:grid;gap:12px}
+#liaModes .gest-download{justify-content:space-between}
+#liaModes .gest-download p{margin-top:4px}
+#liaModes .gest-download a{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);padding:10px 13px;text-decoration:none;color:var(--accent);background:var(--soft);border-radius:12px;font-size:14px;font-weight:630;flex:none}
+#liaModes .gest-download a:hover{border-color:currentColor}
+#liaModes .gest-pc dl{display:grid;grid-template-columns:1fr 1fr;gap:11px 16px;background:var(--page);border-radius:14px;padding:14px 16px;margin:0;font-size:13px}
+#liaModes .gest-pc dt{color:var(--ink);font-weight:660}
+#liaModes .gest-pc dd{color:var(--muted);margin:3px 0 0;line-height:1.35}
+@media(max-width:550px){
+ #liaModes .gest-intro{padding:18px;min-height:172px}
+ #liaModes .gest-intro>div{width:65%}
+ #liaModes .gest-intro small{font-size:10px;letter-spacing:.06em}
+ #liaModes .gest-intro p{font-size:12px}
+ #liaModes .gest-intro svg{right:-5%;height:auto;width:46%;max-width:none}
+ #liaModes .gest-actions,#liaModes .gest-download{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+ #liaModes .gest-actions p{text-align:center}
+ #liaModes .gest-pc dl{padding:12px}
+}
+
+#liaModes .gest-launch{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;min-height:46px;border-radius:12px;text-decoration:none;color:#fff;background:#176e62;font-weight:700;max-width:100%;width:max-content}
+#liaModes .gest-launch:focus-visible{outline:3px solid #6fe5d2;outline-offset:3px}
+
+#gestureMobilePointer:not([hidden]){position:fixed;z-index:2147483647;pointer-events:none;width:26px;height:26px;border:3px solid #69e8cf;border-radius:50%;background:conic-gradient(#69e8cf var(--progress,0%),transparent 0);transform:translate(-50%,-50%);box-shadow:0 0 0 2px #182036;}
+
+#gestureMobileDock:not([hidden]){position:fixed;z-index:2147483645;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;width:min(155px,36vw);padding:8px;background:#161b32;color:#fff;border:1px solid #69e8cf;border-radius:14px;box-shadow:0 8px 30px #0008;display:flex;flex-direction:column;gap:5px;font-size:11px}
+#gestureMobileDock canvas{width:100%;height:auto;max-height:110px;object-fit:contain;border-radius:8px}
+#gestureMobileDock button{font-size:12px;min-height:32px;border:1px solid #fff5;border-radius:8px;color:white;background:#5a315e}
+#gestureMobilePointer:not([hidden]){z-index:2147483646}
+
+#liaGestureTabs:not([hidden]){position:fixed;inset:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);z-index:2147483600;background:#f7f7fc;color:#19182d;display:flex;flex-direction:column;padding:12px;gap:8px}
+#liaGestureTabs .lia-tabs-toolbar,#liaGestureTabs .lia-tabs-list{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#liaGestureTabs button{border:1px solid #9c93c3;border-radius:8px;padding:10px;background:#e9e3ff;color:#19182d;min-height:42px}
+#liaGestureTabs button[aria-current="true"]{background:#4a327b;color:white}
+#liaGestureTabs input{min-width:120px;flex:1;padding:10px;border:1px solid #a99fc5;border-radius:8px}
+#liaGestureTabs .lia-tabs-note{font-size:12px;margin:0}
+#liaGestureTabs .lia-tabs-content{position:relative;flex:1;overflow:auto;background:white}
+#liaGestureTabs iframe{width:100%;height:100%;border:0}
+
+#liaGestureTabs .lia-tabs-empty:not([hidden]){display:flex;align-items:center;justify-content:center;min-height:180px;max-width:550px;margin:32px auto;padding:24px;border:1px solid #c7bfe1;border-radius:16px;background:#f0ebff;color:#30265b;text-align:center;line-height:1.6}
+#liaGestureTabs .lia-tabs-content{min-height:160px}
+#liaGestureTabs .lia-tabs-toolbar{padding-right:min(160px,38vw)}
+@media(max-width:500px){#liaGestureTabs .lia-tabs-toolbar{padding-right:0}#liaGestureTabs .lia-tabs-toolbar:first-child{padding-right:min(160px,38vw)}}
+
+/* Manual popovers remain visible in the browser top layer over native modal dialogs. */
+#gestureMobileDock:popover-open{position:fixed;inset:calc(env(safe-area-inset-top,0px) + 12px) 12px auto auto;margin:0;max-width:36vw;overflow:visible}
+#gestureMobilePointer:popover-open{position:fixed;inset:auto;margin:0;pointer-events:none}
+
+
+/* V111: Keep every gesture action within the modal's available width.
+   Dynamic Windows controls used to become extra flex items and collapse text
+   into a single-character-wide column, producing horizontal overflow. */
+#liaModes [data-pane="gestures"],
+#liaModes [data-pane="gestures"] > *,
+#liaModes .gest-actions,
+#liaModes #gestureNativeWindows {
+ box-sizing:border-box;
+ min-width:0;
+ max-width:100%;
+}
+#liaModes .gest-actions {
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ align-items:stretch;
+ gap:10px;
+ width:100%;
+}
+#liaModes .gest-actions > *,
+#liaModes #gestureDesktopStart,
+#liaModes #gestureNativeWindows,
+#liaModes #gestureNativeWindows > * {
+ min-width:0;
+ max-width:100%;
+ width:100%;
+}
+#liaModes .gest-actions button,
+#liaModes #gestureNativeWindows button {
+ white-space:normal;
+ overflow-wrap:break-word;
+ text-align:center;
+}
+#liaModes #gestureNativeWindows {
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:10px;
+ padding:14px;
+ border:1px solid var(--line);
+ border-radius:14px;
+ background:var(--page);
+}
+#liaModes #gestureNativeWindows details {
+ min-width:0;
+ overflow-wrap:anywhere;
+}
+#liaModes #gestureNativeWindows summary {cursor:pointer}
+#liaModes #gestureNativeWindows a {
+ display:inline-block;
+ max-width:100%;
+ overflow-wrap:anywhere;
+}
+#liaModes .mode-body {overflow-x:hidden}
+
+/* V112: prominently display the clean-reinstall action in the gestures popup. */
+#liaModes .lia-gesture-reinstall{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:14px;border:1px solid #7559d2;border-radius:14px;background:var(--soft)}
+#liaModes .lia-gesture-reinstall strong{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+#liaModes .lia-gesture-reinstall a{display:flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;padding:10px 12px;border-radius:10px;background:#6642c9;color:white;font-weight:650;text-decoration:none;text-align:center;overflow-wrap:break-word}
+#liaModes .lia-gesture-reinstall a:hover{background:#5231af}

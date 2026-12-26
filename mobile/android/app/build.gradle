@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android { namespace 'dev.liaai.mobile'; compileSdk 35
+ defaultConfig { applicationId 'dev.liaai.mobile'; minSdk 26; targetSdk 35; versionCode 26; versionName '0.25.0' }
+}
+
+// Package the exact original idle clip so PiP also starts on slow connections.
+def homeResources = layout.buildDirectory.dir('generated/liaHome/res')
+tasks.register('liaHomeResources', Sync) {
+    from('../../../public/static/videos/lia-parada.mp4') {
+        into 'raw'
+        rename { 'lia_idle.mp4' }
+    }
+    from('../../../public/static/lia-home-192.png') {
+        into 'drawable-nodpi'
+        rename { 'lia_home.png' }
+    }
+    into homeResources
+}
+android.sourceSets.main.res.srcDir(homeResources)
+tasks.named('preBuild').configure { dependsOn 'liaHomeResources' }

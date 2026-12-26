@@ -1,0 +1,30 @@
+name: LIA Gestos Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2-cloud-rc1, qa/gestos-windows, feat/lia-gestos-integrado-v71]
+    paths: ['desktop/gestos/**', 'tools/package-gestos.py', 'tests/test_gestures.py', '.github/workflows/test-gestures.yml']
+permissions:
+  contents: read
+jobs:
+  gestures:
+    if: github.repository == 'EuclidesDuarte-DEV/lia-ai'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the same download as the Worker
+        run: |
+          python tests/test_gestures.py
+          if ($LASTEXITCODE) { exit 1 }
+          python tools/package-gestos.py
+          Expand-Archive -LiteralPath public/static/LIA-Gestos-Windows.zip -DestinationPath "$env:RUNNER_TEMP\LIA Gestos"
+      - name: Verify the isolated runtime and model without webcam or real mouse input
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP\LIA Gestos"
+          .\Iniciar-LIA-Gestos.cmd --check
+          if ($LASTEXITCODE) { exit 1 }
+          .\Iniciar-LIA-Gestos.cmd --check

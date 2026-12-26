@@ -1,0 +1,57 @@
+LIA GESTOS  |  Windows 10 e 11 x64  |  Versão de teste
+
+1. Clique em Extrair tudo no arquivo ZIP e abra a pasta extraída.
+2. Para iniciar pela propria LIA AI, execute Instalar-Integracao-LIA.cmd e confirme S.
+   Isso registra o protocolo lia-gestos apenas no seu usuario do Windows.
+   No site da LIA, abra Modos > Gestos > Iniciar gestos no Windows e autorize
+   a abertura no navegador. O controle so inicia apos sua acao.
+   Para iniciar sem integracao, abra Iniciar-LIA-Gestos.cmd. Na primeira vez, aguarde o download do motor
+   (cerca de 110 MB). Reserve 400 MB. Não é preciso instalar Python ou usar
+   o modo administrador. Permita o uso da webcam por aplicativos de área de trabalho.
+3. Deixe a janela aberta. Teste sobre uma área vazia antes de abrir aplicativos.
+   Use uma só mão, bem iluminada, com os dedos para cima e o punho visível.
+   A câmera mostra a imagem como num espelho. O mouse começa pausado.
+
+Palma aberta por 1 segundo         Ativar ou pausar. Abaixe a mão entre os gestos.
+Só o indicador esticado           Mover o ponteiro no monitor principal.
+Indicador e polegar               Juntar e soltar em menos de meio segundo para clicar.
+Indicador parado (integracao)     Apos 1,4 segundo, clicar uma vez. Mova o dedo
+                                  para habilitar um novo clique.
+Segurar a mesma pinça             Arrastar. Abra a pinça para soltar.
+Dedo médio e polegar              Manter o indicador erguido e fazer uma pinça com
+                                  o dedo médio e o polegar para o botão direito.
+Indicador e médio em V            Mover para cima ou para baixo para rolar.
+
+Aponte brevemente antes de cada pinça. Treine em uma janela sem dados importantes.
+Se a mão desaparecer, a LIA solta o arraste e pausa após meio segundo sem sinal.
+F9 pausa de imediato. Esc ou X encerra o aplicativo e libera a câmera. Estes atalhos
+também funcionam quando outra janela comum está em foco. Não use o controle em
+pagamentos, confirmações importantes ou tarefas em que um erro cause danos.
+O Windows pode bloquear o controle de telas protegidas e janelas de administrador.
+
+Os quadros são processados no computador. O aplicativo não grava vídeo, não usa
+o microfone e não envia imagens ou gestos. A câmera fica ligada durante a pausa
+para detectar a palma. Para desligá-la, encerre o programa. Sem início automático.
+O treino no site é separado. Desligue a câmera do treino antes de abrir este app.
+
+Ajuda
+• Sem imagem? Feche outros apps que usam a câmera e confira Configurações do
+  Windows > Privacidade e segurança > Câmera. No Windows N pode ser necessário
+  o Media Feature Pack. Não desative o antivírus ou proteções do Windows.
+• Pelo terminal na pasta, use Iniciar-LIA-Gestos.cmd --camera 1 para outra câmera,
+  --dwell-click para clicar ao manter o indicador parado,
+  --no-drag para desativar o arraste ou --sensitivity 0.8 para diminuir a velocidade
+  de deslocamento (padrão 1, intervalo 0.5 a 2). Use --check para testar o motor
+  sem abrir a câmera ou controlar o mouse.
+• Para remover, encerre, exclua a pasta extraída e a pasta
+  %LOCALAPPDATA%\LIA\Gestos\v68. O restante da LIA permanece intacto.
+
+O primeiro uso baixa o Python portátil de python.org, as bibliotecas de
+files.pythonhosted.org e o modelo Hand Landmarker de storage.googleapis.com.
+Os downloads são conferidos por SHA-256 antes de usar. Os arquivos de licença
+ficam junto ao Python e nos diretórios .dist-info dos pacotes instalados.
+Código e versões em https://github.com/EuclidesDuarte-DEV/lia-ai/tree/v2-cloud-rc1/desktop/gestos
+
+Para desfazer a integracao, abra o Registro do Windows e remova somente
+HKEY_CURRENT_USER\Software\Classes\lia-gestos. Nenhuma permissao de administrador
+é necessaria. O navegador nao recebe imagens da webcam nem controle do mouse.

@@ -1,0 +1,130 @@
+name: LIAMobile
+options:
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+targets:
+  LIAMobile:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+      - path: ../../public/static/videos
+        buildPhase: resources
+        includes: ["*.mp4"]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleVersion: "26"
+        CFBundleShortVersionString: "0.25.0"
+        CFBundleDisplayName: LIA AI
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        NSCameraUsageDescription: "A Visão da LIA usa a câmera quando você toca em Abrir câmera. Revise a foto antes de enviar."
+        NSMicrophoneUsageDescription: "A LIA usa o microfone para ouvir suas perguntas quando você inicia uma conversa por voz."
+        NSSpeechRecognitionUsageDescription: "Converta a sua fala em perguntas para a LIA quando você ativar o ditado."
+        NSPhotoLibraryUsageDescription: "Escolha uma foto ou um print para revisar e enviar à LIA."
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.liaai.mobile.companion
+            CFBundleURLSchemes: [liaai]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_KEY_CFBundleDisplayName: LIA AI
+        INFOPLIST_KEY_UIBackgroundModes: audio
+        CODE_SIGN_ENTITLEMENTS: App/Group.entitlements
+    dependencies:
+      - target: Broadcast
+      - target: SafariCompanion
+      - target: LIAHome
+      - target: LIAPanel
+  LIAPanel:
+    type: app-extension
+    platform: iOS
+    sources: [Panel, Shared]
+    info:
+      path: Panel/Info.plist
+      properties:
+        CFBundleDisplayName: LIA AI
+        CFBundleShortVersionString: "0.25.0"
+        CFBundleVersion: "26"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.content-extension
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).PanelController"
+          NSExtensionAttributes:
+            UNNotificationExtensionCategory: lia.chat.category
+            UNNotificationExtensionInitialContentSizeRatio: 0.76
+            UNNotificationExtensionUserInteractionEnabled: true
+            UNNotificationExtensionDefaultContentHidden: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.panel
+        CODE_SIGN_ENTITLEMENTS: App/Group.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  LIAHome:
+    type: app-extension
+    platform: iOS
+    sources: [Widget]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: LIA AI
+        CFBundleShortVersionString: "0.25.0"
+        CFBundleVersion: "26"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.home
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  Broadcast:
+    type: app-extension
+    platform: iOS
+    sources: [Broadcast]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.broadcast
+        INFOPLIST_FILE: Broadcast/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Broadcast/Group.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  SafariCompanion:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Safari/SafariWebExtensionHandler.swift
+      - path: Safari/Resources
+        type: group
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.safari
+        INFOPLIST_FILE: Safari/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  CompanionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: LIAMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liaai.mobile.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LIAMobile
+schemes:
+  LIAMobile:
+    build:
+      targets:
+        LIAMobile: all
+    test:
+      targets:
+        - CompanionUITests

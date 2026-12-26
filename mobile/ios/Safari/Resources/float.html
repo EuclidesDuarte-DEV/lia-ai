@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIA AI · Conversa nesta aba</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;background:white;color:#26233b;font:15px/1.4 system-ui;display:flex;flex-direction:column;gap:6px;padding:8px}video{width:100%;background:#232035;border-radius:10px;object-fit:contain;height:32%;flex-shrink:1;min-height:0}
+#log{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-height:0}p{margin:6px 0}.mine{background:#eee9fc;border-radius:9px;padding:6px 9px;margin-left:auto;width:fit-content;max-width:93%}
+form,footer{display:flex;gap:5px;align-items:center}button,textarea{font:inherit;padding:9px 8px;border-radius:10px;border:1px solid #ded8ee;color:inherit}button{background:#6241c9;color:white;cursor:pointer;font-size:13px}button:disabled{opacity:.5}textarea{flex:1;font-size:16px;min-width:0;resize:none;min-height:42px}footer button{background:#f3effd;color:#452990;padding:5px}small{margin-right:auto;color:#514d65} [hidden]{display:none!important}@media(max-height:205px){video{display:none}}
+</style></head>
+<body><small id="loading">Aguardando autorização da extensão…</small>
+<video muted playsinline loop hidden aria-label="LIA"></video>
+<div role="log" id="log" aria-live="polite"></div>
+<form hidden><textarea rows="1" maxlength="2000" aria-label="Perguntar à LIA" placeholder="Fale pelo teclado ou digite"></textarea><button>Enviar</button></form>
+<footer hidden><small>Sem captura de tela</small><button id="read" disabled>Ouvir</button><button id="stop" disabled>Parar</button></footer>
+<script src="float.js"></script></body></html>
