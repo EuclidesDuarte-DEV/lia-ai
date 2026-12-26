@@ -1,0 +1,77 @@
+# Libras na conversa da LIA
+
+Em /conversar, o botão Libras abre a câmera sob demanda. O código solicita apenas
+vídeo e usa MediaPipe Tasks Vision 0.10.14 no navegador. O carregamento depende
+de jsDelivr e Google Storage. O componente não envia quadros ao chat. A troca
+de modo, a saída ou a ocultação da aba encerram a captura. As sugestões entram
+em um rascunho. Usar no chat preserva o texto já digitado e não envia nada.
+Modelos antigos de sequência ainda exigem a marca de aprovação.
+
+## Saída
+
+Ver resposta permite editar o trecho. Compartilhar com VLibras envia somente o
+trecho escolhido para um widget externo de origem isolada, sem câmera ou
+microfone. Toque no texto no quadro para solicitar a tradução automática.
+O serviço usa outro avatar, depende da rede e pode falhar. Documentação em
+https://www.vlibras.gov.br/doc/widget/functionalities/text-translation.html
+
+O vídeo da LIA é local. São reconhecidos por SHA-256 o original de 78 s e a
+montagem privada de 1.417 quadros. Os cortes são indexados por ordem indicada,
+sem certificação linguística. Há ambiguidades como O/P. A prévia soletra só
+A–Z, simplifica acentos e mantém números e símbolos apenas no texto. É possível
+ativar a prévia para respostas novas na aba com o painel fechado.
+Nenhum vídeo pessoal é distribuído no repositório.
+
+## Modelos e limites dos testes
+
+- A–Z usa 8 centros por classe, com postura relativa ao punho, distâncias entre
+  dedos, comparação espelhada, margem e estabilidade temporal. Duas bases
+  somam 47 mil amostras. Por letra e fonte foram separadas 700 para treino,
+  100 para calibração e 200 para teste. Das 9.400 de teste, 9.238 acertos,
+  4 erros e 158 abstenções. As bases não identificam participantes, e quadros
+  correlacionados podem superestimar a generalização. H, J, K, X e Z são
+  aproximações estáticas, sem classificação da trajetória.
+- Teste externo em 1.153 imagens de 21 letras da divisão test de
+  https://www.kaggle.com/datasets/larissadesouzacosta/libras (Apache 2.0).
+  Foram usados 12 px de borda replicada, redimensionamento cúbico para 256 px e
+  21 pontos da mão com os limiares de detecção 0,35 e presença 0,4.
+  O modelo JS teve 801 acertos, 39 erros e 313 abstenções, incluindo 3 falhas
+  de detecção. N, R e S concentraram os erros. Sem teste independente nas cinco
+  letras de movimento. Este teste não simula uma conversa.
+- Palavras usa 800 sequências de 20 sinais, de oito participantes da versão de
+  MINDS-Libras preparada por João Pedro Santos. Treino nos IDs 01, 02, 05, 06
+  e 08 (476 de 500 sequências após filtragem), calibração em 10 e avaliação nos
+  IDs 11 e 12. O modelo linear usa configuração dos dedos, trajetória, segunda
+  mão, média, dispersão e quatro intervalos temporais. Os dados de origem foram
+  interpretados como 16:9 a 30 fps. A câmera usa suas dimensões reais e cerca
+  de 10 medições por segundo. A captura de 4 s é iniciada pela pessoa.
+  Depois do filtro de movimento, distância ao padrão e margem entre classes,
+  o JS acertou 146, errou 1 e recusou 53 de 200. Medo não teve acerto e ruim
+  teve um em dez. Houve iterações com consulta aos resultados. Para uma
+  validação definitiva é necessário um teste novo com outros participantes.
+  Palavras fora do vocabulário podem produzir sugestões equivocadas.
+- Os modelos não interpretam diálogos contínuos, gramática ou expressões
+  faciais. Não substituem um intérprete. Os testes de navegador utilizaram
+  câmera simulada. O desempenho com usuários reais ainda não foi avaliado.
+
+## Reprodução
+
+Consulte public/static/libras/NOTICE.txt para fontes e licenças. Guarde os ZIPs
+fora das pastas públicas. Use Python 3.12, NumPy 2.3.5, SciPy 1.17,
+scikit-learn 1.8 e Node 22 ou posterior. Os scripts verificam as versões dos
+arquivos por hash. O leitor MINDS só percorre literais e não executa pickle.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python tools/train_libras_az.py librasign.zip gabiru.zip
+python tools/read_minds.py
+python tools/train_minds.py
+python tools/evaluate_libras_images.py eval.npz
+npm run build
+npm test
+```
+
+Use o nome minds.zip para a base de palavras. O teste externo usa pontos
+pré-extraídos em eval.npz com campos x (N,21,3 em coordenadas quadradas e
+NaN para detecção ausente) e y (N rótulos A–Z). Preserve a privacidade dos
+participantes e não publique o arquivo.

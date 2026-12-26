@@ -62,7 +62,7 @@ replace('file_id:imageIdAtSend,\n          question:',"file_id:imageIdAtSend,ref
 replace('wrap.append(a); holder.append(wrap); dom.chat.scrollTop','wrap.append(a); holder.append(wrap); if(kind==="image")reuseGenerated(node,url); dom.chat.scrollTop');
 replace('async function editReferenceImage(sourceId,prompt){','async function editReferenceImage(sourceId,prompt,extra=[]){');
 replace("form.set('reference_id',sourceId);form.set('prompt',prompt);","for(const id of extra)form.append('reference_ids',id);\n form.set('reference_id',sourceId);form.set('prompt',prompt);");
-replace('updateMessage(answer, complete);publishTurn();','renderRichAnswer(answer,complete);publishTurn();');
+replace('updateMessage(answer, complete);publishTurn();','renderRichAnswer(answer,complete);publishTurn();document.dispatchEvent(new CustomEvent("lia-sign-reply",{detail:complete}));');
 replace('updateMessage(answer, complete); // texto integral','renderRichAnswer(answer,complete); // texto integral');
 replace("makeMessage('assistant',t.assistant);state.history.push", "const previous=makeMessage('assistant',t.assistant);renderRichAnswer(previous,t.assistant);if(d.generated_image&&t.assistant.startsWith('Imagem gerada com IA.')&&t.id===d.turns.filter(x=>x.assistant.startsWith('Imagem gerada com IA.')).at(-1)?.id)appendResult(previous,'/api/workspace/image/'+d.generated_image+'/file','image','LIA.jpg');if(d.outputs?.length&&t.assistant.startsWith('Documento gerado em ')&&t.id===d.turns.filter(x=>x.assistant.startsWith('Documento gerado em ')).at(-1)?.id)offerDownloads(previous,d.outputs);state.history.push");
 // Apply after the media transformation. The earlier provider hook accidentally

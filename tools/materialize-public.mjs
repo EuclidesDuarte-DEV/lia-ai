@@ -60,6 +60,8 @@ with ZipFile('public/static/lia-companion-r23.zip','w',ZIP_DEFLATED) as package:
 copyfile('public/static/lia-companion-r23.zip','public/static/lia-companion-r22.zip')
 `],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-interface.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--check','public/static/js/lia-libras.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['--test','tests/libras.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--test','tests/interface-ui.test.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-video-clip.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['--check','public/static/js/lia-video-project.mjs'],{stdio:'inherit'});
