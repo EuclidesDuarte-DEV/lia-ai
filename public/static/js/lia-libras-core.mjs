@@ -122,7 +122,7 @@ export function legacy(model){
 // 30 fps. First included frame, end exclusive. Labels denote source order.
 const original=[[15,82],[18,83],[26,83],[35,82],[30,82],[26,84],[29,82],[10,81],[19,83],[11,79],[8,31],[21,82],[24,82],[29,82],[29,82],[31,80],[30,79],[23,82],[29,81],[34,84],[26,81],[24,79],[19,81],[28,80],[22,46],[20,80]];
 export function cuts(hash){
- const archive=hash==='78aeb795ffa0c1eb2f8cecd7f8b6dffde4b73824688a3b43466d3d8001a6550c';
+ const archive=hash==='f2df903a311e73b4634b801982115cb966c9573710a495af3645d7a9a9c874d0'||hash==='78aeb795ffa0c1eb2f8cecd7f8b6dffde4b73824688a3b43466d3d8001a6550c';
  if(!archive&&hash!=='d1e4e659b0b889d9fab9ce5bf1cfdee20fd0b26a55eba1af3863cb45d2a73863')return null;
  let offset=0;
  return Object.fromEntries(original.map(([a,b],i)=>{
@@ -164,7 +164,47 @@ export function readiness(){
 
 // An isolated sign ends after a short pause without hands or at the 4 s limit.
 // A sequence that already contributed letters must never also emit a word.
-export function signReader({letter,recognizeWord}){
+// Short moving O -> I. Use palm-relative distances, independent of handedness.
+// Two observations at each endpoint and a change of position or hand shape
+// are required. The initial two-hand camera prompt never enters this buffer.
+export function greeting(){
+ let first=null,rounds=0,ends=0,last=-Infinity,latched=false;
+ return (hands,now,prediction)=>{
+  if(now-last>330){first=null;rounds=ends=0;latched=false;}
+  if(hands.length!==1)return false;
+  const h=hands[0];
+  last=now;
+  const dist=(i,j)=>Math.hypot(...h[i].map((v,k)=>v-h[j][k]));
+  const scale=dist(0,9);
+  if(!Number.isFinite(scale)||scale<.001)return false;
+  const ratio=(a,b)=>dist(a,b)/scale;
+  const lift=(h[17][1]-h[20][1])/scale;
+  const ring=ratio(4,8)<.44&&ratio(4,12)<.58&&ratio(8,5)>.48&&ratio(12,9)>.47&&lift<.49;
+  const pinky=lift>.42&&ratio(20,17)>.55&&ratio(20,0)>1.18&&ratio(4,8)<.7&&
+              ratio(8,5)<.72&&ratio(12,9)<.8&&ratio(16,13)<.78;
+  const o=ring||prediction==='O',i=pinky||prediction==='I';
+  if(o&&!i){
+   if(!first||now-first.time>1550||now-first.seen>330){
+    first={time:now,wrist:h[0],lift,classified:false};rounds=0;
+   }
+   first.seen=now;first.classified||=prediction==='O';
+   rounds++;ends=0;latched=false;
+   return false;
+  }
+  if(latched||!first||rounds<2||now-first.seen>950)return false;
+  if(!i){ends=0;return false;}
+  const motion=Math.hypot(h[0][0]-first.wrist[0],h[0][1]-first.wrist[1])/scale;
+  if(++ends<2||now-first.time<150)return false;
+  if((first.classified&&prediction==='I')||(motion>.24&&motion<4&&lift-first.lift>.19)){
+   latched=true;first=null;return true;
+  }
+  return false;
+ };
+}
+
+export function signReader({letter,recognizeWord,detectOi=false,onlyWords=false}){
+ const oi=greeting();
+ let lastLetter='',suppressI=false;
  const stable=stabilizer();
  let clip=null,previous=-Infinity,blocked=false,missingSince=null;
  return (hands,now)=>{
@@ -172,7 +212,14 @@ export function signReader({letter,recognizeWord}){
   previous=now;
   const visible=hands.length>0;
   const candidate=hands.length===1?letter(hands[0]):'';
-  const accepted=stable(candidate,now,visible);
+  if(!visible&&missingSince!==null&&now-missingSince>=350){lastLetter='';suppressI=false;}
+  if(detectOi&&oi(hands,now,candidate)){
+   if(clip)clip.spelled=true;
+   suppressI=true;
+   const prefix=lastLetter==='O';lastLetter='I';
+   return prefix?{letter:'I',greeting:true}:{word:'oi',greeting:true};
+  }
+  const accepted=stable(onlyWords?'':candidate,now,visible);
   if(!visible){
    missingSince??=now;
    if(now-missingSince>=400)blocked=false;
@@ -183,6 +230,8 @@ export function signReader({letter,recognizeWord}){
    if(!clip.spelled)clip.frames.push(hands);
   }
   if(accepted){
+   if(suppressI&&accepted==='I')return {};
+   suppressI=false;lastLetter=accepted;
    if(clip)clip.spelled=true;
    return {letter:accepted};
   }
@@ -193,6 +242,6 @@ export function signReader({letter,recognizeWord}){
     return label?{word:label}:{uncertain:true};
    }
   }
-  return {candidate};
+  return {candidate:onlyWords||suppressI?'':candidate};
  };
 }

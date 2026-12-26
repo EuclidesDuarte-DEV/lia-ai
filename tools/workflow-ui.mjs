@@ -164,3 +164,6 @@ replace("const answer=makeMessage('assistant',decision.question);","const answer
 
 writeFileSync(file,js);
 writeFileSync(page,html);
+
+import {appendFileSync} from 'node:fs';
+appendFileSync(file,readFileSync('tools/libras-chat.js','utf8'));
