@@ -1,5 +1,5 @@
 // Session-only vocabulary. Store normalized summaries, not video or raw frames.
-import {posture} from './lia-libras-core.mjs?v=132';
+import {posture} from './lia-libras-core.mjs?v=133';
 
 const pairs=[[4,8],[4,12],[8,12],[12,16],[16,20],[20,17],[8,5]];
 export function template(frames){

@@ -103,3 +103,29 @@ test('published clips match the playback timeline',()=>{
  const hash=createHash('sha256').update(file).digest('hex');
  assert.equal(Object.keys(cuts(hash)).join(''),ABC);
 });
+
+import {phraseReader,extendedWord} from '../public/static/js/lia-libras-core.mjs';
+test('phrase mode separates two holds without releasing the hands or repeating a word',()=>{
+ const read=phraseReader({onlyWords:true,letter:()=>'',recognizeWord:f=>f[0][0][0][0]<150?'pessoa':'conversar'});
+ const output=[];
+ for(let i=0;i<63;i++){
+  const event=read([handAt((i<32?40:250)+Math.min(i%32,6)*8)],i*100);
+  if(event.word)output.push(event.word);
+ }
+ assert.deepEqual(output,['pessoa','conversar']);
+});
+test('the additional model rejects missing input, has matching features and excludes sábado',()=>{
+ const model=data('extra133');
+ assert.equal(model.added.length,13);
+ assert.equal(model.added.includes('sábado'),false);
+ assert.ok(model.added.every(l=>model.labels.includes(l)));
+ assert.ok(model.weights.every(w=>w.length===168&&w.every(Number.isFinite)));
+ assert.ok(model.scale.every(n=>n>0));
+ assert.equal(extendedWord([[],[]],words,model),'');
+});
+test('an uncertain phrase segment ends without inventing a sign',()=>{
+ const read=phraseReader({onlyWords:true,letter:()=>'',recognizeWord:()=>''});
+ const events=Array.from({length:26},(_,i)=>read([handAt(55)],100*i));
+ assert.equal(events.filter(e=>e.uncertain).length,1);
+ assert.ok(events.every(e=>!e.word&&!e.letter));
+});

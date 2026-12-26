@@ -1,9 +1,9 @@
-import {ABC,legacy,readiness,signReader,stabilizer,suggest,word,spelling,cuts} from './lia-libras-core.mjs?v=132';
-import {vocabulary as createVocabulary} from './lia-sign-practice.mjs?v=132';
+import {ABC,legacy,readiness,signReader,stabilizer,suggest,extendedWord,phraseReader,spelling,cuts} from './lia-libras-core.mjs?v=133';
+import {vocabulary as createVocabulary} from './lia-sign-practice.mjs?v=133';
 
 const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const task='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const vocabulary='oi, acontecer, aluno, amarelo, América, aproveitar, bala, banco, banheiro, barulho, cinco, conhecer, espelho, esquina, filho, maçã, medo, ruim, sapo, vacina e vontade';
+const vocabulary='oi, ajudar, amor, carro, computador, conversar, dançar, leite, mãe, outubro, pessoa, professor, surdo, vermelho, acontecer, aluno, amarelo, América, aproveitar, bala, banco, banheiro, barulho, cinco, conhecer, espelho, esquina, filho, maçã, medo, ruim, sapo, vacina e vontade';
 const display=s=>({maca:'maçã',america:'América'}[s]||s);
 async function detector(){
  const {HandLandmarker,FilesetResolver}=await import(base+'/vision_bundle.mjs');
@@ -33,7 +33,7 @@ export function mountLibras(doc,win,triggers){
   <button data-id="accept" hidden></button>
   <section class="sign-result" hidden data-id="answer"><strong>LIA</strong> <span data-id="message"></span>
    <button data-id="replay">Repetir</button><button data-id="interrupt">Parar</button></section>
-  <label>Rascunho para revisar<textarea data-id="draft" maxlength="500" rows="2" placeholder="Seus sinais aparecem aqui"></textarea></label>
+  <label>Frase para revisar<textarea data-id="draft" maxlength="500" rows="2" placeholder="Seus sinais aparecem aqui"></textarea></label>
   <div class="sign-row"><button data-id="space">Espaço</button><button data-id="undo">Apagar</button><button data-id="clear">Limpar</button>
    <button class="primary" data-id="send">Enviar à LIA</button></div>
   <label class="sign-check"><input type="checkbox" data-id="handsfree"> Enviar sugestões após 2 s sem mãos na imagem</label>
@@ -44,7 +44,7 @@ export function mountLibras(doc,win,triggers){
    <p data-id="learned"></p>
   </details>
   <details><summary>Como sinalizar e ajustar a leitura</summary>
-   <label>Leitura <select data-id="mode"><option value="mixed">Automática</option><option value="az">Letras A–Z</option><option value="words">Palavras isoladas</option><option value="personal">Meus sinais</option></select></label>
+   <label>Leitura <select data-id="mode"><option value="phrase">Frases com pausas</option><option value="mixed">Letras e palavras</option><option value="az">Letras A–Z</option><option value="words">Palavras isoladas</option><option value="personal">Meus sinais</option></select></label>
    <p data-id="guide"></p>
    <p>A análise é local. O detector é carregado de jsDelivr e Google Storage.</p>
    <div class="sign-row"><select data-id="letter" aria-label="Letra"></select><button data-id="add">Adicionar letra</button></div>
@@ -124,16 +124,18 @@ export function mountLibras(doc,win,triggers){
  }
  function guide(){
   const az='Mantenha cada letra por um segundo e retire a mão para repetir. H, J, K, X e Z usam só a pose aproximada.';
-  const words='Faça um sinal por vez em até 4 segundos. Tire as mãos do quadro entre sinais. Outros gestos podem ser confundidos. “Medo” e “ruim” têm poucos acertos. Vocabulário de 21 sinais — '+vocabulary+'.';
-  at('guide').textContent=mode.value==='personal'?'Use os sinais ensinados nesta aba e retire as mãos entre eles.':mode.value==='words'?words:mode.value==='az'?az:mode.value==='mixed'?az+' '+words:'Use o enquadramento do seu modelo.';
+  const words='Faça um sinal por vez em até 4 segundos. Tire as mãos do quadro entre sinais. Outros gestos podem ser confundidos. “Medo” e “ruim” têm poucos acertos. Vocabulário de 34 sinais — '+vocabulary+'.';
+  at('guide').textContent=mode.value==='phrase'?'Sinalize uma palavra de cada vez. Pare por um segundo entre elas ou retire as mãos por meio segundo. Confira a frase antes de enviar. Para soletrar, selecione Letras A–Z. Sinais experimentais — '+vocabulary+'.':mode.value==='personal'?'Use os sinais ensinados nesta aba e retire as mãos entre eles.':mode.value==='words'?words:mode.value==='az'?az:mode.value==='mixed'?az+' '+words:'Use o enquadramento do seu modelo.';
  }
  function resetReader(){
   tracker=stabilizer();
   if(custom)custom({landmarks:[]});
   const training=known.active(),personal=mode.value==='personal';
-  reader=signReader({
+  const phrases=mode.value==='phrase'&&!training;
+  const createReader=phrases?phraseReader:signReader;
+  reader=createReader({
    detectOi:!training&&!personal&&mode.value!=='az',
-   onlyWords:training||personal||mode.value==='words',
+   onlyWords:phrases||training||personal||mode.value==='words',
    letter:hand=>training||personal?'':suggest(hand,models.az),
    recognizeWord:frames=>{
     if(training){
@@ -145,7 +147,9 @@ export function mountLibras(doc,win,triggers){
      return '';
     }
     if(mode.value==='az')return '';
-    return known.recognize(frames)||(personal?'':word(frames,models.words));
+    const learned=known.recognize(frames);
+    if(learned)return learned;
+    return personal?'':extendedWord(frames,models.words,models.extra);
    }
   });
  }
@@ -154,7 +158,7 @@ export function mountLibras(doc,win,triggers){
   if(known.active()){known.cancel();at('learn').textContent='Começar';at('learned').textContent='Treino cancelado.';resetReader();return;}
   if(!reading||!models){at('learned').textContent='Ative a câmera e aguarde “Pode sinalizar”.';return;}
   try{known.begin(at('name').value);}catch(e){at('learned').textContent=e.message;return;}
-  mode.value='mixed';guide();resetReader();at('learn').textContent='Cancelar treino';
+  mode.value='phrase';guide();resetReader();at('learn').textContent='Cancelar treino';
   at('learned').textContent='Faça o sinal e retire as mãos por meio segundo.';
  };
  at('forget').onclick=()=>{
@@ -165,7 +169,7 @@ export function mountLibras(doc,win,triggers){
  const begin=()=>{
   if(!models||!det)return;
   reading=true;resetReader();at('skip').hidden=true;
-  phase('Pode sinalizar',2);status('Uma letra ou palavra por vez. Retire as mãos do quadro entre palavras.');
+  phase('Pode sinalizar',2);status(mode.value==='phrase'?'Faça uma pausa de 1 segundo entre os sinais.':'Retire as mãos do quadro entre palavras.');
  };
  at('skip').onclick=begin;
  function read(result,hands,now){
@@ -178,7 +182,7 @@ export function mountLibras(doc,win,triggers){
     return;
    }
    if(state==='ready'){
-    phase('Pode sinalizar',2);status('Faça o primeiro sinal e retire as mãos entre palavras.');
+    phase('Pode sinalizar',2);status(mode.value==='phrase'?'Faça o primeiro sinal. Pause 1 segundo entre palavras.':'Faça o primeiro sinal e retire as mãos entre palavras.');
     at('skip').hidden=true;return;
    }
    begin();
@@ -197,7 +201,10 @@ export function mountLibras(doc,win,triggers){
    const next=display(event.word);
    write((draft.value&&!draft.value.endsWith(' ')?' ':'')+next+' ');
    status('Palavra sugerida · '+next+'. Revise o rascunho.');
-  }else if(event.uncertain){disarm();status('Sinal incerto. Tente de novo ou ensine esta palavra.');}
+  }else if(event.uncertain){
+   disarm();at('handsfree').checked=false;
+   status('Sinal incerto. Revise a frase. Envio automático desligado.');
+  }
   else if(event.candidate)status('Possível letra · '+event.candidate);
   else if(hands.length)status('Lendo o sinal…');
   if(event.letter||event.word)arm();
@@ -242,11 +249,11 @@ export function mountLibras(doc,win,triggers){
     if(!response.ok)throw Error();
     return response.json();
    };
-   const [az,words]=await Promise.all([load('az'),load('words')]);
+   const [az,words,extra]=await Promise.all([load('az'),load('words'),load('extra133')]);
    if(id!==generation)return;
    const engine=await detector();
    if(id!==generation){engine.close();return;}
-   models={az,words};det=engine;gate=readiness();reading=false;previous=-Infinity;frameTime=-1;
+   models={az,words,extra};det=engine;gate=readiness();reading=false;previous=-Infinity;frameTime=-1;
    at('skip').hidden=false;status('Enquadre as mãos à frente do corpo.');
    raf=win.requestAnimationFrame(step);
   }catch{

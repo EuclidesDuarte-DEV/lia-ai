@@ -99,3 +99,37 @@ O modo combinado de letras e palavras acertou 140 sinais, sugeriu um resultado
 errado em 5 e se absteve em 55. Esses 200 exemplos não testam a ativação por
 duas mãos nem diálogos espontâneos. O teste visual de ativação usou câmera e
 detecções simuladas, nos formatos de computador e celular.
+
+## Frases com pausas V133
+
+O modo inicial prioriza palavras. Para soletrar na entrada, selecione Letras
+A–Z ou Letras e palavras em Como sinalizar e ajustar a leitura. Na entrada
+por palavras, mantenha a posição final por cerca de um segundo ou retire as
+mãos por meio segundo. O leitor separa movimentos, tenta reconhecer cada um
+e escreve os termos em ordem, sem inventar conectivos. É possível corrigir o
+rascunho antes de enviar. Uma rejeição explícita desliga o envio automático.
+Sinais curtos demais ou desconhecidos podem passar despercebidos. A pausa
+pode dividir um gesto longo. Este modo não traduz uma conversa livre.
+
+Além do detector de oi e das 20 classes anteriores, extra133.json habilita
+13 sugestões experimentais. A regressão logística usa mãos em 2D com
+orientações espelhadas, 168 atributos e classes concorrentes de repouso e
+do vocabulário anterior. O leitor testa a diferença entre as duas maiores
+pontuações e a distância ao centro antes de aceitar um novo termo. Sábado
+ficou fora das sugestões após os testes. Não há dados de câmera no modelo.
+
+Para reproduzir, clone os dois repositórios MIT nas revisões de NOTICE.txt
+na mesma pasta que minds.npz e rode, a partir dela, com o caminho do projeto,
+`OPENBLAS_NUM_THREADS=1 python lia-ai/tools/train_more_signs.py`.
+A divisão usa os últimos 25% arredondados para cima por palavra do VisuAll,
+dois vídeos por termo do Senac e os IDs 10, 11 e 12 do MINDS para avaliação.
+Os dois primeiros conjuntos não garantem pessoas distintas. Os limiares foram
+ajustados após inspecionar resultados. Não é uma avaliação independente.
+
+Na simulação a 10 Hz com intervalos sem mãos entre clipes, entre 56 amostras
+dos 13 novos termos, 40 corretas e 16 sem resposta. Para os 20 anteriores,
+200 corretas, 95 sem resposta e 5 incorretas ou com termos a mais em 300.
+O conjunto adicional de repouso e sábado teve 9 abstenções. Em outra
+simulação com pausas visíveis artificiais, 41 das 56 novas amostras foram
+reconhecidas, incluindo um de dois exemplos de mãe. Não se mediu o
+desempenho em diálogos espontâneos com transições naturais.

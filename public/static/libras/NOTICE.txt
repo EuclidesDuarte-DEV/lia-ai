@@ -34,3 +34,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+extra133.json contains coefficients and pooled statistics trained using the
+MINDS landmarks credited above and two additional MIT-licensed repositories.
+The MIT terms above apply with the following original copyright notices.
+
+Copyright (c) 2026 Juan Duarte Moura
+https://github.com/VisuAll2K26/VisuAll2K26.github.io/tree/dece557d58a36c8db499c7bf390b08806b6f98d5
+computer/treino/pontos/palavras (only *_meu_*.npz)
+
+Copyright (c) 2021 IA Senac - Equipe 6
+https://github.com/ia-equipe-6/libras-dataset-transform/tree/5980783aeda944a1ed97a6a40eb2f5b1ecd053f0
+words_dataset.csv
+
+Training and simulation code: tools/train_more_signs.py

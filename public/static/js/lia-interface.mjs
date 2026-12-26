@@ -66,7 +66,7 @@ export function setupInterface(doc=document,win=window){
   const source=e.currentTarget;
   triggers.forEach(t=>t.disabled=true);
   try{
-   const {mountLibras}=await import('./lia-libras.mjs?v=132');
+   const {mountLibras}=await import('./lia-libras.mjs?v=133');
    controller=mountLibras(doc,win,triggers);
    if(!doc.hidden)controller.toggle(source);
   }catch{source.textContent='Libras · tentar de novo';}
