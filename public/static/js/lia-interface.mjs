@@ -51,54 +51,17 @@ export function setupInterface(doc=document,win=window){
  const by=id=>doc.getElementById(id),body=doc.body,chat=by('chat');
  if(!body?.classList.contains('lia-interface')||!chat)return;
  premiumChrome(doc,win);
- // V122: opt-in Libras capture inside the existing conversation.
- // Camera frames never leave this component; do not invent sign recognition.
- const librasButton=doc.createElement('button');librasButton.type='button';
- librasButton.className='lia-libras-trigger';librasButton.textContent='🤟 Libras';
- librasButton.setAttribute('aria-expanded','false');
- const librasPanel=doc.createElement('section');librasPanel.className='lia-libras-panel';
- librasPanel.hidden=true;librasPanel.setAttribute('aria-label','LIA Libras experimental');
- const librasTitle=doc.createElement('strong');librasTitle.textContent='LIA Libras · experimental';
- const librasHelp=doc.createElement('p');librasHelp.textContent='A câmera detecta mãos, mas ainda não identifica letras ou frases automaticamente. Você pode montar palavras por soletração manual A–Z e confirmar a mensagem antes de enviá-la. Isso não é tradução de Libras.';
- const librasVideo=doc.createElement('video');librasVideo.autoplay=true;librasVideo.muted=true;librasVideo.playsInline=true;librasVideo.setAttribute('aria-label','Prévia da câmera para Libras');
- const librasText=doc.createElement('textarea');librasText.placeholder='Digite ou confirme aqui a mensagem em português';librasText.setAttribute('aria-label','Mensagem confirmada');
- const librasStart=doc.createElement('button');librasStart.type='button';librasStart.textContent='Ativar câmera';
- const librasStop=doc.createElement('button');librasStop.type='button';librasStop.textContent='Desligar câmera';
- const librasSend=doc.createElement('button');librasSend.type='button';librasSend.textContent='Usar mensagem no chat';
- const spellingRow=doc.createElement('div');spellingRow.className='lia-libras-spelling';
- const spellingLabel=doc.createElement('label');spellingLabel.textContent='Soletração manual (A–Z): ';const spellingSelect=doc.createElement('select');spellingSelect.setAttribute('aria-label','Adicionar letra confirmada');spellingSelect.append(new Option('Escolha a letra',''),...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',x=>new Option(x,x)));
- const spellingAdd=doc.createElement('button');spellingAdd.type='button';spellingAdd.textContent='Adicionar letra';
- const spellingSpace=doc.createElement('button');spellingSpace.type='button';spellingSpace.textContent='Espaço';
- const spellingUndo=doc.createElement('button');spellingUndo.type='button';spellingUndo.textContent='Apagar última';
- const spellingClear=doc.createElement('button');spellingClear.type='button';spellingClear.textContent='Limpar';
- spellingLabel.append(spellingSelect);spellingRow.append(spellingLabel,spellingAdd,spellingSpace,spellingUndo,spellingClear);
- const updateSpelling=(next)=>{librasText.value=next.slice(0,500);librasText.dispatchEvent(new Event('input',{bubbles:true}));};
- spellingAdd.onclick=()=>{if(spellingSelect.value)updateSpelling(librasText.value+spellingSelect.value);};
- spellingSpace.onclick=()=>updateSpelling(librasText.value+' ');
- spellingUndo.onclick=()=>updateSpelling(librasText.value.slice(0,-1));
- spellingClear.onclick=()=>updateSpelling('');
- const librasStatus=doc.createElement('p');librasStatus.setAttribute('role','status');
- librasPanel.append(librasTitle,librasHelp,librasVideo,spellingRow,librasText,librasStart,librasStop,librasSend,librasStatus);
- let librasStream=null,librasDetector=null,librasFrame=0,librasLast=0;
- let librasModel=null,librasFrames=[],librasCandidate='',librasCandidateCount=0,librasCooldown=0;
- const librasModelInput=doc.createElement('input');librasModelInput.type='file';librasModelInput.accept='.json,application/json';librasModelInput.setAttribute('aria-label','Carregar modelo experimental validado');
- const librasModelHint=doc.createElement('p');librasModelHint.textContent='Carregue um modelo de sinais isolados validado. Sem modelo, nenhuma letra será reconhecida automaticamente.';
- librasPanel.append(librasModelInput,librasModelHint);
- const vectorize=(frames)=>{const sampled=Array.from({length:16},(_,i)=>frames[Math.round(i*(frames.length-1)/15)]);const output=[];for(const frame of sampled){for(const hand of [frame.slice(0,21),frame.slice(21,42)]){const wrist=hand[0],palm=hand[9];const scale=Math.max(.001,Math.hypot(...palm.map((v,j)=>v-wrist[j])));for(const point of hand)for(let j=0;j<3;j++)output.push(Math.round((point[j]-wrist[j])/scale*1e5)/1e5);}}return output;};
- const inferLibras=()=>{if(!librasModel||librasFrames.length<16)return;const vector=vectorize(librasFrames);let first={distance:Infinity,label:''},second=Infinity;for(const example of librasModel.examples){let distance=0;for(let i=0;i<vector.length;i++){const delta=vector[i]-example.vector[i];distance+=delta*delta;}if(distance<first.distance){second=first.distance;first={distance,label:example.label};}else if(distance<second)second=distance;}const threshold=librasModel.max_distance;const separation=librasModel.min_separation;const confident=first.distance<=threshold&&(second-first.distance)>=separation;if(!confident){librasCandidate='';librasCandidateCount=0;return;}if(first.label===librasCandidate)librasCandidateCount++;else{librasCandidate=first.label;librasCandidateCount=1;}if(librasCandidateCount>=3&&performance.now()>librasCooldown){librasModelHint.textContent='Sinal sugerido: '+first.label+' (confirme antes de enviar)';if(/^[A-Z]$/.test(first.label))updateSpelling(librasText.value+first.label);librasCooldown=performance.now()+2500;librasCandidateCount=0;}};
- librasModelInput.onchange=async()=>{librasModel=null;try{const file=librasModelInput.files?.[0];if(!file||file.size>15000000)throw Error('Arquivo ausente ou muito grande');const model=JSON.parse(await file.text());if(model.schema!=='lia-libras-sequence-v1'||model.approved_for_live_inference!==true||!Array.isArray(model.examples)||model.examples.length<2||!Number.isFinite(model.max_distance)||model.max_distance<=0||!Number.isFinite(model.min_separation)||model.min_separation<0||model.examples.some(e=>typeof e.label!=='string'||e.label.length>32||!Array.isArray(e.vector)||e.vector.length!==2016||e.vector.some(v=>!Number.isFinite(v))))throw Error('Modelo não validado ou incompatível');librasModel=model;librasModelHint.textContent='Modelo experimental carregado. Sugestões exigem confirmação.';}catch(e){librasModelHint.textContent='Modelo recusado: '+e.message;}};
- const librasCanvas=doc.createElement('canvas');librasCanvas.className='lia-libras-landmarks';librasCanvas.setAttribute('aria-label','Pontos das mãos detectadas');librasVideo.after(librasCanvas);
- const drawLibras=async(now)=>{if(!librasStream||!librasDetector)return;if(now-librasLast>120&&librasVideo.readyState>=2){librasLast=now;try{const result=librasDetector.detectForVideo(librasVideo,now);
- if(librasModel){const hands=[Array.from({length:21},()=>[0,0,0]),Array.from({length:21},()=>[0,0,0])];for(let h=0;h<Math.min(2,result.landmarks?.length||0);h++){const side=result.handednesses?.[h]?.[0]?.categoryName==='Right'?1:0;hands[side]=result.landmarks[h].map(p=>[p.x,p.y,p.z]);}if(result.landmarks?.length){librasFrames.push(hands.flat());if(librasFrames.length>16)librasFrames.shift();if(librasFrames.length===16)inferLibras();}else{librasFrames=[];librasCandidate='';librasCandidateCount=0;}}
- const width=librasVideo.videoWidth,height=librasVideo.videoHeight;if(width&&height){librasCanvas.width=width;librasCanvas.height=height;const ctx=librasCanvas.getContext('2d');ctx.clearRect(0,0,width,height);ctx.fillStyle='#7b4be8';for(const hand of result.landmarks||[])for(const point of hand){ctx.beginPath();ctx.arc(point.x*width,point.y*height,5,0,Math.PI*2);ctx.fill()}librasStatus.textContent=(result.landmarks?.length||0)+' mão(s) detectada(s). Ainda não há modelo validado para interpretar frases.';}}catch{librasStatus.textContent='Falha ao analisar mãos. Tente reiniciar a câmera.';}}librasFrame=win.requestAnimationFrame(drawLibras)};
- const stopLibras=()=>{win.cancelAnimationFrame(librasFrame);librasFrame=0;librasDetector?.close();librasDetector=null;librasFrames=[];librasCandidate='';librasCandidateCount=0;librasStream?.getTracks().forEach(t=>t.stop());librasStream=null;librasVideo.srcObject=null;librasStatus.textContent='Câmera desligada.';};
- librasStart.onclick=async()=>{if(librasStream)return;try{librasStream=await win.navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});librasVideo.srcObject=librasStream;librasStatus.textContent='Preparando detector de mãos…';try{const {HandLandmarker,FilesetResolver}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm');const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');librasDetector=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:2});if(librasStream)librasFrame=win.requestAnimationFrame(drawLibras);else librasDetector.close();}catch{librasStatus.textContent='Não foi possível carregar o detector de mãos. A câmera continua disponível para conferência manual.';}}catch{librasStatus.textContent='Permissão da câmera negada ou câmera indisponível.';}};
- librasStop.onclick=stopLibras;
- librasButton.onclick=()=>{librasPanel.hidden=!librasPanel.hidden;librasButton.setAttribute('aria-expanded',String(!librasPanel.hidden));if(librasPanel.hidden)stopLibras();};
- librasSend.onclick=()=>{const value=librasText.value.trim();if(!value){librasStatus.textContent='Confirme uma mensagem primeiro.';return;}const input=by('userInput');if(!input)return;input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();librasStatus.textContent='Mensagem pronta. Revise e pressione Enviar.';};
- win.addEventListener('pagehide',stopLibras);
- const librasAnchor=doc.querySelector('.chat-suggestions')||by('userInput')?.closest('.composer');
- if(librasAnchor){librasAnchor.after(librasPanel);librasAnchor.before(librasButton);}
+ const signTrigger=doc.createElement('button');
+ signTrigger.type='button';signTrigger.className='lia-libras-trigger';signTrigger.textContent='Libras';
+ signTrigger.setAttribute('aria-haspopup','dialog');signTrigger.setAttribute('aria-expanded','false');
+ by('composer')?.before(signTrigger);
+ signTrigger.onclick=async()=>{
+  signTrigger.disabled=true;
+  try{
+   const {mountLibras}=await import('./lia-libras.mjs');
+   mountLibras(doc,win,signTrigger);signTrigger.disabled=false;signTrigger.click();
+  }catch{signTrigger.disabled=false;signTrigger.textContent='Libras · tentar de novo';}
+ };
  const media=win.matchMedia('(max-width: 1024px), (max-width: 1366px) and (pointer: coarse)');
  const storage=(k,v)=>{try{if(v===undefined)return win.localStorage.getItem(k);win.localStorage.setItem(k,v);}catch{}};
  const toggle=(key,value,button)=>{body.dataset[key]=value?'open':'closed';by(button)?.setAttribute('aria-expanded',String(value));};
