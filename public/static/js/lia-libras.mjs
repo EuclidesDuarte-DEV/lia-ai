@@ -1,4 +1,4 @@
-import {recover,cues,portuguese} from './lia-motion.mjs?v=134';
+import {recover,cues,portuguese} from './lia-motion.mjs?v=135';
 import {ABC,legacy,readiness,signReader,stabilizer,suggest,extendedWord,phraseReader,spelling,cuts} from './lia-libras-core.mjs?v=133';
 import {vocabulary as createVocabulary} from './lia-sign-practice.mjs?v=133';
 
@@ -222,7 +222,7 @@ export function mountLibras(doc,win,triggers){
     if(mode.value==='az')return '';
     const learned=known.recognize(frames);
     if(learned)return learned;
-    return personal?'':extendedWord(frames,models.words,models.extra)||recover(frames,models.motion);
+    return personal?'':recover(frames,models.motion,extendedWord(frames,models.words,models.extra));
    }
   });
  }
@@ -318,7 +318,7 @@ export function mountLibras(doc,win,triggers){
    await camera.play();if(id!==generation)return;
    status('Carregando o reconhecimento local…');
    const load=async name=>{
-    const response=await win.fetch('/static/libras/'+name+'.json');
+    const response=await win.fetch('/static/libras/'+name+'.json?v=135');
     if(!response.ok)throw Error();
     return response.json();
    };

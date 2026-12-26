@@ -25,6 +25,10 @@ for folder in sorted(base.iterdir()):
     for i,p in enumerate(files):
         a=np.load(p);w=a['aspecto'].item()
         add(folder.name.lower(),i>=int(.75*len(files)),a['corpo'][::3]*[w,1,w])
+    for i,p in enumerate(sorted(folder.glob('20*.npz'))):
+        if i%3==0:continue
+        a=np.load(p);w=a['aspecto'].item()
+        add(folder.name.lower(),False,a['corpo'][::max(1,round(float(a['fps'])/10))]*[w,1,w])
 videos=defaultdict(list)
 with open('libras-dataset-transform/words_dataset.csv',encoding='utf8') as f:
     for r in list(csv.reader(f))[1:]:
@@ -75,8 +79,9 @@ print('confusions',Counter((l,r) for (l,_),(o,r,h) in zip(hold,res) if r and r!=
 out=node("""const m=load('motion134'),w=load('words'),e=load('extra133'),az=load('az');
 const {phraseReader,suggest}=await import('./public/static/js/lia-libras-core.mjs');
 console.log(JSON.stringify(clips.map(f=>{
- const scan=phraseReader({letter:h=>suggest(h,az),onlyWords:true,detectOi:true,recognizeWord:r=>extendedWord(r,w,e)||recover(r,m)});
+ const scan=phraseReader({letter:h=>suggest(h,az),onlyWords:true,detectOi:true,recognizeWord:r=>recover(r,m,extendedWord(r,w,e))});
  return f.concat([[],[],[],[],[],[]]).map((r,i)=>scan(r,i*100).word).filter(Boolean).join(' ');
 })));""",[r for _,r in hold])
 for label in ['adeus','máquina','aprendizado']:
     print('stream',label,Counter(result for (l,_),result in zip(hold,out) if label==l))
+print('held clips',Counter('skip' if not result else 'ok' if l==result else 'wrong' for (l,_),result in zip(hold,out)))
