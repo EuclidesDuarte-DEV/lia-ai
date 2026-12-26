@@ -1,9 +1,10 @@
+import {recover,cues,portuguese} from './lia-motion.mjs?v=134';
 import {ABC,legacy,readiness,signReader,stabilizer,suggest,extendedWord,phraseReader,spelling,cuts} from './lia-libras-core.mjs?v=133';
 import {vocabulary as createVocabulary} from './lia-sign-practice.mjs?v=133';
 
 const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const task='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const vocabulary='oi, ajudar, amor, carro, computador, conversar, dançar, leite, mãe, outubro, pessoa, professor, surdo, vermelho, acontecer, aluno, amarelo, América, aproveitar, bala, banco, banheiro, barulho, cinco, conhecer, espelho, esquina, filho, maçã, medo, ruim, sapo, vacina e vontade';
+const vocabulary='oi, adeus, máquina, aprendizado, ajudar, amor, carro, computador, conversar, dançar, leite, mãe, outubro, pessoa, professor, surdo, vermelho, acontecer, aluno, amarelo, América, aproveitar, bala, banco, banheiro, barulho, cinco, conhecer, espelho, esquina, filho, maçã, medo, ruim, sapo, vacina e vontade';
 const display=s=>({maca:'maçã',america:'América'}[s]||s);
 async function detector(){
  const {HandLandmarker,FilesetResolver}=await import(base+'/vision_bundle.mjs');
@@ -30,10 +31,13 @@ export function mountLibras(doc,win,triggers){
    <button data-id="skip" hidden>Começar com uma mão</button>
    <button data-id="stop" hidden>Desligar câmera</button>
   </div>
+  <label class="sign-check"><input type="checkbox" checked data-id="context"> Ler rosto e corpo neste aparelho</label>
+  <small data-id="contextStatus"></small>
   <button data-id="accept" hidden></button>
   <section class="sign-result" hidden data-id="answer"><strong>LIA</strong> <span data-id="message"></span>
    <button data-id="replay">Repetir</button><button data-id="interrupt">Parar</button></section>
   <label>Frase para revisar<textarea data-id="draft" maxlength="500" rows="2" placeholder="Seus sinais aparecem aqui"></textarea></label>
+  <button type="button" hidden data-id="rewrite"></button>
   <div class="sign-row"><button data-id="space">Espaço</button><button data-id="undo">Apagar</button><button data-id="clear">Limpar</button>
    <button class="primary" data-id="send">Enviar à LIA</button></div>
   <label class="sign-check"><input type="checkbox" data-id="handsfree"> Enviar sugestões após 2 s sem mãos na imagem</label>
@@ -77,10 +81,79 @@ export function mountLibras(doc,win,triggers){
  layer.append(player,caption);portrait.append(layer);
  let edited=false,sending=false,autoPending=false,absentAt=null,turnId=0;
  const known=createVocabulary();
+ let contextVersion=0,pose,face,posePoints,poseTime,lastFace,signal=cues(),hint='',hintAt=0;
+ function forgetHint(){
+  hint='';signal=cues();at('rewrite').hidden=true;at('rewrite').onclick=null;
+ }
+ function review(){
+  const original=draft.value;
+  const proposal=portuguese(original,hint);
+  at('rewrite').hidden=!proposal;
+  if(!proposal)return;
+  at('rewrite').textContent='Usar “'+proposal+'”';
+  at('rewrite').onclick=()=>{
+   if(draft.value===original&&!sending){draft.value=proposal;disarm();forgetHint();}
+  };
+ }
+ function releaseContext(){
+  contextVersion++;pose?.close();face?.close();pose=face=posePoints=null;
+  poseTime=lastFace=-Infinity;forgetHint();at('contextStatus').textContent='';
+ }
+ async function loadContext(){
+  releaseContext();
+  if(!det||!at('context').checked)return;
+  const version=contextVersion,notice=at('contextStatus');
+  notice.textContent='Carregando leitura corporal e facial…';
+  try{
+   const vision=await import(base+'/vision_bundle.mjs');
+   const runtime=await vision.FilesetResolver.forVisionTasks(base+'/wasm');
+   for(const kind of ['pose','face']){
+    if(version!==contextVersion)return;
+    const body=kind==='pose',name=kind+'_landmarker'+(body?'_lite':'');
+    const factory=body?vision.PoseLandmarker:vision.FaceLandmarker;
+    if(!factory)continue;
+    try{
+     const engine=await factory.createFromOptions(runtime,{
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/'+kind+'_landmarker/'+name+'/float16/1/'+name+'.task',delegate:'CPU'},
+      runningMode:'VIDEO',...(body?{numPoses:1}:{numFaces:1,outputFaceBlendshapes:true})
+     });
+     if(version!==contextVersion){engine.close();return;}
+     if(body)pose=engine;else face=engine;
+    }catch{/* Continue with whichever detectors loaded. */}
+   }
+  }catch{/* Hand recognition remains available offline after initial load. */}
+  if(version===contextVersion)notice.textContent=pose&&face?'Enquadre rosto, ombros e mãos. Revise as sugestões.':pose?'Rosto indisponível. Lendo corpo e mãos.':face?'Corpo indisponível. Lendo rosto e mãos.':'Somente mãos disponíveis.';
+ }
+ at('context').onchange=()=>void loadContext();
+ function observe(hands,now,w,h){
+  if(!reading||sending||!layer.hidden||mode.value!=='phrase'||known.active())return;
+  if(pose&&now-poseTime>=180){
+   poseTime=now;
+   try{
+    const points=pose.detectForVideo(camera,now).landmarks[0];
+    const list=points&&[0,11,12,13,14].map(i=>points[i]);
+    posePoints=list?.every(p=>p&&(p.visibility??1)>.45)?list.map(p=>[p.x*w,p.y*h]):null;
+   }catch{pose.close();pose=posePoints=null;at('contextStatus').textContent='Leitura corporal indisponível.';}
+  }
+  if(posePoints&&now-poseTime<350)hands.pose=posePoints;
+  if(face&&now-lastFace>=165){
+   lastFace=now;
+   try{
+    const cue=signal(face.detectForVideo(camera,now),now);
+    if(cue&&(hands.length||draft.value.trim())){
+     hint=cue;hintAt=now;disarm();at('handsfree').checked=false;
+     at('contextStatus').textContent=cue==='question'?'É uma pergunta? Revise a pontuação.':'Possível negação. Confira o sentido da frase.';
+     review();
+    }
+   }catch{face.close();face=null;at('contextStatus').textContent='Leitura facial indisponível.';}
+  }
+  if(hint&&now-hintAt>3500&&!draft.value.trim())forgetHint();
+ }
+
  function disarm(){
   autoPending=false;absentAt=null;at('abort').hidden=true;
  }
- draft.addEventListener('input',disarm);
+ draft.addEventListener('input',()=>{disarm();forgetHint();});
  at('handsfree').onchange=disarm;
  at('abort').onclick=()=>{disarm();status('Envio cancelado. Confira o rascunho.');};
  function arm(){
@@ -113,7 +186,7 @@ export function mountLibras(doc,win,triggers){
   at('indicator').dataset.count=String(count);
  }
  function stop(){
-  generation++;win.cancelAnimationFrame(raf);disarm();known.cancel();at('learn').textContent='Começar';gate=null;tracker=null;custom?.({landmarks:[]});
+  releaseContext();generation++;win.cancelAnimationFrame(raf);disarm();known.cancel();at('learn').textContent='Começar';gate=null;tracker=null;custom?.({landmarks:[]});
   stream?.getTracks().forEach(t=>t.stop());stream=null;
   camera.srcObject=null;det?.close();det=null;models=null;reader=null;reading=false;
   view.hidden=at('skip').hidden=at('stop').hidden=true;
@@ -124,7 +197,7 @@ export function mountLibras(doc,win,triggers){
  }
  function guide(){
   const az='Mantenha cada letra por um segundo e retire a mão para repetir. H, J, K, X e Z usam só a pose aproximada.';
-  const words='Faça um sinal por vez em até 4 segundos. Tire as mãos do quadro entre sinais. Outros gestos podem ser confundidos. “Medo” e “ruim” têm poucos acertos. Vocabulário de 34 sinais — '+vocabulary+'.';
+  const words='Faça um sinal por vez em até 4 segundos. Tire as mãos do quadro entre sinais. Outros gestos podem ser confundidos. “Medo” e “ruim” têm poucos acertos. Vocabulário de 37 sinais — '+vocabulary+'.';
   at('guide').textContent=mode.value==='phrase'?'Sinalize uma palavra de cada vez. Pare por um segundo entre elas ou retire as mãos por meio segundo. Confira a frase antes de enviar. Para soletrar, selecione Letras A–Z. Sinais experimentais — '+vocabulary+'.':mode.value==='personal'?'Use os sinais ensinados nesta aba e retire as mãos entre eles.':mode.value==='words'?words:mode.value==='az'?az:mode.value==='mixed'?az+' '+words:'Use o enquadramento do seu modelo.';
  }
  function resetReader(){
@@ -149,7 +222,7 @@ export function mountLibras(doc,win,triggers){
     if(mode.value==='az')return '';
     const learned=known.recognize(frames);
     if(learned)return learned;
-    return personal?'':extendedWord(frames,models.words,models.extra);
+    return personal?'':extendedWord(frames,models.words,models.extra)||recover(frames,models.motion);
    }
   });
  }
@@ -165,7 +238,7 @@ export function mountLibras(doc,win,triggers){
   known.clear();disarm();at('learned').textContent='Sinais pessoais apagados.';at('learn').textContent='Começar';
   if(models)resetReader();
  };
- guide();mode.onchange=()=>{disarm();known.cancel();at('learn').textContent='Começar';guide();if(models)resetReader();};
+ guide();mode.onchange=()=>{forgetHint();disarm();known.cancel();at('learn').textContent='Começar';guide();if(models)resetReader();};
  const begin=()=>{
   if(!models||!det)return;
   reading=true;resetReader();at('skip').hidden=true;
@@ -207,7 +280,7 @@ export function mountLibras(doc,win,triggers){
   }
   else if(event.candidate)status('Possível letra · '+event.candidate);
   else if(hands.length)status('Lendo o sinal…');
-  if(event.letter||event.word)arm();
+  if(event.letter||event.word){arm();if(mode.value==='phrase')review();}
   if(event.greeting)status('Reconheci “oi”. Confira o rascunho.');
   pause(hands,now);
  }
@@ -226,7 +299,7 @@ export function mountLibras(doc,win,triggers){
     const result=det.detectForVideo(camera,now),w=camera.videoWidth,h=camera.videoHeight;
     paint(result,w,h);
     const hands=result.landmarks.map(hand=>hand.map(p=>[p.x*w,p.y*h,p.z*w]));
-    read(result,hands,now);
+    observe(hands,now,w,h);read(result,hands,now);
    }catch{stop();status('Falha ao analisar o sinal. Reinicie a câmera.');return;}
   }
   raf=win.requestAnimationFrame(step);
@@ -249,12 +322,12 @@ export function mountLibras(doc,win,triggers){
     if(!response.ok)throw Error();
     return response.json();
    };
-   const [az,words,extra]=await Promise.all([load('az'),load('words'),load('extra133')]);
+   const [az,words,extra,motion]=await Promise.all([load('az'),load('words'),load('extra133'),load('motion134').catch(()=>null)]);
    if(id!==generation)return;
    const engine=await detector();
    if(id!==generation){engine.close();return;}
-   models={az,words,extra};det=engine;gate=readiness();reading=false;previous=-Infinity;frameTime=-1;
-   at('skip').hidden=false;status('Enquadre as mãos à frente do corpo.');
+   models={az,words,extra,motion};det=engine;gate=readiness();reading=false;previous=-Infinity;frameTime=-1;
+   void loadContext();at('skip').hidden=false;status('Enquadre as mãos à frente do corpo.');
    raf=win.requestAnimationFrame(step);
   }catch{
    if(id!==generation)return;
@@ -274,7 +347,7 @@ export function mountLibras(doc,win,triggers){
   }catch{if(id===generation)status('Modelo recusado. Verifique o formato e a validação.');}
  };
  for(const letter of ABC)at('letter').add(new win.Option(letter,letter));
- for(const id of ['clear','undo','add','space'])at(id).addEventListener('click',disarm);
+ for(const id of ['clear','undo','add','space'])at(id).addEventListener('click',()=>{disarm();forgetHint();});
  at('space').onclick=()=>write(' ');at('undo').onclick=()=>{draft.value=draft.value.slice(0,-1);};
  at('add').onclick=()=>write(at('letter').value);at('clear').onclick=()=>{draft.value='';clearSuggestion();};
  at('use').onclick=()=>{
@@ -313,7 +386,7 @@ export function mountLibras(doc,win,triggers){
    if(!response)throw Error('Chat indisponível. Aguarde e tente de novo.');
    const reply=await response;
    if(id!==turnId)return;
-   if(draft.value.trim()===value)draft.value='';
+   if(draft.value.trim()===value){draft.value='';forgetHint();}
    text.value=reply;edited=false;
    at('answer').hidden=false;at('message').textContent=reply;
    if(!panel.hidden&&!doc.hidden){
