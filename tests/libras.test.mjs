@@ -160,3 +160,11 @@ test('Portuguese suggestions preserve known roles and reject incomplete rewrites
  assert.equal(portuguese('aluno dançar mãe'),'');
  assert.equal(portuguese('professor máquina','negative'),'');
 });
+
+test('an unavailable motion model preserves the hand result and rest vetoes a guess',()=>{
+ const clips=Array.from({length:8},(_,i)=>[handAt(20+i)]);
+ assert.equal(recover(clips,null,'aluno'),'aluno');
+ const model=data('motion134');
+ const hand={...model.hand,radius:1000,bias:model.hand.labels.map(l=>l==='neutro'?10000:0)};
+ assert.equal(recover(clips,{...model,hand},'aluno'),'');
+});

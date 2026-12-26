@@ -15,7 +15,7 @@ const load=name=>JSON.parse(fs.readFileSync('public/static/libras/'+name+'.json'
 const motion=load('motion134');const old=load('words'),extra=load('extra133'),az=load('az'),seq=JSON.parse(fs.readFileSync(0,'utf8'));
 let ok=0,missing=0,wrong=0;
 for(let i=0;i<seq.length;i++){
-const read=phraseReader({letter:h=>suggest(h,az),onlyWords:true,detectOi:true,recognizeWord:f=>extendedWord(f,old,extra)||recover(f,motion)});
+const read=phraseReader({letter:h=>suggest(h,az),onlyWords:true,detectOi:true,recognizeWord:f=>recover(f,motion,extendedWord(f,old,extra))});
 let j=(i+17)%seq.length;
 const desired=[seq[i][0],seq[j][0]],events=seq[i][1].concat(seq[j][1]).map((r,t,seqFrames)=>read(Object.assign(r.slice(0,-1),{pose:t%2?seqFrames[t-1].at(-1):r.at(-1)}),t*100).word).filter(Boolean);
 if(events.join(' ')==desired.join(' '))ok++;

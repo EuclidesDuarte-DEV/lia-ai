@@ -170,3 +170,23 @@ artificial. Com o modelo anterior foram 24 pares completos. Com a recuperação
 pelas mãos foram 27. Com pose em quadros alternados foram 34 completos, 6
 incompletos e nenhum termo estranho ao par. A margem foi ajustada com base
 nessas medições. O teste não é independente e não mede conversação contínua.
+
+## Revisão V135
+
+Ajustamos os pesos de motion134.json com 39 clipes adicionais do VisuAll
+e passamos a comparar o resultado original com os classificadores de posição
+e movimento. Repouso detectado ou conflito entre mão e corpo impede a sugestão.
+Uma classificação corporal forte do vocabulário adicional pode substituir uma
+leitura só das mãos. O modelo permanece experimental.
+
+Em cada pasta, dos arquivos 20*.npz em ordem alfabética, reservamos os índices
+0, 3, 6 e assim por diante. Com os 21 clipes reservados, a simulação acertou
+13 de 13 para pessoa, 2 de 3 para surdo e não sugeriu nada em 4 de 5 de repouso.
+Houve duas sugestões erradas, vontade e esquina. Os clipes foram inspecionados
+na avaliação de V134. Não representam um teste cego com pessoas novas.
+Para reproduzir, execute tools/eval_sign_context.py no diretório dos dados.
+
+O teste de 40 pares passou a 36 completos com corpo e 27 apenas com mãos.
+Em 377 clipes separados do treino de pesos, o leitor simulando a entrada dos
+pontos teve 250 resultados corretos, 123 sem resposta e 4 incorretos. Essas
+medições não validam o reconhecimento ao vivo nem a interpretação facial.

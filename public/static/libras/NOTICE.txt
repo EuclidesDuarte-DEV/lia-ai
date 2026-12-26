@@ -55,3 +55,6 @@ talking-hands (Adeus.h5, Maquina.h5 and Aprendizado.h5).
 Copyright (c) [2024] [Adriano Coelho Leão Filho]
 https://github.com/AdrianoCLeao/talking-hands/tree/34ed395b93c2888d84ed101fe15a0eb2d070f4dc
 The MIT terms above apply. Training code: tools/train_motion.py.
+
+V135 motion134.json also uses VisuAll2K26.github.io 20*.npz samples for
+PESSOA, SURDO and NEUTRO under the Juan Duarte Moura MIT notice above.

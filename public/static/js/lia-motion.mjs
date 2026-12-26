@@ -38,13 +38,19 @@ function classify(x,m){
  const d=Math.hypot(...z.map((a,i)=>a-m.means[k][i]));
  return delta>=m.margin&&d<m.radius?m.labels[k]:'';
 }
-export function recover(frames,models){
- if(!models)return '';
+export function recover(frames,models,prior=''){
+ if(!models)return prior;
  const pose=classify(motion(frames,true),models.body);
  const hand=classify(motion(frames,false),models.hand);
+ if(pose==='neutro'||hand==='neutro')return '';
  if(pose&&hand&&pose!==hand)return '';
+ if(prior&&prior!==pose){
+  if(pose&&models.allowed.includes(pose))return pose;
+  if(hand&&hand!==prior)return '';
+  return prior;
+ }
  const choice=pose||hand;
- return models.allowed.includes(choice)?choice:'';
+ return prior||(models.allowed.includes(choice)?choice:'');
 }
 
 // Non-manual cues only offer edits. They never silently change a message.
