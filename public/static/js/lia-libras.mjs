@@ -1,8 +1,9 @@
-import {ABC,legacy,readiness,signReader,stabilizer,suggest,word,spelling,cuts} from './lia-libras-core.mjs?v=131';
+import {ABC,legacy,readiness,signReader,stabilizer,suggest,word,spelling,cuts} from './lia-libras-core.mjs?v=132';
+import {vocabulary as createVocabulary} from './lia-sign-practice.mjs?v=132';
 
 const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const task='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const vocabulary='acontecer, aluno, amarelo, América, aproveitar, bala, banco, banheiro, barulho, cinco, conhecer, espelho, esquina, filho, maçã, medo, ruim, sapo, vacina e vontade';
+const vocabulary='oi, acontecer, aluno, amarelo, América, aproveitar, bala, banco, banheiro, barulho, cinco, conhecer, espelho, esquina, filho, maçã, medo, ruim, sapo, vacina e vontade';
 const display=s=>({maca:'maçã',america:'América'}[s]||s);
 async function detector(){
  const {HandLandmarker,FilesetResolver}=await import(base+'/vision_bundle.mjs');
@@ -30,14 +31,24 @@ export function mountLibras(doc,win,triggers){
    <button data-id="stop" hidden>Desligar câmera</button>
   </div>
   <button data-id="accept" hidden></button>
+  <section class="sign-result" hidden data-id="answer"><strong>LIA</strong> <span data-id="message"></span>
+   <button data-id="replay">Repetir</button><button data-id="interrupt">Parar</button></section>
   <label>Rascunho para revisar<textarea data-id="draft" maxlength="500" rows="2" placeholder="Seus sinais aparecem aqui"></textarea></label>
   <div class="sign-row"><button data-id="space">Espaço</button><button data-id="undo">Apagar</button><button data-id="clear">Limpar</button>
-   <button class="primary" data-id="use">Usar no chat</button></div>
+   <button class="primary" data-id="send">Enviar à LIA</button></div>
+  <label class="sign-check"><input type="checkbox" data-id="handsfree"> Enviar sugestões após 2 s sem mãos na imagem</label>
+  <button data-id="abort" hidden>Cancelar envio</button>
+  <details data-id="practice"><summary>Ensinar um sinal à LIA</summary>
+   <p>Mostre o mesmo sinal três vezes. Retire as mãos entre as repetições. O modelo fica só nesta aba até recarregar. Use o modo Meus sinais para gestos parecidos com letras.</p>
+   <div class="sign-row"><input type="text" maxlength="40" data-id="name" placeholder="Palavra ou expressão" aria-label="Palavra ou expressão"><button data-id="learn">Começar</button><button data-id="forget">Esquecer sinais</button></div>
+   <p data-id="learned"></p>
+  </details>
   <details><summary>Como sinalizar e ajustar a leitura</summary>
-   <label>Leitura <select data-id="mode"><option value="mixed">Automática</option><option value="az">Letras A–Z</option><option value="words">Palavras isoladas</option></select></label>
+   <label>Leitura <select data-id="mode"><option value="mixed">Automática</option><option value="az">Letras A–Z</option><option value="words">Palavras isoladas</option><option value="personal">Meus sinais</option></select></label>
    <p data-id="guide"></p>
    <p>A análise é local. O detector é carregado de jsDelivr e Google Storage.</p>
    <div class="sign-row"><select data-id="letter" aria-label="Letra"></select><button data-id="add">Adicionar letra</button></div>
+   <button data-id="use">Copiar rascunho para o chat</button>
    <label>Modelo de sequência validado (.json)<input type="file" data-id="legacy" accept=".json"></label>
   </details>
   <button data-id="output">Ver resposta em Libras</button>
@@ -45,20 +56,13 @@ export function mountLibras(doc,win,triggers){
  <section data-id="reply" hidden><button data-id="input">Voltar a sinalizar</button>
   <label>Resposta da LIA ou texto para exibir<textarea data-id="text" rows="3"></textarea></label>
   <button data-id="latest">Usar última resposta</button>
-  <p>Para traduzir, o VLibras recebe o texto acima e usa seu próprio avatar. Revise o trecho antes de compartilhar. A tradução pode conter erros.</p>
-  <button data-id="translate" class="primary">Compartilhar trecho com VLibras</button>
-  <div data-id="translator"></div>
-  <details><summary>Opcional · Soletrar com um vídeo local</summary>
-   <p>Prévia dos seus cortes, sem tradução de frases. Algumas posições do vídeo são ambíguas, inclusive P e T. Confira as letras na legenda.</p>
-   <label>Selecione LIA-AZ.mp4 ou o original A–Z de 78 s. O arquivo fica nesta aba.
-   <input data-id="file" type="file" accept="video/mp4"></label>
-   <video data-id="player" hidden muted playsinline></video>
+  <p>A própria LIA soletra o texto com os gestos A–Z. Confira a legenda. Algumas poses, como P e T, ainda precisam de revisão. Acentos são simplificados e números ficam no texto.</p>
+   <video data-id="player" hidden muted playsinline preload="none" aria-label="LIA soletrando"></video>
    <output data-id="caption"></output>
    <p role="status" data-id="playstatus"></p>
    <div class="sign-row"><button class="primary" data-id="play" disabled>Soletrar</button><button data-id="cancel" disabled>Parar</button>
-   <label>Velocidade <select data-id="speed"><option>1</option><option>1.5</option><option>2</option></select> ×</label></div>
-   <label><input type="checkbox" disabled data-id="auto"> Soletrar novas respostas nesta aba</label>
-  </details>
+   <label>Velocidade <select data-id="speed"><option>1</option><option>1.5</option><option selected>2</option></select> ×</label></div>
+   <label><input type="checkbox" data-id="auto"> Também soletrar respostas do chat de texto nesta aba</label>
  </section>`;
  const main=doc.querySelector('.main'),portrait=doc.getElementById('portrait');
  const view=doc.createElement('div');
@@ -71,7 +75,28 @@ export function mountLibras(doc,win,triggers){
  const player=at('player'),text=at('text'),caption=at('caption');
  const layer=doc.createElement('div');layer.className='sign-layer';layer.hidden=true;
  layer.append(player,caption);portrait.append(layer);
- let edited=false;
+ let edited=false,sending=false,autoPending=false,absentAt=null,turnId=0;
+ const known=createVocabulary();
+ function disarm(){
+  autoPending=false;absentAt=null;at('abort').hidden=true;
+ }
+ draft.addEventListener('input',disarm);
+ at('handsfree').onchange=disarm;
+ at('abort').onclick=()=>{disarm();status('Envio cancelado. Confira o rascunho.');};
+ function arm(){
+  if(at('handsfree').checked&&draft.value.trim()){
+   autoPending=true;absentAt=null;at('abort').hidden=false;
+  }
+ }
+ function pause(hands,now){
+  if(!autoPending||!at('handsfree').checked||sending)return;
+  if(hands.length){absentAt=null;return;}
+  absentAt??=now;
+  const delay=2000-(now-absentAt);
+  if(delay>0)status('Envio em '+Math.ceil(delay/1000)+' s. Mostre a mão para pausar.');
+  else void send();
+ }
+
  const write=s=>{draft.value=(draft.value+s).slice(0,500);};
  const clearSuggestion=()=>{at('accept').hidden=true;at('accept').onclick=null;};
  function offer(label){
@@ -88,7 +113,7 @@ export function mountLibras(doc,win,triggers){
   at('indicator').dataset.count=String(count);
  }
  function stop(){
-  generation++;win.cancelAnimationFrame(raf);gate=null;tracker=null;custom?.({landmarks:[]});
+  generation++;win.cancelAnimationFrame(raf);disarm();known.cancel();at('learn').textContent='Começar';gate=null;tracker=null;custom?.({landmarks:[]});
   stream?.getTracks().forEach(t=>t.stop());stream=null;
   camera.srcObject=null;det?.close();det=null;models=null;reader=null;reading=false;
   view.hidden=at('skip').hidden=at('stop').hidden=true;
@@ -99,16 +124,44 @@ export function mountLibras(doc,win,triggers){
  }
  function guide(){
   const az='Mantenha cada letra por um segundo e retire a mão para repetir. H, J, K, X e Z usam só a pose aproximada.';
-  const words='Faça um sinal por vez em até 4 segundos. Tire as mãos do quadro entre sinais. Outros gestos podem ser confundidos. “Medo” e “ruim” têm poucos acertos. Vocabulário de 20 sinais — '+vocabulary+'.';
-  at('guide').textContent=mode.value==='words'?words:mode.value==='az'?az:mode.value==='mixed'?az+' '+words:'Use o enquadramento do seu modelo.';
+  const words='Faça um sinal por vez em até 4 segundos. Tire as mãos do quadro entre sinais. Outros gestos podem ser confundidos. “Medo” e “ruim” têm poucos acertos. Vocabulário de 21 sinais — '+vocabulary+'.';
+  at('guide').textContent=mode.value==='personal'?'Use os sinais ensinados nesta aba e retire as mãos entre eles.':mode.value==='words'?words:mode.value==='az'?az:mode.value==='mixed'?az+' '+words:'Use o enquadramento do seu modelo.';
  }
  function resetReader(){
   tracker=stabilizer();
   if(custom)custom({landmarks:[]});
-  reader=signReader({letter:hand=>mode.value==='words'?'':suggest(hand,models.az),
-    recognizeWord:mode.value==='az'?null:frames=>word(frames,models.words)});
+  const training=known.active(),personal=mode.value==='personal';
+  reader=signReader({
+   detectOi:!training&&!personal&&mode.value!=='az',
+   onlyWords:training||personal||mode.value==='words',
+   letter:hand=>training||personal?'':suggest(hand,models.az),
+   recognizeWord:frames=>{
+    if(training){
+     const message=known.capture(frames);
+     at('learned').textContent=message;
+     if(!known.active()){
+      at('learn').textContent='Começar';resetReader();
+     }
+     return '';
+    }
+    if(mode.value==='az')return '';
+    return known.recognize(frames)||(personal?'':word(frames,models.words));
+   }
+  });
  }
- guide();mode.onchange=()=>{guide();if(models)resetReader();};
+ at('learn').onclick=()=>{
+  disarm();
+  if(known.active()){known.cancel();at('learn').textContent='Começar';at('learned').textContent='Treino cancelado.';resetReader();return;}
+  if(!reading||!models){at('learned').textContent='Ative a câmera e aguarde “Pode sinalizar”.';return;}
+  try{known.begin(at('name').value);}catch(e){at('learned').textContent=e.message;return;}
+  mode.value='mixed';guide();resetReader();at('learn').textContent='Cancelar treino';
+  at('learned').textContent='Faça o sinal e retire as mãos por meio segundo.';
+ };
+ at('forget').onclick=()=>{
+  known.clear();disarm();at('learned').textContent='Sinais pessoais apagados.';at('learn').textContent='Começar';
+  if(models)resetReader();
+ };
+ guide();mode.onchange=()=>{disarm();known.cancel();at('learn').textContent='Começar';guide();if(models)resetReader();};
  const begin=()=>{
   if(!models||!det)return;
   reading=true;resetReader();at('skip').hidden=true;
@@ -116,6 +169,7 @@ export function mountLibras(doc,win,triggers){
  };
  at('skip').onclick=begin;
  function read(result,hands,now){
+  if(sending||!layer.hidden)return;
   if(!reading){
    const state=gate(hands,now);
    if(state==='waiting'||state==='holding'){
@@ -134,15 +188,21 @@ export function mountLibras(doc,win,triggers){
    if(label){if(/^[A-Z]$/.test(label))write(label);else offer(label);}
    return;
   }
+  const training=known.active();
   const event=reader(hands,now);
+  if(training){status(at('learned').textContent);return;}
+
   if(event.letter){write(event.letter);status('Letra sugerida · '+event.letter);}
   else if(event.word){
    const next=display(event.word);
    write((draft.value&&!draft.value.endsWith(' ')?' ':'')+next+' ');
    status('Palavra sugerida · '+next+'. Revise o rascunho.');
-  }else if(event.uncertain)status('Sinal incerto. Tente de novo.');
+  }else if(event.uncertain){disarm();status('Sinal incerto. Tente de novo ou ensine esta palavra.');}
   else if(event.candidate)status('Possível letra · '+event.candidate);
   else if(hands.length)status('Lendo o sinal…');
+  if(event.letter||event.word)arm();
+  if(event.greeting)status('Reconheci “oi”. Confira o rascunho.');
+  pause(hands,now);
  }
  const paint=(result,w,h)=>{
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -207,6 +267,7 @@ export function mountLibras(doc,win,triggers){
   }catch{if(id===generation)status('Modelo recusado. Verifique o formato e a validação.');}
  };
  for(const letter of ABC)at('letter').add(new win.Option(letter,letter));
+ for(const id of ['clear','undo','add','space'])at(id).addEventListener('click',disarm);
  at('space').onclick=()=>write(' ');at('undo').onclick=()=>{draft.value=draft.value.slice(0,-1);};
  at('add').onclick=()=>write(at('letter').value);at('clear').onclick=()=>{draft.value='';clearSuggestion();};
  at('use').onclick=()=>{
@@ -216,61 +277,103 @@ export function mountLibras(doc,win,triggers){
   if(input.maxLength>0&&next.length>input.maxLength){status('O texto ultrapassa o limite do chat.');return;}
   input.value=next;input.dispatchEvent(new win.Event('input',{bubbles:true}));draft.value='';close();input.focus();
  };
- let url,table,version=0,playId=0,timer;
- const info=s=>{at('playstatus').textContent=s;};
+ const table=cuts('f2df903a311e73b4634b801982115cb966c9573710a495af3645d7a9a9c874d0');
+ let playId=0,timer;
+ let media;
+ function clips(){
+  media??=win.fetch('/static/libras/lia-az-v132.mp4').then(async response=>{
+   if(!response.ok)throw Error('Vídeo indisponível');
+   return win.URL.createObjectURL(await response.blob());
+  }).catch(error=>{media=null;throw error;});
+  return media;
+ }
+ at('play').disabled=false;
+ at('interrupt').onclick=()=>at('cancel').click();
+ at('replay').onclick=()=>{text.value=at('message').textContent;play();};
+ at('send').onclick=()=>void send();
+ async function send(){
+  if(sending||panel.hidden||doc.hidden)return;
+  disarm();
+  const value=draft.value.trim();
+  if(!value){status('Sinalize ou digite uma mensagem primeiro.');return;}
+  if(known.active()){status('Termine o treino antes de enviar.');return;}
+  const id=++turnId;
+  sending=at('send').disabled=draft.readOnly=true;
+  status('A LIA está respondendo…');
+  let response;
+  try{
+   doc.dispatchEvent(new win.CustomEvent('lia-sign-submit',{detail:{text:value,receive:promise=>{response=promise;}}}));
+   if(!response)throw Error('Chat indisponível. Aguarde e tente de novo.');
+   const reply=await response;
+   if(id!==turnId)return;
+   if(draft.value.trim()===value)draft.value='';
+   text.value=reply;edited=false;
+   at('answer').hidden=false;at('message').textContent=reply;
+   if(!panel.hidden&&!doc.hidden){
+    status('A LIA está soletrando a resposta.');
+    panel.scrollTop=0;play();
+   }
+  }catch(error){
+   if(id===turnId)status(error.message||'Falha no envio. Seu rascunho foi mantido.');
+  }finally{
+   sending=at('send').disabled=draft.readOnly=false;
+   if(models&&id===turnId)resetReader();
+  }
+ }
+
+ const info=s=>{at('playstatus').textContent=s;if(!at('capture').hidden)status(s);};
  function cancel(){
   playId++;win.clearTimeout(timer);player.pause();player.hidden=layer.hidden=true;
-  at('cancel').disabled=true;at('play').disabled=!table;caption.textContent='';
+  at('interrupt').hidden=true;at('cancel').disabled=true;at('play').disabled=!table;caption.textContent='';
  }
- function release(){
-  version++;cancel();table=null;
-  at('auto').checked=false;at('auto').disabled=at('play').disabled=true;
-  player.removeAttribute('src');player.load();
-  if(url)win.URL.revokeObjectURL(url);url=null;
- }
- at('file').onchange=async()=>{
-  release();const id=version;
-  const file=at('file').files[0];
-  if(!file)return;
-  info('Conferindo o vídeo…');
-  try{
-   if(![45838580,4014408].includes(file.size))throw Error();
-   const bytes=await win.crypto.subtle.digest('SHA-256',await file.arrayBuffer());
-   if(version!==id)return;
-   table=cuts(Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join(''));
-   if(!table)throw Error();
-   player.onerror=()=>{if(id===version){release();info('Este navegador não conseguiu abrir o vídeo.');}};
-   url=win.URL.createObjectURL(file);player.src=url;player.preload='auto';player.load();
-   at('auto').disabled=at('play').disabled=false;
-   info('26 cortes carregados. Acentos são simplificados. Números e pontuação ficam apenas no texto.');
-  }catch{if(id===version){at('file').value='';info('Use a montagem LIA-AZ.mp4 ou o vídeo original sem conversão.');}}
- };
+ player.onerror=()=>{cancel();info('Não consegui abrir os gestos. A resposta continua disponível em texto.');};
  function play(){
   cancel();
   if(!table)return;
-  translator.replaceChildren();const id=playId,s=spelling(text.value);
+  disarm();const id=playId,s=spelling(text.value);
   if(!s){info('Digite uma palavra com letras de A a Z.');return;}
   const parts=s.split(' ');let position=0;
   const tokens=parts.flatMap((part,i)=>[...part].map(letter=>({letter,part,i})));
-  at('cancel').disabled=false;at('play').disabled=true;
+  at('interrupt').hidden=false;at('cancel').disabled=false;at('play').disabled=true;
   const next=async()=>{
    if(id!==playId)return;
-   if(position===tokens.length){cancel();info('Prévia concluída.');return;}
+   if(position===tokens.length){cancel();info(reading?'Pode sinalizar de novo.':'Soletração concluída.');return;}
    const {letter,part,i}=tokens[position++], [begin,end]=table[letter];
    const speed=Number(at('speed').value);
    layer.hidden=player.hidden=false;
-   player.muted=true;player.playbackRate=speed;
+   player.muted=true;
+   const duration=Math.min(end-begin,'HJZ'.includes(letter)?2.4:1.1);
+   const start=begin+(end-begin-duration)/2;
+   const finish=start+duration;
    caption.textContent=letter+' · '+part;
    info('Letra '+position+' de '+tokens.length+' · Palavra '+(i+1)+' de '+parts.length);
    try{
-    player.currentTime=begin;
+    if(!player.readyState){
+     const url=await clips();
+     if(id!==playId)return;
+     player.src=url;
+     await new Promise((resolve,reject)=>{
+      const done=event=>{
+       win.clearTimeout(timeout);
+       player.removeEventListener('loadedmetadata',done);
+       player.removeEventListener('error',done);
+       if(event?.type==='loadedmetadata')resolve();else reject(Error('Vídeo indisponível'));
+      };
+      const timeout=win.setTimeout(done,12000);
+      player.addEventListener('loadedmetadata',done);
+      player.addEventListener('error',done);
+      player.load();
+     });
+     if(id!==playId)return;
+    }
+    player.playbackRate=speed;player.currentTime=start;
     await player.play();
     if(id!==playId)return;
     const started=win.performance.now();
     const check=()=>{
      if(id!==playId)return;
      if(win.performance.now()-started>10000){cancel();info('A reprodução travou. Tente novamente.');return;}
-     if(!player.seeking&&(player.ended||player.currentTime>=end-0.045)){
+     if(!player.seeking&&(player.ended||player.currentTime>=finish-0.045)){
       player.pause();
       const gap=tokens[position]?.i!==i;
       caption.textContent=gap?'·':letter+' · '+part;
@@ -283,36 +386,12 @@ export function mountLibras(doc,win,triggers){
   void next();
  }
  at('play').onclick=play;at('cancel').onclick=()=>{cancel();info('Prévia interrompida.');};
- text.oninput=()=>{edited=true;translator.replaceChildren();if(!at('cancel').disabled)at('cancel').click();};
+ text.oninput=()=>{edited=true;if(!at('cancel').disabled)at('cancel').click();};
  const latest=()=>Array.from(doc.querySelectorAll('#chat .message.assistant .content')).at(-1)?.textContent.trim()||'';
- at('latest').onclick=()=>{cancel();translator.replaceChildren();edited=false;text.value=latest();if(!text.value)info('A LIA ainda não respondeu nesta conversa.');};
- const translator=at('translator');
- at('translate').onclick=()=>{
-  cancel();translator.replaceChildren();
-  const chunk=text.value.trim();
-  if(!chunk){translator.textContent='Digite ou selecione uma resposta primeiro.';return;}
-  const frame=doc.createElement('iframe');
-  frame.title='Tradução do trecho selecionado pelo VLibras';
-  frame.setAttribute('sandbox','allow-scripts');
-  frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'");
-  frame.referrerPolicy='no-referrer';
-  // Opaque origin: the translation widget cannot inspect the chat or its storage.
-  const excerpt=doc.createElement('p');excerpt.textContent=chunk;
-  frame.srcdoc=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-   <meta name="referrer" content="no-referrer"><style>body{font:16px/1.45 system-ui;background:white;color:#202033;margin:10px}
-   p{margin:0;padding:8px;max-height:74px;overflow:auto;overflow-wrap:anywhere;border-radius:8px;background:#edf3fc;cursor:pointer}</style></head>
-   <body>${excerpt.outerHTML}<script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
-   <script>if(window.VLibras){new VLibras.Widget('https://vlibras.gov.br/app');window.VLibrasWidget?.open?.()}
-   else document.body.append('VLibras indisponível. Tente novamente mais tarde.')</script></body></html>`;
-  const tip=doc.createElement('p');
-  tip.textContent='Aguarde o carregamento. Se aparecer o ícone azul, toque nele. Com o avatar aberto, toque no texto no quadro para traduzir.';
-  const remove=doc.createElement('button');remove.textContent='Encerrar VLibras';
-  remove.onclick=()=>translator.replaceChildren();
-  translator.append(tip,remove,frame);frame.scrollIntoView({block:'nearest'});
- };
+ at('latest').onclick=()=>{cancel();edited=false;text.value=latest();if(!text.value)info('A LIA ainda não respondeu nesta conversa.');};
  let source;
  function switchView(output){
-  translator.replaceChildren();
+
   if(output)stop();else cancel();
   at('capture').hidden=output;at('reply').hidden=!output;
   if(output&&!edited)text.value=latest();
@@ -326,7 +405,7 @@ export function mountLibras(doc,win,triggers){
  }
  function close(){
   if(panel.hidden)return;
-  stop();cancel();translator.replaceChildren();panel.hidden=true;delete body.dataset.libras;
+  at('handsfree').checked=false;stop();cancel();panel.hidden=true;delete body.dataset.libras;
   triggers.forEach(t=>t.setAttribute('aria-expanded','false'));
   (source||triggers.find(t=>t.offsetWidth))?.focus({preventScroll:true});
  }
@@ -334,12 +413,12 @@ export function mountLibras(doc,win,triggers){
  at('close').onclick=close;
  doc.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape')close();});
  doc.addEventListener('lia-sign-reply',e=>{
-  if(at('auto').checked&&table&&panel.hidden&&!doc.hidden&&typeof e.detail==='string'){
+  if(at('auto').checked&&panel.hidden&&!doc.hidden&&typeof e.detail==='string'){
    open(true);edited=false;text.value=e.detail;play();
   }
  });
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden&&!panel.hidden){stop();cancel();translator.replaceChildren();}});
- doc.addEventListener('lia-conversation-cleared',()=>{close();text.value=draft.value='';});
- win.addEventListener('pagehide',()=>{close();release();at('file').value='';});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden&&!panel.hidden){stop();cancel();}});
+ doc.addEventListener('lia-conversation-cleared',()=>{turnId++;close();known.clear();at('answer').hidden=true;at('message').textContent='';text.value=draft.value=at('name').value=at('learned').textContent='';});
+ win.addEventListener('pagehide',()=>{close();known.clear();});
  return {close,toggle(button){if(!panel.hidden)close();else{source=button;open(false);}}};
 }

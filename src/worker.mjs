@@ -242,6 +242,7 @@ async function handle(r,e,allowGuestBootstrap=true,shortcut=null){const u=new UR
   }
   const guidance=guidanceInstruction(guidanceLevel(text,c.hist,d.guidance));
   if(guidance)c.messages[0].content+='\n'+guidance+' Respeite os pedidos explícitos de formato.';
+  if(d.libras===true)c.messages[0].content+='\nO texto veio de reconhecimento experimental de sinais. Responda em português simples e breve para a LIA soletrar na tela. Para uma saudação, cumprimente em poucas palavras. Se o texto for ambíguo, peça confirmação. Não alegue que viu a câmera.';
   if(d.presence===true)c.messages[0].content+='\nConversa por voz em português brasileiro. Use frases naturais, fáceis de ouvir e breves, salvo pedido detalhado. Deixe espaço para a pessoa responder.';
   if(revise)c.messages[0].content+='\nO usuário está corrigindo a forma da resposta. Reformule a resposta anterior agora conforme a correção, quando ela estiver disponível. Evite apenas confirmar uma preferência.';
   if(!c.programming&&!(d.file_ids||[]).length&&/\b(?:arquivo|documento|relatorio|planilha|pdf|word|apresentacao|resuma|revise|corrija|melhore|tabela|file|slides)\b/.test(clean(text))){

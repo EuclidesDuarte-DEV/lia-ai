@@ -604,3 +604,8 @@ body.lia-interface[data-theme=dark]{--page:#18181b;--nav:#202025;--panel:#24242b
  .lia-interface .lia-libras-panel{padding-top:9px}
 }
 .lia-interface[data-libras] .lia-libras-panel header{position:sticky;top:-1px;z-index:2;background:var(--panel)}
+
+.lia-libras-panel .sign-result{padding:10px 12px;border:1px solid #887ada55;border-radius:12px;overflow-wrap:anywhere;max-height:9rem;overflow:auto}
+.lia-libras-panel .sign-check{display:flex;align-items:center;gap:8px;cursor:pointer}
+.lia-libras-panel [data-id=send]{margin-left:auto}
+.lia-libras-panel [data-id=name]{min-width:0;max-width:100%;flex:1 1 9rem;padding:8px;border-radius:8px;border:1px solid #887ada88;color:inherit;background:transparent}

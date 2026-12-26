@@ -16,23 +16,26 @@ O código solicita apenas
 vídeo e usa MediaPipe Tasks Vision 0.10.14 no navegador. O carregamento depende
 de jsDelivr e Google Storage. O componente não envia quadros ao chat. A mudança para
 Ver resposta, a saída ou a ocultação da aba encerram a captura. As sugestões entram
-em um rascunho. Usar no chat preserva o texto já digitado e não envia nada.
+em um rascunho. Enviar à LIA manda só o texto ao chat. O envio após dois
+segundos sem mãos é opcional e começa desligado. Revise as sugestões antes de enviar.
 Modelos antigos de sequência ainda exigem a marca de aprovação.
 
 ## Saída
 
-Ver resposta permite editar o trecho. Compartilhar com VLibras envia somente o
-trecho escolhido para um widget externo de origem isolada, sem câmera ou
-microfone. Toque no texto no quadro para solicitar a tradução automática.
-O serviço usa outro avatar, depende da rede e pode falhar. Documentação em
-https://www.vlibras.gov.br/doc/widget/functionalities/text-translation.html
+O próprio avatar soletra a resposta com os 26 recortes autorizados reunidos em
+lia-az-v132.mp4 (1.417 quadros). Não é preciso selecionar um arquivo. Os cortes
+seguem a ordem indicada, sem certificação linguística. Há ambiguidades como O/P.
+A soletração simplifica acentos e mantém números e símbolos apenas no texto.
+Não há tradução gramatical de frases nem envio ao VLibras.
 
-O vídeo da LIA é local. São reconhecidos por SHA-256 o original de 78 s e a
-montagem privada de 1.417 quadros. Os cortes são indexados por ordem indicada,
-sem certificação linguística. Há ambiguidades como O/P. A prévia soletra só
-A–Z, simplifica acentos e mantém números e símbolos apenas no texto. É possível
-ativar a prévia para respostas novas na aba com o painel fechado.
-Nenhum vídeo pessoal é distribuído no repositório.
+## Reconhecimento V132
+
+O detector de “oi” avalia a transição O para I. Em simulação com recortes
+concatenados acertou 12 de 12 variações, mas também disparou para OJ, PI e PJ.
+Essas combinações não medem a precisão do sinal contínuo em pessoas diferentes.
+Para ensinar uma palavra em Meus sinais, repita três vezes com uma pausa sem
+mãos entre as repetições. Os exemplos resumidos ficam na memória da página.
+Use o modo pessoal para evitar que letras interfiram. Recarregar apaga o treino.
 
 ## Modelos e limites dos testes
 

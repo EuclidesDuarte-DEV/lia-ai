@@ -83,3 +83,23 @@ test('guest status works without optional avatar and voice diagnostics, includin
  await check(dom,{},async()=>{throw Error('offline')});
  assert.equal(online,false);assert.equal(dom.status.lastChild.textContent.trim(),'Motor desconectado');
 });
+
+import {vocabulary} from '../public/static/js/lia-sign-practice.mjs';
+import {createHash} from 'node:crypto';
+test('fast O to I produces a single greeting without a trailing letter',()=>{
+ const scan=signReader({letter:h=>h[0][0]===10?'O':'I',detectOi:true,recognizeWord:()=>''});
+ const events=Array.from({length:22},(_,i)=>scan(i<15?[handAt(i<3?10:30)]:[],i*100));
+ assert.deepEqual(events.filter(x=>x.letter||x.word),[{word:'oi',greeting:true}]);
+});
+test('personal signs need three examples and are forgotten on clear',()=>{
+ const v=vocabulary(),sample=Array.from({length:10},(_,i)=>[handAt(i)]);
+ v.begin('Olá');v.capture(sample);v.capture(sample);
+ assert.equal(v.recognize(sample),'');
+ v.capture(sample);assert.equal(v.recognize(sample),'olá');
+ v.clear();assert.equal(v.recognize(sample),'');
+});
+test('published clips match the playback timeline',()=>{
+ const file=readFileSync(new URL('../public/static/libras/lia-az-v132.mp4',import.meta.url));
+ const hash=createHash('sha256').update(file).digest('hex');
+ assert.equal(Object.keys(cuts(hash)).join(''),ABC);
+});
