@@ -134,3 +134,65 @@ export function cuts(hash){
 export function spelling(text){
  return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]+/g,' ').trim();
 }
+
+// Never classify the two hands used to start the camera session.
+export function readiness(){
+ let started=null,last=-Infinity,reference,ready=false;
+ return (hands,time,skip=false)=>{
+  if(skip)ready=true;
+  if(ready)return 'reading';
+  const palms=hands.map(h=>[h[0],h[9],h[8],h[12],h[20]]).sort((a,b)=>a[0][0]-b[0][0]);
+  if(reference){
+   // A drop or a deliberate change starts a new gesture, including two-hand words.
+   const moved=palms.length!==2||palms.some((h,i)=>{
+    const initial=reference[i];
+    const scale=Math.max(1,Math.hypot(initial[0][0]-initial[1][0],initial[0][1]-initial[1][1]));
+    return h.some((p,j)=>Math.hypot(p[0]-initial[j][0],p[1]-initial[j][1])>scale*.58);
+   });
+   if(moved)ready=true;
+   return ready?'reading':'ready';
+  }
+  if(hands.length!==2||time-last>450)started=null;
+  last=time;
+  if(hands.length!==2)return 'waiting';
+  started??=time;
+  if(time-started<450)return 'holding';
+  reference=palms;
+  return 'ready';
+ };
+}
+
+// An isolated sign ends after a short pause without hands or at the 4 s limit.
+// A sequence that already contributed letters must never also emit a word.
+export function signReader({letter,recognizeWord}){
+ const stable=stabilizer();
+ let clip=null,previous=-Infinity,blocked=false,missingSince=null;
+ return (hands,now)=>{
+  if(now-previous>650){clip=null;blocked=false;}
+  previous=now;
+  const visible=hands.length>0;
+  const candidate=hands.length===1?letter(hands[0]):'';
+  const accepted=stable(candidate,now,visible);
+  if(!visible){
+   missingSince??=now;
+   if(now-missingSince>=400)blocked=false;
+  }else missingSince=null;
+  if(visible&&!clip&&!blocked)clip={start:now,last:now,frames:[],spelled:false};
+  if(clip&&visible){
+   clip.last=now;
+   if(!clip.spelled)clip.frames.push(hands);
+  }
+  if(accepted){
+   if(clip)clip.spelled=true;
+   return {letter:accepted};
+  }
+  if(clip&&(now-clip.last>=400||now-clip.start>=4000)){
+   const finished=clip;clip=null;blocked=visible;
+   if(!finished.spelled&&finished.frames.length>=6&&recognizeWord){
+    const label=recognizeWord(finished.frames);
+    return label?{word:label}:{uncertain:true};
+   }
+  }
+  return {candidate};
+ };
+}

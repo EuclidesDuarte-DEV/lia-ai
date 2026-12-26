@@ -6,6 +6,12 @@ const replace=(a,b)=>{
  if(js===after)throw Error('Missing V57 hook '+String(a).slice(0,60));
  js=after;
 };
+// A successful visitor response omits owner-only voice and avatar diagnostics.
+replace('state.neuralReady = d.avatar.musetalk_ready;', `if (!d.brain) throw Error('Estado do motor indisponível');
+    d.avatar ??= {musetalk_ready:false,musetalk_diagnostic:'Não informado',lip_sync:'Não informado'};
+    d.tts ??= {kokoro_installed:false};
+    state.neuralReady = d.avatar.musetalk_ready === true;`);
+replace("dom.status.lastChild.textContent = ' Motor desconectado';", "dom.status.classList.remove('online'); dom.status.lastChild.textContent = ' Motor desconectado';");
 const suffixes='xlsx|pptx|csv|json|html?|py|js|ts|css|java|cpp|sql|xml|yaml|yml|log|c|go|rs|php|jsx|tsx';
 html=html.replaceAll('.pdf,.docx,.txt,.md,','.pdf,.docx,.txt,.md,.'+suffixes.replace('html?','html|htm').split('|').join(',.')+',')
  .replace('creative56','creative59').replace('premium-r2','premium-r2-v57').replace('<option value="csv">CSV (.csv)</option>','<option value="csv">CSV (.csv)</option>'+['pptx','txt','md','json','html','py','js','css','sql'].map(ext=>'<option value="'+ext+'">'+(ext==='pptx'?'PowerPoint':ext.toUpperCase())+' (.'+ext+')</option>').join(''));
