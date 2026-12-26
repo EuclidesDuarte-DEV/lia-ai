@@ -202,7 +202,7 @@ export function greeting(){
  };
 }
 
-export function signReader({letter,recognizeWord,detectOi=false,onlyWords=false}){
+export function signReader({letter,recognizeWord,detectOi=false,onlyWords=false,maxDuration=4000}){
  const oi=greeting();
  let lastLetter='',suppressI=false;
  const stable=stabilizer();
@@ -235,7 +235,7 @@ export function signReader({letter,recognizeWord,detectOi=false,onlyWords=false}
    if(clip)clip.spelled=true;
    return {letter:accepted};
   }
-  if(clip&&(now-clip.last>=400||now-clip.start>=4000)){
+  if(clip&&(now-clip.last>=400||now-clip.start>=maxDuration)){
    const finished=clip;clip=null;blocked=visible;
    if(!finished.spelled&&finished.frames.length>=6&&recognizeWord){
     const label=recognizeWord(finished.frames);
@@ -243,5 +243,72 @@ export function signReader({letter,recognizeWord,detectOi=false,onlyWords=false}
    }
   }
   return {candidate:onlyWords||suppressI?'':candidate};
+ };
+}
+
+// The additional sources share 2D points. Average both orientations before
+// choosing a class. Original words and rest are competing negative classes.
+export function extendedWord(frames,model,extra){
+ if(!extra)return word(frames,model);
+ const v=sequence(frames.map(row=>row.map(h=>h.map(([x,y])=>[x,y,0]))));
+ if(!v)return '';
+ const features=[1,-1].map(sign=>v.map((x,j)=>{
+  const k=j%28;
+  const flip=(j<28||j>=56)&&(k===25||k<15&&k%3===0);
+  return Math.max(-4,Math.min(4,((flip?sign*x:x)-extra.center[j])/extra.scale[j]));
+ }));
+ const scores=extra.weights.map((w,i)=>w.reduce((a,x,j)=>a+x*(features[0][j]+features[1][j])/2,extra.bias[i]));
+ const best=Math.max(...scores),i=scores.indexOf(best);
+ if(i<0||!Number.isFinite(best))return '';
+ const label=extra.labels[i];
+ scores[i]=-Infinity;
+ const gap=best-Math.max(...scores);
+ if(label==='neutro'&&gap>=1)return '';
+ if(extra.added.includes(label)){
+  const d=mean(features.map(z=>Math.hypot(...z.map((x,j)=>x-extra.patterns[i][j]))));
+  if(gap>=extra.threshold&&d<=extra.radius)return label;
+  if(gap>=1)return '';
+ }
+ return word(frames,model);
+}
+
+function changed(a,b,limit){
+ if(a.length!==b.length)return true;
+ const sorted=x=>x.slice().sort((u,v)=>u[0][0]-v[0][0]);
+ const prev=sorted(a);
+ return sorted(b).some((hand,i)=>{
+  const scale=Math.max(.001,Math.hypot(hand[0][0]-hand[9][0],hand[0][1]-hand[9][1]));
+  return [0,4,8,12,16,20].some(k=>Math.hypot(hand[k][0]-prev[i][k][0],hand[k][1]-prev[i][k][1])>scale*limit);
+ });
+}
+
+// Deliberate holds act as boundaries. Wait for an explicit pause of nearly a
+// second. Wait for renewed motion to avoid repeats.
+export function phraseReader(options){
+ options={...options,maxDuration:8500};
+ let scan=signReader(options),anchor=null,still=0,locked=false,started=0,last=-Infinity;
+ return (hands,now)=>{
+  if(now-last>650){anchor=null;locked=false;scan=signReader(options);}
+  last=now;
+  if(!hands.length){
+   anchor=null;locked=false;
+   return scan(hands,now);
+  }
+  if(locked){
+   if(!changed(anchor,hands,.42))return {};
+   locked=false;anchor=null;
+  }
+  if(!anchor){anchor=hands;still=started=now;}
+  else if(changed(anchor,hands,.20)){anchor=hands;still=now;}
+  const event=scan(hands,now);
+  if(event.word||event.uncertain||event.greeting){
+   locked=true;anchor=hands;scan=signReader(options);return event;
+  }
+  if(now-still>=900&&now-started>=1200){
+   const end=scan([],now+410);
+   locked=true;anchor=hands;scan=signReader(options);
+   return event.letter?event:end;
+  }
+  return event;
  };
 }
