@@ -133,3 +133,40 @@ O conjunto adicional de repouso e sábado teve 9 abstenções. Em outra
 simulação com pausas visíveis artificiais, 41 das 56 novas amostras foram
 reconhecidas, incluindo um de dois exemplos de mãe. Não se mediu o
 desempenho em diálogos espontâneos com transições naturais.
+
+## Rosto, corpo e revisão em português V134
+
+Em Frases com pausas, a opção Ler rosto e corpo neste aparelho inicia dois
+detectores MediaPipe adicionais, Pose Landmarker Lite e Face Landmarker.
+Os arquivos dos modelos vêm de Google Storage e a biblioteca de jsDelivr.
+A análise de pontos ocorre no navegador. O chat recebe o texto enviado.
+Se faltar um detector, a leitura continua com os recursos disponíveis.
+É possível desativar ambos no painel. Ao fechar ou ocultar, a captura para.
+
+Quando o leitor anterior se abstém, dois classificadores adicionais usam
+trajetória das mãos e, quando disponíveis, posições relativas ao nariz,
+ombros e cotovelos. Resultados fortes conflitantes são recusados. O modelo
+adiciona adeus, máquina e aprendizado. Sábado continua desabilitado.
+
+Elevação sustentada das duas sobrancelhas e oscilações horizontais da cabeça
+são pistas experimentais de pergunta e negação. Uma pista interrompe o envio
+automático. A pessoa pode aceitar uma sugestão ou editar o texto. As regras
+de português cobrem alguns sujeitos, quatro verbos e complementos conhecidos.
+Não há interpretação completa da gramática de Libras. Expressões podem ter
+mais de uma função. A validação facial usou dados simulados, sem avaliação
+linguística com pessoas. Referência conceitual da UFSC em
+https://www.libras.ufsc.br/colecaoLetrasLibras/eixoFormacaoEspecifica/linguaBrasileiraDeSinaisII/scos/cap19324/1.html
+
+Para reproduzir, siga a preparação V133 e obtenha também talking-hands na
+revisão de NOTICE.txt. Instale h5py e, do diretório dos dados, execute
+`OPENBLAS_NUM_THREADS=1 python lia-ai/tools/train_motion.py` e
+`python lia-ai/tools/eval_sign_pairs.py`. A divisão preserva os grupos de
+V133. Para os três novos termos, os últimos 25% dos IDs de amostra, arredondados
+para cima, ficaram fora do ajuste de pesos. A simulação com pausa sem mãos
+acertou 8/8, 2/2 e 2/2, respectivamente. São poucos exemplos.
+
+O teste de pares reutiliza 40 clipes de cinco termos em pares com uma pausa
+artificial. Com o modelo anterior foram 24 pares completos. Com a recuperação
+pelas mãos foram 27. Com pose em quadros alternados foram 34 completos, 6
+incompletos e nenhum termo estranho ao par. A margem foi ajustada com base
+nessas medições. O teste não é independente e não mede conversação contínua.

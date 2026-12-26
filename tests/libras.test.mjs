@@ -129,3 +129,34 @@ test('an uncertain phrase segment ends without inventing a sign',()=>{
  assert.equal(events.filter(e=>e.uncertain).length,1);
  assert.ok(events.every(e=>!e.word&&!e.letter));
 });
+
+import {cues,motion,recover,portuguese} from '../public/static/js/lia-motion.mjs';
+test('pose is optional and never replaced by invented coordinates',()=>{
+ const clips=Array.from({length:9},(_,i)=>[handAt(5+i)]);
+ assert.equal(motion(clips,true),null);
+ const m=data('motion134');
+ assert.equal(motion(clips,false).length,m.hand.center.length);
+ for(const c of clips)c.pose=[[5,1],[1,10],[120,10],[0,12],[123,13]];
+ assert.equal(motion(clips,true).length,m.body.center.length);
+ assert.equal(recover([],m),'');
+ assert.ok(!m.allowed.includes('sábado'));
+});
+test('brow cue needs sustained bilateral movement and resets after losing face',()=>{
+ const detect=cues(),face={faceLandmarks:[[]],faceBlendshapes:[{categories:['browOuterUpLeft','browOuterUpRight','browInnerUp'].map(categoryName=>({categoryName,score:.7}))}]};
+ assert.equal(detect(face,0),'');assert.equal(detect(face,200),'');
+ assert.equal(detect(face,420),'question');assert.equal(detect({},600),'');
+ assert.equal(detect(face,800),'');
+});
+test('a head turn alone is not a shake',()=>{
+ const detect=cues();
+ const yaw=(x,t)=>detect({faceLandmarks:[{1:{x},33:{x:.3},263:{x:.7}}]},t);
+ assert.equal(yaw(.38,0),'');assert.equal(yaw(.62,280),'');
+ assert.equal(yaw(.38,540),'negative');
+});
+test('Portuguese suggestions preserve known roles and reject incomplete rewrites',()=>{
+ assert.equal(portuguese('pessoa surdo conversar','question'),'A pessoa surda conversa?');
+ assert.equal(portuguese('professor ajudar aluno','negative'),'O professor não ajuda o aluno.');
+ assert.equal(portuguese('aluno conversar professor'),'O aluno conversa com o professor.');
+ assert.equal(portuguese('aluno dançar mãe'),'');
+ assert.equal(portuguese('professor máquina','negative'),'');
+});

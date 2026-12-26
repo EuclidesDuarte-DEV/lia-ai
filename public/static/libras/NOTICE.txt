@@ -48,3 +48,10 @@ https://github.com/ia-equipe-6/libras-dataset-transform/tree/5980783aeda944a1ed9
 words_dataset.csv
 
 Training and simulation code: tools/train_more_signs.py
+
+motion134.json includes logistic regression weights and class statistics derived
+from the same sources above and three additional MIT-licensed files from
+talking-hands (Adeus.h5, Maquina.h5 and Aprendizado.h5).
+Copyright (c) [2024] [Adriano Coelho Leão Filho]
+https://github.com/AdrianoCLeao/talking-hands/tree/34ed395b93c2888d84ed101fe15a0eb2d070f4dc
+The MIT terms above apply. Training code: tools/train_motion.py.
