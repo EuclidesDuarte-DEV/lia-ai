@@ -52,16 +52,27 @@ export function setupInterface(doc=document,win=window){
  if(!body?.classList.contains('lia-interface')||!chat)return;
  premiumChrome(doc,win);
  const signTrigger=doc.createElement('button');
- signTrigger.type='button';signTrigger.className='lia-libras-trigger';signTrigger.textContent='Libras';
- signTrigger.setAttribute('aria-haspopup','dialog');signTrigger.setAttribute('aria-expanded','false');
- by('composer')?.before(signTrigger);
- signTrigger.onclick=async()=>{
-  signTrigger.disabled=true;
+ signTrigger.type='button';signTrigger.className='lia-libras-trigger';
+ signTrigger.setAttribute('aria-expanded','false');signTrigger.setAttribute('aria-controls','liaSignPanel');
+ signTrigger.title='Falar em Libras com a câmera';
+ signTrigger.innerHTML='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M6 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-12 5l-4-6a1.6 1.6 0 0 1 2.5-2L7 15"/><path d="M21 9q2 3 0 7"/></svg>Falar em Libras';
+ by('liaAvatarPanel').querySelector('.studio-controls').after(signTrigger);
+ const compactSign=signTrigger.cloneNode(true);
+ compactSign.classList.add('lia-sign-compact');
+ const triggers=[signTrigger,compactSign];
+ let controller;
+ const launch=async e=>{
+  if(controller){controller.toggle(e.currentTarget);return;}
+  const source=e.currentTarget;
+  triggers.forEach(t=>t.disabled=true);
   try{
-   const {mountLibras}=await import('./lia-libras.mjs');
-   mountLibras(doc,win,signTrigger);signTrigger.disabled=false;signTrigger.click();
-  }catch{signTrigger.disabled=false;signTrigger.textContent='Libras · tentar de novo';}
+   const {mountLibras}=await import('./lia-libras.mjs?v=131');
+   controller=mountLibras(doc,win,triggers);
+   if(!doc.hidden)controller.toggle(source);
+  }catch{source.textContent='Libras · tentar de novo';}
+  finally{triggers.forEach(t=>t.disabled=false);}
  };
+ triggers.forEach(t=>t.onclick=launch);
  const media=win.matchMedia('(max-width: 1024px), (max-width: 1366px) and (pointer: coarse)');
  const storage=(k,v)=>{try{if(v===undefined)return win.localStorage.getItem(k);win.localStorage.setItem(k,v);}catch{}};
  const toggle=(key,value,button)=>{body.dataset[key]=value?'open':'closed';by(button)?.setAttribute('aria-expanded',String(value));};
@@ -80,11 +91,12 @@ export function setupInterface(doc=document,win=window){
  const previewTitle=doc.createElement('strong');previewTitle.textContent='LIA';
  const previewSubtitle=doc.createElement('small');previewSubtitle.textContent='Abrir videochamada';
  previewCopy.append(previewTitle,previewSubtitle);mobilePreview.append(previewImage,previewCopy,premiumIcon(doc,'video'));
- chat.before(mobilePreview);
+ const calls=doc.createElement('div');calls.className='lia-call-shortcuts';
+ calls.append(compactSign,mobilePreview);chat.before(calls);
  const openVideo=()=>{if(media.matches)body.dataset.premiumVideo='open';avatar(true);};
  mobilePreview.onclick=openVideo;
- by('liaAvatarToggle').onclick=()=>{if(body.dataset.avatar==='open'){delete body.dataset.premiumVideo;avatar(false);}else openVideo();};
- by('liaAvatarClose').onclick=()=>{delete body.dataset.premiumVideo;avatar(false);by('liaAvatarToggle').focus();};
+ by('liaAvatarToggle').onclick=()=>{if(body.dataset.libras){controller.close();return;}if(body.dataset.avatar==='open'){delete body.dataset.premiumVideo;avatar(false);}else openVideo();};
+ by('liaAvatarClose').onclick=()=>{controller?.close();delete body.dataset.premiumVideo;avatar(false);by('liaAvatarToggle').focus();};
  const returnChat=doc.createElement('button');returnChat.type='button';returnChat.className='lia-return-chat';
  returnChat.append(premiumIcon(doc,'chat'),doc.createTextNode('Voltar ao chat'));returnChat.onclick=()=>by('liaAvatarClose').click();
  by('liaAvatarPanel')?.querySelector('.lia-panel-title')?.append(returnChat);

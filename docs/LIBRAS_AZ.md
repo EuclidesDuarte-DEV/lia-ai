@@ -1,9 +1,21 @@
 # Libras na conversa da LIA
 
-Em /conversar, o botão Libras abre a câmera sob demanda. O código solicita apenas
+Em /conversar, Falar em Libras fica junto à LIA. Um toque inicia a câmera.
+Mostre as duas mãos por cerca de meio segundo. Quando aparecer “Pode sinalizar”,
+comece. A posição inicial é descartada. O atalho de uma mão permite iniciar
+a leitura sem o gesto de duas mãos. A LIA e a câmera ficam lado a lado.
+
+A leitura automática junta letras mantidas por 600 ms ou mais e tenta reconhecer
+um sinal isolado ao retirar as mãos por 400 ms ou ao completar 4 s. Uma sequência
+que já gerou letras não gera também uma palavra. Para repetir uma letra, tire a
+mão do quadro por meio segundo. Se necessário, escolha apenas letras ou apenas
+palavras nas opções. A separação automática é experimental e não foi incluída
+nos resultados das amostras já recortadas da versão anterior.
+
+O código solicita apenas
 vídeo e usa MediaPipe Tasks Vision 0.10.14 no navegador. O carregamento depende
-de jsDelivr e Google Storage. O componente não envia quadros ao chat. A troca
-de modo, a saída ou a ocultação da aba encerram a captura. As sugestões entram
+de jsDelivr e Google Storage. O componente não envia quadros ao chat. A mudança para
+Ver resposta, a saída ou a ocultação da aba encerram a captura. As sugestões entram
 em um rascunho. Usar no chat preserva o texto já digitado e não envia nada.
 Modelos antigos de sequência ainda exigem a marca de aprovação.
 
@@ -75,3 +87,12 @@ Use o nome minds.zip para a base de palavras. O teste externo usa pontos
 pré-extraídos em eval.npz com campos x (N,21,3 em coordenadas quadradas e
 NaN para detecção ausente) e y (N rótulos A–Z). Preserve a privacidade dos
 participantes e não publique o arquivo.
+
+## Leitura automática V131
+
+Reprodução dos pontos dos mesmos dois participantes de teste, uma sequência
+isolada por vez a 10 Hz, com seis intervalos vazios ao final de cada uma.
+O modo combinado de letras e palavras acertou 140 sinais, sugeriu um resultado
+errado em 5 e se absteve em 55. Esses 200 exemplos não testam a ativação por
+duas mãos nem diálogos espontâneos. O teste visual de ativação usou câmera e
+detecções simuladas, nos formatos de computador e celular.

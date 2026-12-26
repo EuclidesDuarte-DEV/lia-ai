@@ -1,4 +1,4 @@
-import {ABC,legacy,stabilizer,suggest,word,spelling,cuts} from './lia-libras-core.mjs';
+import {ABC,legacy,readiness,signReader,stabilizer,suggest,word,spelling,cuts} from './lia-libras-core.mjs?v=131';
 
 const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const task='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -10,44 +10,45 @@ async function detector(){
   baseOptions:{modelAssetPath:task,delegate:'CPU'},runningMode:'VIDEO',numHands:2
  });
 }
-export function mountLibras(doc,win,trigger){
- const panel=doc.createElement('dialog');
+export function mountLibras(doc,win,triggers){
+ const panel=doc.createElement('section'),body=doc.body;
+ panel.id='liaSignPanel';panel.hidden=true;
  panel.className='lia-libras-panel';
  panel.setAttribute('aria-labelledby','sign-title');
- // Static template. No replies, filenames or camera data are interpolated.
+ const palm='<svg aria-hidden="true" viewBox="0 0 52 68"><path d="M15 60C11 56 9 51 4 42C1 36 6 33 10 37L16 44L11 17C10 11 17 10 18 15L22 32L20 8C19 2 27 1 28 7L30 31L31 10C31 4 39 5 39 11L38 33L42 19C44 14 50 16 49 22L46 44Q45 59 37 64L19 64Z" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>';
  panel.innerHTML=`
- <header><strong id="sign-title">LIA em Libras <small>Experimental</small></strong>
- <button type="button" data-id="close">Fechar</button></header>
- <div class="sign-row">
-  <button data-id="input">Sinalizar</button><button data-id="output">Ver resposta</button>
- </div>
+ <header><strong id="sign-title">Libras <small>Experimental</small></strong>
+ <button data-id="close">Voltar ao chat</button></header>
  <section data-id="capture">
-  <label>O que vou sinalizar
-   <select data-id="mode"><option value="az">Letras A–Z</option><option value="words">Palavras isoladas</option></select>
-  </label>
-  <p data-id="guide"></p>
-  <div class="sign-view" data-id="view" hidden><video data-id="camera" muted autoplay playsinline></video><canvas aria-hidden="true"></canvas></div>
-  <div class="sign-row">
-   <button class="primary" data-id="start">Ativar câmera</button>
-   <button data-id="sample" hidden>Capturar sinal</button><button data-id="stop" hidden>Desligar câmera</button>
+  <div class="sign-indicator" data-id="indicator">
+   <div class="sign-palms" aria-hidden="true">${palm}${palm}</div>
+   <div><strong data-id="phase">Mostre as duas mãos</strong><p role="status" data-id="status"></p></div>
   </div>
-  <p role="status" data-id="status">A análise é local. O detector é carregado de jsDelivr e Google Storage.</p>
+  <div class="sign-row">
+   <button class="primary" data-id="start" hidden>Ativar câmera</button>
+   <button data-id="skip" hidden>Começar com uma mão</button>
+   <button data-id="stop" hidden>Desligar câmera</button>
+  </div>
   <button data-id="accept" hidden></button>
-  <label>Rascunho para revisar<textarea data-id="draft" maxlength="500" rows="2" placeholder="Suas sugestões aparecem aqui"></textarea></label>
-  <div class="sign-row"><button data-id="space">Espaço</button><button data-id="undo">Apagar última</button><button data-id="clear">Limpar</button>
+  <label>Rascunho para revisar<textarea data-id="draft" maxlength="500" rows="2" placeholder="Seus sinais aparecem aqui"></textarea></label>
+  <div class="sign-row"><button data-id="space">Espaço</button><button data-id="undo">Apagar</button><button data-id="clear">Limpar</button>
    <button class="primary" data-id="use">Usar no chat</button></div>
-  <details><summary>Soletração manual e modelo próprio</summary>
+  <details><summary>Como sinalizar e ajustar a leitura</summary>
+   <label>Leitura <select data-id="mode"><option value="mixed">Automática</option><option value="az">Letras A–Z</option><option value="words">Palavras isoladas</option></select></label>
+   <p data-id="guide"></p>
+   <p>A análise é local. O detector é carregado de jsDelivr e Google Storage.</p>
    <div class="sign-row"><select data-id="letter" aria-label="Letra"></select><button data-id="add">Adicionar letra</button></div>
    <label>Modelo de sequência validado (.json)<input type="file" data-id="legacy" accept=".json"></label>
   </details>
+  <button data-id="output">Ver resposta em Libras</button>
  </section>
- <section data-id="reply" hidden>
+ <section data-id="reply" hidden><button data-id="input">Voltar a sinalizar</button>
   <label>Resposta da LIA ou texto para exibir<textarea data-id="text" rows="3"></textarea></label>
   <button data-id="latest">Usar última resposta</button>
   <p>Para traduzir, o VLibras recebe o texto acima e usa seu próprio avatar. Revise o trecho antes de compartilhar. A tradução pode conter erros.</p>
   <button data-id="translate" class="primary">Compartilhar trecho com VLibras</button>
   <div data-id="translator"></div>
-  <details open><summary>Soletrar com o vídeo da LIA</summary>
+  <details><summary>Opcional · Soletrar com um vídeo local</summary>
    <p>Prévia dos seus cortes, sem tradução de frases. Algumas posições do vídeo são ambíguas, inclusive P e T. Confira as letras na legenda.</p>
    <label>Selecione LIA-AZ.mp4 ou o original A–Z de 78 s. O arquivo fica nesta aba.
    <input data-id="file" type="file" accept="video/mp4"></label>
@@ -59,11 +60,17 @@ export function mountLibras(doc,win,trigger){
    <label><input type="checkbox" disabled data-id="auto"> Soletrar novas respostas nesta aba</label>
   </details>
  </section>`;
- doc.body.append(panel);
+ const main=doc.querySelector('.main'),portrait=doc.getElementById('portrait');
+ const view=doc.createElement('div');
+ view.className='sign-view';view.hidden=true;
+ view.innerHTML='<video aria-label="Sua câmera" muted autoplay playsinline></video><canvas aria-hidden="true"></canvas><span>Você</span>';
+ main.append(view,panel);
  const at=id=>panel.querySelector('[data-id="'+id+'"]');
- const status=msg=>{at('status').textContent=msg;};
- const draft=at('draft'),camera=at('camera'),mode=at('mode'),canvas=panel.querySelector('canvas');
- const player=at('player'),text=at('text');
+ const status=msg=>{if(at('status').textContent!==msg)at('status').textContent=msg;};
+ const draft=at('draft'),camera=view.querySelector('video'),mode=at('mode'),canvas=view.querySelector('canvas');
+ const player=at('player'),text=at('text'),caption=at('caption');
+ const layer=doc.createElement('div');layer.className='sign-layer';layer.hidden=true;
+ layer.append(player,caption);portrait.append(layer);
  let edited=false;
  const write=s=>{draft.value=(draft.value+s).slice(0,500);};
  const clearSuggestion=()=>{at('accept').hidden=true;at('accept').onclick=null;};
@@ -75,21 +82,68 @@ export function mountLibras(doc,win,trigger){
   at('accept').onclick=()=>{write((draft.value&&!draft.value.endsWith(' ')?' ':'')+label+' ');clearSuggestion();};
   status('Confira a sugestão antes de adicionar.');
  }
- let generation=0,stream,det,raf,recording,custom,tracker,model,previous,frameTime;
+ let generation=0,stream,det,raf,custom,tracker,models,previous,frameTime,gate,reader,reading=false;
+ function phase(title,count){
+  if(at('phase').textContent!==title)at('phase').textContent=title;
+  at('indicator').dataset.count=String(count);
+ }
  function stop(){
-  generation++;win.cancelAnimationFrame(raf);recording=null;
+  generation++;win.cancelAnimationFrame(raf);gate=null;tracker=null;custom?.({landmarks:[]});
   stream?.getTracks().forEach(t=>t.stop());stream=null;
-  camera.srcObject=null;det?.close();det=null;model=null;
-  at('view').hidden=at('sample').hidden=at('stop').hidden=true;
-  at('start').hidden=at('start').disabled=mode.disabled=false;
-  at('sample').disabled=false;clearSuggestion();status('Câmera desligada.');
+  camera.srcObject=null;det?.close();det=null;models=null;reader=null;reading=false;
+  view.hidden=at('skip').hidden=at('stop').hidden=true;
+  canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+  at('start').hidden=at('start').disabled=false;
+  if(!panel.hidden)body.dataset.libras='idle';
+  clearSuggestion();phase('Câmera desligada',0);status('Ative a câmera para voltar a sinalizar.');
  }
  function guide(){
-  at('guide').textContent=mode.value==='words'?
-   'Comece com as mãos abaixadas e faça um sinal em 4 segundos. Mantenha o tronco e as mãos visíveis. Os resultados variam, especialmente para “medo” e “ruim”. Outros sinais podem ser confundidos. Vocabulário de 20 sinais — '+vocabulary+'.':
-   mode.value==='az'?'Mostre uma mão por vez. Mantenha cada letra por cerca de um segundo e retire a mão para repetir. H, J, K, X e Z usam só a pose aproximada. Revise cada sugestão.':'Use o mesmo enquadramento do seu modelo de sequência.';
+  const az='Mantenha cada letra por um segundo e retire a mão para repetir. H, J, K, X e Z usam só a pose aproximada.';
+  const words='Faça um sinal por vez em até 4 segundos. Tire as mãos do quadro entre sinais. Outros gestos podem ser confundidos. “Medo” e “ruim” têm poucos acertos. Vocabulário de 20 sinais — '+vocabulary+'.';
+  at('guide').textContent=mode.value==='words'?words:mode.value==='az'?az:mode.value==='mixed'?az+' '+words:'Use o enquadramento do seu modelo.';
  }
- guide();mode.onchange=guide;
+ function resetReader(){
+  tracker=stabilizer();
+  if(custom)custom({landmarks:[]});
+  reader=signReader({letter:hand=>mode.value==='words'?'':suggest(hand,models.az),
+    recognizeWord:mode.value==='az'?null:frames=>word(frames,models.words)});
+ }
+ guide();mode.onchange=()=>{guide();if(models)resetReader();};
+ const begin=()=>{
+  if(!models||!det)return;
+  reading=true;resetReader();at('skip').hidden=true;
+  phase('Pode sinalizar',2);status('Uma letra ou palavra por vez. Retire as mãos do quadro entre palavras.');
+ };
+ at('skip').onclick=begin;
+ function read(result,hands,now){
+  if(!reading){
+   const state=gate(hands,now);
+   if(state==='waiting'||state==='holding'){
+    phase('Mostre as duas mãos',hands.length);
+    status(['Enquadre as mãos à frente do corpo.','Uma mão visível. Mostre a outra.','Mantenha as duas mãos visíveis…'][hands.length]);
+    return;
+   }
+   if(state==='ready'){
+    phase('Pode sinalizar',2);status('Faça o primeiro sinal e retire as mãos entre palavras.');
+    at('skip').hidden=true;return;
+   }
+   begin();
+  }
+  if(mode.value==='custom'){
+   const label=tracker(custom(result),now,hands.length>0);
+   if(label){if(/^[A-Z]$/.test(label))write(label);else offer(label);}
+   return;
+  }
+  const event=reader(hands,now);
+  if(event.letter){write(event.letter);status('Letra sugerida · '+event.letter);}
+  else if(event.word){
+   const next=display(event.word);
+   write((draft.value&&!draft.value.endsWith(' ')?' ':'')+next+' ');
+   status('Palavra sugerida · '+next+'. Revise o rascunho.');
+  }else if(event.uncertain)status('Sinal incerto. Tente de novo.');
+  else if(event.candidate)status('Possível letra · '+event.candidate);
+  else if(hands.length)status('Lendo o sinal…');
+ }
  const paint=(result,w,h)=>{
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);ctx.fillStyle='#66ffe1';
@@ -105,58 +159,35 @@ export function mountLibras(doc,win,trigger){
     const result=det.detectForVideo(camera,now),w=camera.videoWidth,h=camera.videoHeight;
     paint(result,w,h);
     const hands=result.landmarks.map(hand=>hand.map(p=>[p.x*w,p.y*h,p.z*w]));
-    if(mode.value==='words'){
-     if(recording){
-      recording.frames.push(hands);
-      const left=4000-(now-recording.start);
-      if(left>0)status('Sinalize agora · '+Math.ceil(left/1000)+' s');
-      else{
-       const label=word(recording.frames,model);
-       recording=null;at('sample').disabled=false;offer(display(label));
-      }
-     }
-    }else{
-     const label=mode.value==='custom'?custom(result):hands.length===1?suggest(hands[0],model):'';
-     const accepted=tracker(label,now,hands.length>0);
-     if(accepted){
-      if(/^[A-Z]$/.test(accepted))write(accepted);else offer(accepted);
-     }
-     if(at('accept').hidden){
-      const next=label?'Sugestão · '+label:!hands.length?'Mostre uma mão à câmera.':hands.length>1?'Mostre apenas uma mão.':'Sinal incerto. Ajuste a posição da mão.';
-      if(next!==at('status').textContent)status(next);
-     }
-    }
+    read(result,hands,now);
    }catch{stop();status('Falha ao analisar o sinal. Reinicie a câmera.');return;}
   }
   raf=win.requestAnimationFrame(step);
  }
- at('sample').onclick=()=>{
-  if(!det||recording)return;
-  clearSuggestion();recording={frames:[],start:win.performance.now()};at('sample').disabled=true;status('Sinalize agora · 4 s');
- };
  at('start').onclick=async()=>{
-  if(stream||at('start').disabled)return;
+  if(stream||at('start').disabled||doc.hidden||panel.hidden)return;
   const id=++generation;
-  at('start').disabled=mode.disabled=true;at('stop').hidden=false;
+  at('start').hidden=at('start').disabled=true;at('stop').hidden=false;
+  phase('Mostre as duas mãos',0);view.hidden=false;body.dataset.libras='capture';
   status('Solicitando acesso à câmera…');
   try{
    const device=await win.navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
    if(id!==generation){device.getTracks().forEach(t=>t.stop());return;}
    stream=device;stream.getVideoTracks()[0].onended=()=>{if(id===generation)stop();};
-   camera.srcObject=stream;at('view').hidden=false;
+   camera.srcObject=stream;
    await camera.play();if(id!==generation)return;
    status('Carregando o reconhecimento local…');
-   if(mode.value!=='custom'){
-    const response=await win.fetch('/static/libras/'+mode.value+'.json');
+   const load=async name=>{
+    const response=await win.fetch('/static/libras/'+name+'.json');
     if(!response.ok)throw Error();
-    const data=await response.json();if(id!==generation)return;
-    model=data;
-   }else custom({landmarks:[]});
+    return response.json();
+   };
+   const [az,words]=await Promise.all([load('az'),load('words')]);
+   if(id!==generation)return;
    const engine=await detector();
    if(id!==generation){engine.close();return;}
-   det=engine;tracker=stabilizer();previous=-Infinity;frameTime=-1;
-   at('sample').hidden=mode.value!=='words';at('start').hidden=true;at('view').scrollIntoView({block:'start'});
-   status(mode.value==='words'?'Toque em Capturar sinal para começar.':'Mostre uma mão à câmera.');
+   models={az,words};det=engine;gate=readiness();reading=false;previous=-Infinity;frameTime=-1;
+   at('skip').hidden=false;status('Enquadre as mãos à frente do corpo.');
    raf=win.requestAnimationFrame(step);
   }catch{
    if(id!==generation)return;
@@ -188,8 +219,8 @@ export function mountLibras(doc,win,trigger){
  let url,table,version=0,playId=0,timer;
  const info=s=>{at('playstatus').textContent=s;};
  function cancel(){
-  playId++;win.clearTimeout(timer);player.pause();player.hidden=true;
-  at('cancel').disabled=true;at('play').disabled=!table;at('caption').textContent='';
+  playId++;win.clearTimeout(timer);player.pause();player.hidden=layer.hidden=true;
+  at('cancel').disabled=true;at('play').disabled=!table;caption.textContent='';
  }
  function release(){
   version++;cancel();table=null;
@@ -227,13 +258,9 @@ export function mountLibras(doc,win,trigger){
    if(position===tokens.length){cancel();info('Prévia concluída.');return;}
    const {letter,part,i}=tokens[position++], [begin,end]=table[letter];
    const speed=Number(at('speed').value);
-   player.hidden=false;
-   if(position===1){
-    player.closest('details').open=true;
-    win.requestAnimationFrame(()=>at('caption').scrollIntoView({block:'center'}));
-   }
+   layer.hidden=player.hidden=false;
    player.muted=true;player.playbackRate=speed;
-   at('caption').textContent=letter+' · '+part;
+   caption.textContent=letter+' · '+part;
    info('Letra '+position+' de '+tokens.length+' · Palavra '+(i+1)+' de '+parts.length);
    try{
     player.currentTime=begin;
@@ -246,7 +273,7 @@ export function mountLibras(doc,win,trigger){
      if(!player.seeking&&(player.ended||player.currentTime>=end-0.045)){
       player.pause();
       const gap=tokens[position]?.i!==i;
-      at('caption').textContent=gap?'·':letter+' · '+part;
+      caption.textContent=gap?'·':letter+' · '+part;
       timer=win.setTimeout(next,gap?480:160);
      }else timer=win.setTimeout(check,16);
     };
@@ -283,29 +310,36 @@ export function mountLibras(doc,win,trigger){
   remove.onclick=()=>translator.replaceChildren();
   translator.append(tip,remove,frame);frame.scrollIntoView({block:'nearest'});
  };
+ let source;
  function switchView(output){
   translator.replaceChildren();
   if(output)stop();else cancel();
   at('capture').hidden=output;at('reply').hidden=!output;
-  at('input').setAttribute('aria-pressed',String(!output));at('output').setAttribute('aria-pressed',String(output));
   if(output&&!edited)text.value=latest();
+  if(!output)void at('start').onclick();
   panel.scrollTop=0;
  }
  function open(output){
-  switchView(output);if(!panel.open)panel.showModal();panel.scrollTop=0;trigger.setAttribute('aria-expanded','true');
+  panel.hidden=false;body.dataset.libras='idle';
+  triggers.forEach(t=>t.setAttribute('aria-expanded','true'));
+  switchView(output);at('close').focus({preventScroll:true});
  }
  function close(){
-  stop();cancel();translator.replaceChildren();panel.close();trigger.setAttribute('aria-expanded','false');
+  if(panel.hidden)return;
+  stop();cancel();translator.replaceChildren();panel.hidden=true;delete body.dataset.libras;
+  triggers.forEach(t=>t.setAttribute('aria-expanded','false'));
+  (source||triggers.find(t=>t.offsetWidth))?.focus({preventScroll:true});
  }
  at('input').onclick=()=>switchView(false);at('output').onclick=()=>switchView(true);
- at('close').onclick=close;panel.oncancel=e=>{e.preventDefault();close();};
- trigger.onclick=()=>open(false);
+ at('close').onclick=close;
+ doc.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape')close();});
  doc.addEventListener('lia-sign-reply',e=>{
-  if(at('auto').checked&&table&&!panel.open&&!doc.hidden&&typeof e.detail==='string'){
+  if(at('auto').checked&&table&&panel.hidden&&!doc.hidden&&typeof e.detail==='string'){
    open(true);edited=false;text.value=e.detail;play();
   }
  });
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden){stop();cancel();translator.replaceChildren();}});
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden&&!panel.hidden){stop();cancel();translator.replaceChildren();}});
  doc.addEventListener('lia-conversation-cleared',()=>{close();text.value=draft.value='';});
  win.addEventListener('pagehide',()=>{close();release();at('file').value='';});
+ return {close,toggle(button){if(!panel.hidden)close();else{source=button;open(false);}}};
 }

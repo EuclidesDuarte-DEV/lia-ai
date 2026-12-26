@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ABC,suggest,word,stabilizer,cuts,spelling,legacy} from '../public/static/js/lia-libras-core.mjs';
+import {ABC,suggest,word,stabilizer,cuts,spelling,legacy,readiness,signReader} from '../public/static/js/lia-libras-core.mjs';
 const data=name=>JSON.parse(readFileSync(new URL('../public/static/libras/'+name+'.json',import.meta.url)));
 const az=data('az'),words=data('words');
 test('all 26 class centers roundtrip through the browser feature extractor',()=>{
@@ -43,3 +43,43 @@ test('matches only the two private source files and preserves timing of every cl
  assert.equal(time,1417/30);
 });
 test('standardization stays finite after export',()=>{assert.ok(words.scale.every(x=>x>0));assert.equal(words.weights[0].length,168);});
+
+const handAt=x=>Array.from({length:21},(_,i)=>[x,i*6,0]);
+test('two visible hands must be stable before signing and must not become the first sign',()=>{
+ const gate=readiness(),a=handAt(50),b=handAt(300);
+ assert.equal(gate([a],0),'waiting');
+ assert.equal(gate([a,b],100),'holding');
+ assert.equal(gate([a],250),'waiting');
+ assert.equal(gate([b,a],350),'holding');
+ assert.equal(gate([a,b],650),'holding');
+ assert.equal(gate([a,b],850),'ready');
+ assert.equal(gate([b,a],1350),'ready');
+ assert.equal(gate([a,handAt(205)],1500),'reading');
+ assert.equal(gate([],1800),'reading');
+});
+test('a stable letter is kept only once, with no second suggestion for the same movement',()=>{
+ const scan=signReader({letter:()=> 'L',recognizeWord:()=>assert.fail('double counting')});
+ const hand=handAt(44);
+ const events=Array.from({length:21},(_,i)=>scan(i<14?[hand]:[],i*100));
+ assert.deepEqual(events.filter(x=>x.letter),[{letter:'L'}]);
+});
+test('isolated signs end on release or timeout, require no button, and may abstain',()=>{
+ let calls=0;
+ const scan=signReader({letter:()=>'',recognizeWord:()=>++calls===1?'aluno':''});
+ const hands=[handAt(10),handAt(350)];
+ const events=Array.from({length:82},(_,i)=>scan(i<15||i>=22?hands:[],i*100));
+ assert.deepEqual(events.filter(x=>x.word),[{word:'aluno'}]);
+ assert.equal(events.filter(x=>x.uncertain).length,1);
+ assert.equal(calls,2);
+});
+test('guest status works without optional avatar and voice diagnostics, including a failed retry',async()=>{
+ const source=readFileSync(new URL('../public/static/js/app.js',import.meta.url),'utf8');
+ const status=source.slice(source.indexOf('async function status()'),source.indexOf('function pretty('));
+ let online=false;
+ const dom={status:{classList:{toggle:(k,v)=>online=v,remove:()=>online=false},lastChild:{}}};
+ const check=new Function('dom','state','fetchOk',status+';return status()');
+ await check(dom,{},async()=>({json:async()=>({brain:{connected:true,model_installed:true}})}));
+ assert.equal(online,true);assert.equal(dom.status.lastChild.textContent.trim(),'IA configurada');
+ await check(dom,{},async()=>{throw Error('offline')});
+ assert.equal(online,false);assert.equal(dom.status.lastChild.textContent.trim(),'Motor desconectado');
+});
